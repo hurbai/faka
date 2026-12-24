@@ -433,6 +433,14 @@ export const OrdersPage: React.FC = () => {
               { k: '购买规格', v: `${selectedOrder.sku_name} × ${selectedOrder.quantity}` },
               { k: '单价 / 总价', v: `${formatYuan(selectedOrder.unit_price_fen)} / ${formatYuan(selectedOrder.total_amount_fen)}` },
               { k: '买家邮箱', v: selectedOrder.buyer_email },
+              {
+                k: '查单密码',
+                v: selectedOrder.query_password ? (
+                  <CopyMonoText value={selectedOrder.query_password} />
+                ) : (
+                  <span style={{ color: 'var(--ui-fg-muted)' }}>未记录（旧订单）</span>
+                ),
+              },
               { k: '支付渠道', v: `${selectedOrder.pay_channel} (${selectedOrder.pay_provider || '—'})` },
               { k: '第三方交易号', v: selectedOrder.trade_no || '—' },
               { k: '客户端 IP', v: <span className="ui-mono text-[12.5px]">{selectedOrder.client_ip || '—'}</span> },

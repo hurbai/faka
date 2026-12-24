@@ -125,3 +125,29 @@ func TestFulfillOrderAtomicIdempotencyAndAmountCheck(t *testing.T) {
 		t.Fatalf("ListCards by batch_note got total=%d err=%v", totalBatch, err)
 	}
 }
+
+func TestMigrateQueryPwdCiphertextOnLegacyDB(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "legacy.db")
+
+	// Simulate an existing DB created before query_pwd_ciphertext existed
+	db1, err := OpenDB(dbPath)
+	if err != nil {
+		t.Fatalf("OpenDB 1 failed: %v", err)
+	}
+	if _, err := db1.Exec(`ALTER TABLE orders DROP COLUMN query_pwd_ciphertext`); err != nil {
+		t.Fatalf("drop column to simulate legacy db: %v", err)
+	}
+	_ = db1.Close()
+
+	// Re-opening must safely add query_pwd_ciphertext idempotently
+	db2, err := OpenDB(dbPath)
+	if err != nil {
+		t.Fatalf("OpenDB 2 (migration) failed: %v", err)
+	}
+	defer db2.Close()
+
+	if err := migrateAddColumnIfMissing(db2, "orders", "query_pwd_ciphertext", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		t.Fatalf("second idempotent migration call failed: %v", err)
+	}
+}

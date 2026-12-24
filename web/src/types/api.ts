@@ -136,6 +136,7 @@ export interface AdminOrder {
   unit_price_fen: number;
   total_amount_fen: number;
   buyer_email: string;
+  query_password?: string;
   pay_channel: string;
   pay_provider: string;
   trade_no: string;

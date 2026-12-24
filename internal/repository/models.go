@@ -82,9 +82,11 @@ type Order struct {
 	Quantity       int        `json:"quantity"`
 	UnitPriceFen   int64      `json:"unit_price_fen"`
 	TotalAmountFen int64      `json:"total_amount_fen"`
-	BuyerEmail     string     `json:"buyer_email,omitempty"`
-	QueryPwdHash   string     `json:"-"`
-	PayChannel     string     `json:"pay_channel"`
+	BuyerEmail         string     `json:"buyer_email,omitempty"`
+	QueryPwdHash       string     `json:"-"`
+	QueryPwdCiphertext string     `json:"-"`
+	QueryPassword      string     `json:"query_password"`
+	PayChannel         string     `json:"pay_channel"`
 	PayProvider    string     `json:"pay_provider,omitempty"`
 	TradeNo        string     `json:"trade_no,omitempty"`
 	PayURL         string     `json:"pay_url,omitempty"`

@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS orders (
     total_amount_fen INTEGER NOT NULL CHECK (total_amount_fen > 0),
     buyer_email TEXT NOT NULL,
     query_pwd_hash TEXT NOT NULL,   -- salted hash (scrypt/argon2/bcrypt) of buyer query password
+    query_pwd_ciphertext TEXT NOT NULL DEFAULT '', -- AES-256-GCM encrypted query password for admin support
     pay_channel TEXT NOT NULL,      -- alipay_f2f | epay_alipay | epay_wxpay | epay_qqpay | mock
     pay_provider TEXT NOT NULL,     -- alipay_f2f | epay | mock
     trade_no TEXT NOT NULL DEFAULT '',

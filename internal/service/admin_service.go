@@ -232,3 +232,20 @@ func (s *AdminService) IsValidTheme(themeID string) bool {
 	}
 	return false
 }
+
+// DecryptOrderQueryPassword decrypts query_pwd_ciphertext into QueryPassword for admin order views.
+// Legacy orders with empty ciphertext leave QueryPassword as "".
+func (s *AdminService) DecryptOrderQueryPassword(o *repository.Order) {
+	if o == nil || strings.TrimSpace(o.QueryPwdCiphertext) == "" {
+		return
+	}
+	if plain, err := s.cipher.Decrypt(o.QueryPwdCiphertext); err == nil {
+		o.QueryPassword = plain
+	}
+}
+
+func (s *AdminService) DecryptOrdersQueryPassword(orders []repository.Order) {
+	for i := range orders {
+		s.DecryptOrderQueryPassword(&orders[i])
+	}
+}

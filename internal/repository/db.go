@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS orders (
     total_amount_fen INTEGER NOT NULL CHECK (total_amount_fen > 0),
     buyer_email TEXT NOT NULL,
     query_pwd_hash TEXT NOT NULL,
+    query_pwd_ciphertext TEXT NOT NULL DEFAULT '',
     pay_channel TEXT NOT NULL,
     pay_provider TEXT NOT NULL,
     trade_no TEXT NOT NULL DEFAULT '',
@@ -180,7 +181,38 @@ func OpenDB(dbPath string) (*sql.DB, error) {
 		return nil, fmt.Errorf("auto-migrate schema: %w", err)
 	}
 
+	if err := migrateAddColumnIfMissing(db, "orders", "query_pwd_ciphertext", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate orders.query_pwd_ciphertext: %w", err)
+	}
+
 	return db, nil
+}
+
+func migrateAddColumnIfMissing(db *sql.DB, table, column, colDef string) error {
+	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			return err
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = db.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, column, colDef))
+	return err
 }
 
 // Backup writes a consistent snapshot of the SQLite database to destPath using VACUUM INTO.

@@ -635,12 +635,12 @@ func (r *Repository) CreateOrder(ctx context.Context, o *Order) error {
 		INSERT INTO orders (
 			order_no, product_id, sku_id, product_name, sku_name,
 			quantity, unit_price_fen, total_amount_fen,
-			buyer_email, query_pwd_hash, pay_channel, pay_provider,
+			buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 			trade_no, pay_url, qr_code, status, client_ip, expires_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		o.OrderNo, o.ProductID, o.SKUID, o.ProductName, o.SKUName,
 		o.Quantity, o.UnitPriceFen, o.TotalAmountFen,
-		o.BuyerEmail, o.QueryPwdHash, o.PayChannel, o.PayProvider,
+		o.BuyerEmail, o.QueryPwdHash, o.QueryPwdCiphertext, o.PayChannel, o.PayProvider,
 		o.TradeNo, o.PayURL, o.QRCode, o.Status, o.ClientIP, o.ExpiresAt,
 	)
 	if err != nil {
@@ -664,7 +664,7 @@ func (r *Repository) GetOrderByNo(ctx context.Context, orderNo string) (*Order, 
 	row := r.db.QueryRowContext(ctx, `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
 		       quantity, unit_price_fen, total_amount_fen,
-		       buyer_email, query_pwd_hash, pay_channel, pay_provider,
+		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE order_no = ?`, orderNo)
@@ -675,7 +675,7 @@ func (r *Repository) ListOrdersByEmail(ctx context.Context, email string) ([]Ord
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
 		       quantity, unit_price_fen, total_amount_fen,
-		       buyer_email, query_pwd_hash, pay_channel, pay_provider,
+		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE LOWER(buyer_email) = LOWER(?) ORDER BY created_at DESC LIMIT 50`, email)
@@ -721,7 +721,7 @@ func (r *Repository) ListOrdersAdmin(ctx context.Context, status, q string, page
 	query := `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
 		       quantity, unit_price_fen, total_amount_fen,
-		       buyer_email, query_pwd_hash, pay_channel, pay_provider,
+		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders` + whereClause + ` ORDER BY created_at DESC LIMIT ? OFFSET ?`
@@ -792,7 +792,7 @@ func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo st
 	row := conn.QueryRowContext(ctx, `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
 		       quantity, unit_price_fen, total_amount_fen,
-		       buyer_email, query_pwd_hash, pay_channel, pay_provider,
+		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE order_no = ?`, orderNo)
@@ -1102,7 +1102,7 @@ func scanOrder(s rowScanner) (*Order, error) {
 	err := s.Scan(
 		&o.ID, &o.OrderNo, &o.ProductID, &o.SKUID, &o.ProductName, &o.SKUName,
 		&o.Quantity, &o.UnitPriceFen, &o.TotalAmountFen,
-		&o.BuyerEmail, &o.QueryPwdHash, &o.PayChannel, &o.PayProvider,
+		&o.BuyerEmail, &o.QueryPwdHash, &o.QueryPwdCiphertext, &o.PayChannel, &o.PayProvider,
 		&o.TradeNo, &o.PayURL, &o.QRCode, &o.Status, &o.ClientIP,
 		&o.ExpiresAt, &paidAt, &deliveredAt, &o.CreatedAt, &o.UpdatedAt,
 	)

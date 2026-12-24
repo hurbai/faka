@@ -131,6 +131,7 @@ func (h *AdminHandler) Dashboard(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "加载概览数据失败")
 		return
 	}
+	h.adminSvc.DecryptOrdersQueryPassword(stats.RecentOrders)
 	ok(c, stats)
 }
 
@@ -579,6 +580,7 @@ func (h *AdminHandler) ListOrders(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "加载订单列表失败")
 		return
 	}
+	h.adminSvc.DecryptOrdersQueryPassword(items)
 	ok(c, gin.H{
 		"items":     items,
 		"total":     total,
@@ -594,6 +596,7 @@ func (h *AdminHandler) DeliverOrder(c *gin.Context) {
 		fail(c, http.StatusBadRequest, err.Error())
 		return
 	}
+	h.adminSvc.DecryptOrderQueryPassword(res.Order)
 	ok(c, res.Order)
 }
 

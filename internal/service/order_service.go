@@ -142,26 +142,31 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 	if err != nil {
 		return nil, fmt.Errorf("加密查询密码失败: %w", err)
 	}
+	pwdCiphertext, err := s.cipher.Encrypt(input.QueryPassword)
+	if err != nil {
+		return nil, fmt.Errorf("加密查询密码失败: %w", err)
+	}
 
 	totalFen := sku.PriceFen * int64(input.Quantity)
 	expiresAt := time.Now().Add(time.Duration(s.cfg.OrderExpireMin) * time.Minute)
 
 	order := &repository.Order{
-		OrderNo:        orderNo,
-		ProductID:      prod.ID,
-		SKUID:          sku.ID,
-		ProductName:    prod.Name,
-		SKUName:        sku.Name,
-		Quantity:       input.Quantity,
-		UnitPriceFen:   sku.PriceFen,
-		TotalAmountFen: totalFen,
-		BuyerEmail:     input.BuyerEmail,
-		QueryPwdHash:   pwdHash,
-		PayChannel:     input.PayChannel,
-		PayProvider:    providerName,
-		Status:         "pending",
-		ClientIP:       clientIP,
-		ExpiresAt:      expiresAt,
+		OrderNo:            orderNo,
+		ProductID:          prod.ID,
+		SKUID:              sku.ID,
+		ProductName:        prod.Name,
+		SKUName:            sku.Name,
+		Quantity:           input.Quantity,
+		UnitPriceFen:       sku.PriceFen,
+		TotalAmountFen:     totalFen,
+		BuyerEmail:         input.BuyerEmail,
+		QueryPwdHash:       pwdHash,
+		QueryPwdCiphertext: pwdCiphertext,
+		PayChannel:         input.PayChannel,
+		PayProvider:        providerName,
+		Status:             "pending",
+		ClientIP:           clientIP,
+		ExpiresAt:          expiresAt,
 	}
 	if err := s.repo.CreateOrder(ctx, order); err != nil {
 		return nil, fmt.Errorf("创建订单失败: %w", err)
