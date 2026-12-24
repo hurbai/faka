@@ -17,6 +17,7 @@ import {
   Moon,
   LogOut,
   ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import { apiRequest, ApiError } from '../../lib/api';
@@ -78,8 +79,16 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-function noop() {}
-void noop;
+function findBreadcrumb(pathname: string): { group: string; page: string } {
+  for (const g of NAV_GROUPS) {
+    for (const item of g.items) {
+      if (item.end ? pathname === item.to || pathname === `${item.to}/` : pathname.startsWith(item.to)) {
+        return { group: g.title, page: item.label };
+      }
+    }
+  }
+  return { group: '运营概览', page: '数据总览' };
+}
 
 export const AdminLayout: React.FC = () => {
   const navigate = useNavigate();
@@ -90,6 +99,8 @@ export const AdminLayout: React.FC = () => {
   const [authLoading, setAuthLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshSpin, setRefreshSpin] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       return localStorage.getItem('faka_admin_theme') === 'dark';
@@ -139,6 +150,12 @@ export const AdminLayout: React.FC = () => {
     setMobileOpen(false);
   }, [location.pathname]);
 
+  const handleRefreshPage = () => {
+    setRefreshKey((k) => k + 1);
+    setRefreshSpin(true);
+    window.setTimeout(() => setRefreshSpin(false), 500);
+  };
+
   const handleLogout = async () => {
     try {
       await apiRequest('/api/v1/admin/logout', { method: 'POST' });
@@ -164,6 +181,7 @@ export const AdminLayout: React.FC = () => {
     return null;
   }
 
+  const crumb = findBreadcrumb(location.pathname);
   const avatarChar = (profile.username || 'A').slice(0, 1).toUpperCase();
 
   const renderSidebarContent = (isMobileDrawer: boolean) => {
@@ -272,10 +290,10 @@ export const AdminLayout: React.FC = () => {
           </a>
         </div>
 
-        {/* Segment 5: Sole bottom divider + minimal account bar + theme toggle */}
+        {/* Segment 5: Sole bottom divider + minimal account bar */}
         <div
           className={`py-3 flex items-center ${
-            isNarrow ? 'px-2 flex-col gap-2 justify-center' : 'px-3.5 justify-between gap-2'
+            isNarrow ? 'px-2 justify-center' : 'px-3.5 justify-between gap-2'
           }`}
           style={{ borderTop: '1px solid var(--ui-border)' }}
         >
@@ -295,28 +313,16 @@ export const AdminLayout: React.FC = () => {
               </span>
             </div>
           )}
-          <div className={`flex items-center ${isNarrow ? 'flex-col gap-1.5' : 'gap-1'} shrink-0`}>
-            <button
-              type="button"
-              onClick={() => setIsDark((d) => !d)}
-              className="w-7 h-7 rounded-[8px] flex items-center justify-center transition-colors shrink-0 cursor-pointer hover:bg-[var(--ui-sidebar-hover)]"
-              style={{ color: 'var(--ui-fg-muted)' }}
-              title={isDark ? '切换浅色模式' : '切换深色模式'}
-              aria-label={isDark ? '切换浅色模式' : '切换深色模式'}
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="w-7 h-7 rounded-[8px] flex items-center justify-center transition-colors shrink-0 cursor-pointer hover:bg-[var(--ui-sidebar-hover)]"
-              style={{ color: 'var(--ui-fg-muted)' }}
-              title="退出登录"
-              aria-label="退出登录"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-7 h-7 rounded-[8px] flex items-center justify-center transition-colors shrink-0 cursor-pointer hover:bg-[var(--ui-sidebar-hover)]"
+            style={{ color: 'var(--ui-fg-muted)' }}
+            title="退出登录"
+            aria-label="退出登录"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </div>
     );
@@ -363,11 +369,11 @@ export const AdminLayout: React.FC = () => {
           </div>
         )}
 
-        {/* Right Workspace with Centered Comfortable Column */}
+        {/* Right Full-Width Workspace with Sticky Top Navigation Bar */}
         <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-          {/* Mobile-only Compact Topbar */}
+          {/* Sleek Sticky Topbar (Desktop & Mobile) */}
           <header
-            className="md:hidden h-[56px] sticky top-0 z-20 px-4 flex items-center justify-between gap-3 backdrop-blur-sm"
+            className="sticky top-0 z-30 h-[56px] w-full flex items-center justify-between gap-4 px-5 sm:px-8 backdrop-blur-sm"
             style={{
               backgroundColor: 'var(--ui-surface-overlay)',
               borderBottom: '1px solid var(--ui-border)',
@@ -377,38 +383,58 @@ export const AdminLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 cursor-pointer"
-                style={{
-                  border: '1px solid var(--ui-border-strong)',
-                  backgroundColor: 'var(--ui-surface)',
-                  color: 'var(--ui-fg)',
-                }}
+                className="md:hidden w-8 h-8 rounded-[8px] flex items-center justify-center shrink-0 cursor-pointer hover:bg-[var(--ui-sidebar-hover)] transition-colors"
+                style={{ color: 'var(--ui-fg)' }}
                 aria-label="打开菜单"
               >
                 <Menu className="w-4 h-4" />
               </button>
-              <BrandLogo name="大灰发卡" size="sm" />
+              <nav aria-label="当前位置" className="flex items-center gap-2 text-[13px] min-w-0 truncate">
+                <span className="truncate" style={{ color: 'var(--ui-fg-muted)' }}>
+                  {crumb.group}
+                </span>
+                <span style={{ color: 'var(--ui-fg-faint)' }}>/</span>
+                <span className="font-semibold truncate" style={{ color: 'var(--ui-fg)' }}>
+                  {crumb.page}
+                </span>
+              </nav>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsDark((d) => !d)}
-              className="w-8 h-8 rounded-[10px] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-              style={{
-                border: '1px solid var(--ui-border-strong)',
-                backgroundColor: 'var(--ui-surface)',
-                color: 'var(--ui-fg-secondary)',
-              }}
-              title={isDark ? '切换浅色模式' : '切换深色模式'}
-              aria-label={isDark ? '切换浅色模式' : '切换深色模式'}
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleRefreshPage}
+                className="w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer hover:bg-[var(--ui-sidebar-hover)] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                title="刷新当前页"
+                aria-label="刷新当前页"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshSpin ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsDark((d) => !d)}
+                className="w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer hover:bg-[var(--ui-sidebar-hover)] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                title={isDark ? '切换浅色模式' : '切换深色模式'}
+                aria-label={isDark ? '切换浅色模式' : '切换深色模式'}
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+              <a
+                href="/"
+                target="_blank"
+                rel="noreferrer"
+                className="w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors hover:bg-[var(--ui-sidebar-hover)] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                title="打开前台商城"
+                aria-label="打开前台商城"
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            </div>
           </header>
 
           {/* Full-Width Workspace Content */}
           <main className="flex-1 w-full min-w-0">
-            <div className="w-full px-5 sm:px-8 py-6 sm:py-8">
+            <div key={refreshKey} className="w-full px-5 sm:px-8 py-6 sm:py-8">
               <Outlet />
             </div>
           </main>
