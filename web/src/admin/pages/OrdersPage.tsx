@@ -121,7 +121,13 @@ export const OrdersPage: React.FC = () => {
 
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
+        <div
+          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] overflow-x-auto max-w-full no-scrollbar"
+          style={{
+            backgroundColor: 'var(--ui-bg-subtle)',
+            border: '1px solid var(--ui-border-strong)',
+          }}
+        >
           {ORDER_STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
             return (
@@ -132,13 +138,20 @@ export const OrdersPage: React.FC = () => {
                   setStatusFilter(tab.value);
                   setPage(1);
                 }}
-                className="inline-flex items-center h-[32px] px-3 rounded-[8px] text-[13px] whitespace-nowrap transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--ui-surface)' : 'transparent',
-                  border: active ? '1px solid var(--ui-border-strong)' : '1px solid transparent',
-                  color: active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-                  fontWeight: active ? 500 : 400,
-                }}
+                className={`inline-flex items-center h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all cursor-pointer ${
+                  active
+                    ? 'font-medium'
+                    : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
+                }`}
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--ui-surface)',
+                        color: 'var(--ui-fg)',
+                        boxShadow: 'var(--ui-shadow-xs)',
+                      }
+                    : undefined
+                }
               >
                 {tab.label}
               </button>
