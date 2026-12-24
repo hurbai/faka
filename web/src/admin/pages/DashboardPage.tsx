@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { RefreshCw, AlertCircle, ArrowRight, KeyRound } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { RefreshCw, AlertCircle, ArrowRight } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import type { DashboardData } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
-  ActionMenu,
   CopyMonoText,
   EmptyState,
   StatusBadge,
@@ -14,7 +13,6 @@ import {
 } from '../components/AdminUI';
 
 export const DashboardPage: React.FC = () => {
-  const navigate = useNavigate();
   const { showToast } = useToast();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -187,7 +185,7 @@ export const DashboardPage: React.FC = () => {
                   <th className="px-4 font-medium">商品与规格</th>
                   <th className="px-4 font-medium text-right">当前库存</th>
                   <th className="px-4 font-medium text-right">预警阈值</th>
-                  <th className="px-4 font-medium text-right w-[56px]"></th>
+                  <th className="px-4 font-medium text-right w-[90px]">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -219,15 +217,17 @@ export const DashboardPage: React.FC = () => {
                       {sku.threshold} 件
                     </td>
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <ActionMenu
-                        items={[
-                          {
-                            label: '前往补货',
-                            icon: <KeyRound className="w-3.5 h-3.5" />,
-                            onClick: () => navigate(`/admin/cards?sku_id=${sku.sku_id}`),
-                          },
-                        ]}
-                      />
+                      <Link
+                        to={`/admin/cards?sku_id=${sku.sku_id}`}
+                        className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors hover:bg-[var(--ui-surface-hover)]"
+                        style={{
+                          border: '1px solid var(--ui-border-strong)',
+                          backgroundColor: 'var(--ui-surface)',
+                          color: 'var(--ui-fg)',
+                        }}
+                      >
+                        补货
+                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -279,6 +279,7 @@ export const DashboardPage: React.FC = () => {
                   <th className="px-4 font-medium text-right">金额</th>
                   <th className="px-4 font-medium">状态</th>
                   <th className="px-4 font-medium text-right">创建时间</th>
+                  <th className="px-4 font-medium text-right w-[90px]">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -315,6 +316,19 @@ export const DashboardPage: React.FC = () => {
                         style={{ color: 'var(--ui-fg-muted)' }}
                       >
                         {formatDateTime(order.created_at)}
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <Link
+                          to="/admin/orders"
+                          className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors hover:bg-[var(--ui-surface-hover)]"
+                          style={{
+                            border: '1px solid var(--ui-border-strong)',
+                            backgroundColor: 'var(--ui-surface)',
+                            color: 'var(--ui-fg)',
+                          }}
+                        >
+                          查看
+                        </Link>
                       </td>
                     </tr>
                   );

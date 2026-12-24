@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Layers, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Layers } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product, SKU } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
-  ActionMenu,
   ConfirmModal,
   ConfirmTextButton,
   CopyMonoText,
@@ -449,7 +448,7 @@ export const ProductsPage: React.FC = () => {
                     <th className="px-4 font-medium w-[130px]">分类</th>
                     <th className="px-4 font-medium w-[78px]">排序</th>
                     <th className="px-4 font-medium w-[92px]">状态</th>
-                    <th className="px-4 font-medium text-right w-[56px]"></th>
+                    <th className="px-4 font-medium text-right w-[140px]">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -555,21 +554,32 @@ export const ProductsPage: React.FC = () => {
                           />
                         </td>
                         <td className="py-3.5 px-4 align-middle text-right whitespace-nowrap">
-                          <ActionMenu
-                            items={[
-                              {
-                                label: '编辑商品与规格',
-                                icon: <Pencil className="w-3.5 h-3.5" />,
-                                onClick: () => openEditProduct(prod),
-                              },
-                              {
-                                label: '删除商品',
-                                icon: <Trash2 className="w-3.5 h-3.5" />,
-                                danger: true,
-                                onClick: () => setDeleteTarget(prod),
-                              },
-                            ]}
-                          />
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditProduct(prod)}
+                              className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                              style={{
+                                border: '1px solid var(--ui-border-strong)',
+                                backgroundColor: 'var(--ui-surface)',
+                                color: 'var(--ui-fg)',
+                              }}
+                            >
+                              编辑
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(prod)}
+                              className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer"
+                              style={{
+                                color: 'var(--ui-danger)',
+                                backgroundColor: 'var(--ui-danger-subtle)',
+                                border: '1px solid var(--ui-danger-border)',
+                              }}
+                            >
+                              删除
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

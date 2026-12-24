@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Pencil, Shield, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Shield, ShieldCheck } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminPaymentsResponse, PaymentConfigItem } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
-  ActionMenu,
   CopyMonoText,
   Modal,
   SaveButton,
@@ -344,7 +343,7 @@ export const PaymentsPage: React.FC = () => {
                 <th className="px-4 font-medium w-[120px]">交互</th>
                 <th className="px-4 font-medium w-[150px]">安全凭证</th>
                 <th className="px-4 font-medium w-[96px]">状态</th>
-                <th className="px-4 font-medium text-right w-[56px]"></th>
+                <th className="px-4 font-medium text-right w-[90px]">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -389,15 +388,18 @@ export const PaymentsPage: React.FC = () => {
                     />
                   </td>
                   <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                    <ActionMenu
-                      items={[
-                        {
-                          label: '编辑配置',
-                          icon: <Pencil className="w-3.5 h-3.5" />,
-                          onClick: () => openModal(row.key),
-                        },
-                      ]}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => openModal(row.key)}
+                      className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                      style={{
+                        border: '1px solid var(--ui-border-strong)',
+                        backgroundColor: 'var(--ui-surface)',
+                        color: 'var(--ui-fg)',
+                      }}
+                    >
+                      编辑
+                    </button>
                   </td>
                 </tr>
               ))}

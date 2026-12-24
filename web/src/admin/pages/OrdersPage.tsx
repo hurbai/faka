@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Search, Eye, CheckCircle2, XCircle } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import type { AdminOrder, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
-  ActionMenu,
   ConfirmModal,
   ConfirmTextButton,
   CopyMonoText,
@@ -237,7 +236,7 @@ export const OrdersPage: React.FC = () => {
                     <th className="px-4 font-medium text-right">金额</th>
                     <th className="px-4 font-medium">状态</th>
                     <th className="px-4 font-medium text-right">创建时间</th>
-                    <th className="px-4 font-medium text-right w-[56px]"></th>
+                    <th className="px-4 font-medium text-right">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -245,33 +244,6 @@ export const OrdersPage: React.FC = () => {
                     const st = getOrderStatusMeta(order.status);
                     const canDeliver = order.status === 'pending' || order.status === 'paid';
                     const canClose = order.status === 'pending';
-                    const menuItems = [
-                      {
-                        label: '查看详情',
-                        icon: <Eye className="w-3.5 h-3.5" />,
-                        onClick: () => setSelectedOrder(order),
-                      },
-                      ...(canDeliver
-                        ? [
-                            {
-                              label: '手动补单',
-                              icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-                              disabled: deliveringNo === order.order_no,
-                              onClick: () => setDeliverTarget(order),
-                            },
-                          ]
-                        : []),
-                      ...(canClose
-                        ? [
-                            {
-                              label: '关闭订单',
-                              icon: <XCircle className="w-3.5 h-3.5" />,
-                              danger: true,
-                              onClick: () => setCloseTarget(order),
-                            },
-                          ]
-                        : []),
-                    ];
                     return (
                       <tr
                         key={order.order_no}
@@ -308,7 +280,48 @@ export const OrdersPage: React.FC = () => {
                           {formatDateTime(order.created_at)}
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <ActionMenu items={menuItems} />
+                          <div className="inline-flex items-center gap-1.5">
+                            {canDeliver && (
+                              <button
+                                type="button"
+                                disabled={deliveringNo === order.order_no}
+                                onClick={() => setDeliverTarget(order)}
+                                className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+                                style={{
+                                  backgroundColor: 'var(--ui-primary)',
+                                  color: 'var(--ui-fg-on-primary)',
+                                }}
+                              >
+                                {deliveringNo === order.order_no ? '补单中…' : '手动补单'}
+                              </button>
+                            )}
+                            {canClose && (
+                              <button
+                                type="button"
+                                onClick={() => setCloseTarget(order)}
+                                className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer"
+                                style={{
+                                  color: 'var(--ui-danger)',
+                                  backgroundColor: 'var(--ui-danger-subtle)',
+                                  border: '1px solid var(--ui-danger-border)',
+                                }}
+                              >
+                                关闭
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrder(order)}
+                              className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                              style={{
+                                border: '1px solid var(--ui-border-strong)',
+                                backgroundColor: 'var(--ui-surface)',
+                                color: 'var(--ui-fg)',
+                              }}
+                            >
+                              详情
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

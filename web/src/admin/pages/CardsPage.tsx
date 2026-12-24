@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Upload, RefreshCw, Eye, EyeOff, Ban } from 'lucide-react';
+import { Upload, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
-  ActionMenu,
   ConfirmModal,
   ConfirmTextButton,
   CopyMonoText,
@@ -333,31 +332,13 @@ export const CardsPage: React.FC = () => {
                     <th className="px-4 font-medium w-[96px]">状态</th>
                     <th className="px-4 font-medium">批次备注 / 关联订单</th>
                     <th className="px-4 font-medium text-right">入库时间</th>
-                    <th className="px-4 font-medium text-right w-[56px]"></th>
+                    <th className="px-4 font-medium text-right w-[176px]">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
                   {result.items.map((card) => {
                     const st = getCardStatusMeta(card.status);
                     const plain = revealed[card.id];
-                    const menuItems = [
-                      {
-                        label: plain ? '隐藏明文' : '查看明文',
-                        icon: plain ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />,
-                        disabled: revealingId === card.id,
-                        onClick: () => handleReveal(card),
-                      },
-                      ...(card.status === 'available'
-                        ? [
-                            {
-                              label: '作废卡密',
-                              icon: <Ban className="w-3.5 h-3.5" />,
-                              danger: true,
-                              onClick: () => setVoidTarget(card),
-                            },
-                          ]
-                        : []),
-                    ];
                     return (
                       <tr
                         key={card.id}
@@ -402,7 +383,36 @@ export const CardsPage: React.FC = () => {
                           {formatDateTime(card.created_at)}
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <ActionMenu items={menuItems} />
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={revealingId === card.id}
+                              onClick={() => handleReveal(card)}
+                              className="inline-flex items-center justify-center gap-1 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                              style={{
+                                border: '1px solid var(--ui-border-strong)',
+                                backgroundColor: 'var(--ui-surface)',
+                                color: 'var(--ui-fg)',
+                              }}
+                            >
+                              {plain ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              {plain ? '隐藏明文' : '查看明文'}
+                            </button>
+                            {card.status === 'available' && (
+                              <button
+                                type="button"
+                                onClick={() => setVoidTarget(card)}
+                                className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer"
+                                style={{
+                                  color: 'var(--ui-danger)',
+                                  backgroundColor: 'var(--ui-danger-subtle)',
+                                  border: '1px solid var(--ui-danger-border)',
+                                }}
+                              >
+                                作废
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
