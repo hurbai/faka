@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, RefreshCw, Layers } from 'lucide-react';
+import { Plus, Layers, Search, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product, SKU } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmTextButton,
+  CopyMonoText,
   EmptyState,
   Modal,
   SaveButton,
@@ -52,11 +53,43 @@ function yuanInputToFen(yuan: string): number {
   return Math.round(num * 100);
 }
 
+function getProductStockState(prod: Product): {
+  totalStock: number;
+  hasLow: boolean;
+  state: 'in_stock' | 'low_stock' | 'sold_out';
+} {
+  const skus = prod.skus || [];
+  const totalStock = skus.reduce((sum, s) => sum + (s.stock || 0), 0);
+  if (totalStock <= 0) {
+    return { totalStock: 0, hasLow: true, state: 'sold_out' };
+  }
+  const hasLow = skus.some((s) => s.is_active && (s.stock || 0) <= (s.low_stock_threshold ?? 5));
+  return { totalStock, hasLow, state: hasLow ? 'low_stock' : 'in_stock' };
+}
+
+function getProductPriceRange(prod: Product): string {
+  const skus = prod.skus || [];
+  if (skus.length === 0) return '未设规格';
+  const prices = skus.map((s) => s.price_fen);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  if (min === max) return formatYuan(min);
+  return `${formatYuan(min)} ~ ${formatYuan(max)}`;
+}
+
 export const ProductsPage: React.FC = () => {
   const { showToast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Filter & pagination state
+  const [searchTerm, setSearchTerm] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'sold_out'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Product modal state (holds product details + full SKU management)
   const [modalOpen, setModalOpen] = useState(false);
@@ -111,6 +144,52 @@ export const ProductsPage: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  const categoryNameMap = useMemo(() => {
+    const m = new Map<number, string>();
+    categories.forEach((c) => m.set(c.id, c.name));
+    return m;
+  }, [categories]);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return products.filter((p) => {
+      if (q && !p.name.toLowerCase().includes(q) && !p.slug.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (categoryFilter !== 'all' && String(p.category_id) !== categoryFilter) {
+        return false;
+      }
+      if (statusFilter === 'active' && !p.is_active) return false;
+      if (statusFilter === 'inactive' && p.is_active) return false;
+      if (stockFilter !== 'all') {
+        const st = getProductStockState(p).state;
+        if (st !== stockFilter) return false;
+      }
+      return true;
+    });
+  }, [products, searchTerm, categoryFilter, statusFilter, stockFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedProducts = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredProducts.slice(start, start + pageSize);
+  }, [filteredProducts, safePage, pageSize]);
+
+  const hasFilters =
+    Boolean(searchTerm.trim()) ||
+    stockFilter !== 'all' ||
+    categoryFilter !== 'all' ||
+    statusFilter !== 'all';
+
+  const resetFilters = () => {
+    setSearchTerm('');
+    setStockFilter('all');
+    setCategoryFilter('all');
+    setStatusFilter('all');
+    setPage(1);
+  };
 
   const editingProd = useMemo(
     () => (editingProdId ? products.find((p) => p.id === editingProdId) || null : null),
@@ -326,55 +405,154 @@ export const ProductsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
         <h1 className="ui-serif text-[24px] sm:text-[26px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
           商品管理
         </h1>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-            style={{
-              border: '1px solid var(--ui-border-strong)',
-              backgroundColor: 'var(--ui-surface)',
-              color: 'var(--ui-fg)',
-            }}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            刷新
-          </button>
-          <button
-            type="button"
-            onClick={openCreateProduct}
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-            style={{
-              backgroundColor: 'var(--ui-primary)',
-              color: 'var(--ui-fg-on-primary)',
-            }}
-          >
-            <Plus className="w-4 h-4" />
-            新建商品
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openCreateProduct}
+          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
+          style={{
+            backgroundColor: 'var(--ui-primary)',
+            color: 'var(--ui-fg-on-primary)',
+          }}
+        >
+          <Plus className="w-4 h-4" />
+          新增商品
+        </button>
       </div>
 
-      {/* Simplified Product List: ONLY Product Name + Edit / Delete Actions */}
+      {/* Filter Toolbar Card */}
       <section
-        className="rounded-[18px] overflow-hidden"
+        className="rounded-[14px] p-3.5 flex flex-wrap items-center gap-2.5"
         style={{
           backgroundColor: 'var(--ui-surface)',
           border: '1px solid var(--ui-border)',
+          boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
-        {products.length === 0 ? (
+        <div className="relative flex-1 min-w-[200px]">
+          <Search
+            className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            style={{ color: 'var(--ui-fg-muted)' }}
+          />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
+            placeholder="搜索商品名称或 Slug..."
+            className="ui-input w-full h-[36px] pl-8 pr-3 text-[13px]"
+          />
+        </div>
+
+        <select
+          value={stockFilter}
+          onChange={(e) => {
+            setStockFilter(e.target.value as typeof stockFilter);
+            setPage(1);
+          }}
+          aria-label="库存状态筛选"
+          className="ui-input h-[36px] px-3 text-[13px] min-w-[136px]"
+        >
+          <option value="all">全部库存状态</option>
+          <option value="in_stock">有库存</option>
+          <option value="low_stock">低库存</option>
+          <option value="sold_out">已售罄</option>
+        </select>
+
+        <select
+          value={categoryFilter}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value);
+            setPage(1);
+          }}
+          aria-label="分类筛选"
+          className="ui-input h-[36px] px-3 text-[13px] min-w-[128px]"
+        >
+          <option value="all">全部分类</option>
+          {categories.map((c) => (
+            <option key={c.id} value={String(c.id)}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as typeof statusFilter);
+            setPage(1);
+          }}
+          aria-label="上架状态筛选"
+          className="ui-input h-[36px] px-3 text-[13px] min-w-[116px]"
+        >
+          <option value="all">全部状态</option>
+          <option value="active">上架</option>
+          <option value="inactive">下架</option>
+        </select>
+
+        <button
+          type="button"
+          onClick={resetFilters}
+          disabled={!hasFilters}
+          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-opacity cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          style={{
+            border: '1px solid var(--ui-border-strong)',
+            backgroundColor: 'var(--ui-surface)',
+            color: 'var(--ui-fg)',
+          }}
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          重置
+        </button>
+      </section>
+
+      {/* Main Structured Table Card */}
+      <section
+        className="rounded-[16px] overflow-hidden"
+        style={{
+          backgroundColor: 'var(--ui-surface)',
+          border: '1px solid var(--ui-border)',
+          boxShadow: 'var(--ui-shadow-xs)',
+        }}
+      >
+        {pagedProducts.length === 0 ? (
           <EmptyState
-            title={loading ? '正在加载商品…' : '暂无商品'}
-            description={loading ? undefined : '创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。'}
+            title={
+              loading
+                ? '正在加载商品…'
+                : hasFilters
+                  ? '没有匹配筛选条件的商品'
+                  : '暂无商品'
+            }
+            description={
+              loading
+                ? undefined
+                : hasFilters
+                  ? '可尝试调整搜索词或点击「重置」查看全部商品。'
+                  : '创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。'
+            }
             action={
-              !loading && (
+              !loading &&
+              (hasFilters ? (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
+                  style={{
+                    border: '1px solid var(--ui-border-strong)',
+                    color: 'var(--ui-fg)',
+                  }}
+                >
+                  重置筛选
+                </button>
+              ) : (
                 <button
                   type="button"
                   onClick={openCreateProduct}
@@ -385,58 +563,237 @@ export const ProductsPage: React.FC = () => {
                   }}
                 >
                   <Plus className="w-4 h-4" />
-                  新建商品
+                  新增商品
                 </button>
-              )
+              ))
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr
-                  className="text-[12px] font-medium"
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] text-left border-collapse">
+                <thead>
+                  <tr
+                    className="text-[12px] font-medium tracking-wide"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      color: 'var(--ui-fg-muted)',
+                      borderBottom: '1px solid var(--ui-border)',
+                    }}
+                  >
+                    <th className="py-3 px-5 font-medium w-[100px]">ID</th>
+                    <th className="py-3 px-4 font-medium">名称</th>
+                    <th className="py-3 px-4 font-medium w-[150px]">价格</th>
+                    <th className="py-3 px-4 font-medium w-[130px]">分类</th>
+                    <th className="py-3 px-4 font-medium w-[86px]">排序</th>
+                    <th className="py-3 px-4 font-medium w-[96px]">状态</th>
+                    <th className="py-3 px-5 font-medium text-right w-[166px]">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                  {pagedProducts.map((prod) => {
+                    const toneObj =
+                      TONE_OPTIONS.find((t) => t.value === prod.cover_tone) || TONE_OPTIONS[0];
+                    const stockInfo = getProductStockState(prod);
+                    const skuCount = prod.skus?.length || 0;
+                    const catName =
+                      prod.category_name || categoryNameMap.get(prod.category_id) || '未分类';
+                    const stockTone =
+                      stockInfo.state === 'sold_out'
+                        ? { bg: 'var(--ui-danger-subtle)', color: 'var(--ui-danger)' }
+                        : stockInfo.state === 'low_stock'
+                          ? { bg: 'var(--ui-warning-subtle)', color: 'var(--ui-warning)' }
+                          : { bg: 'var(--ui-success-subtle)', color: 'var(--ui-success)' };
+
+                    return (
+                      <tr
+                        key={prod.id}
+                        className="text-[13.5px]"
+                        style={{ borderColor: 'var(--ui-border)' }}
+                      >
+                        <td className="py-4 px-5 align-middle" style={{ color: 'var(--ui-fg-muted)' }}>
+                          <CopyMonoText value={String(prod.id)} display={`#${prod.id}`} />
+                        </td>
+                        <td className="py-4 px-4 align-middle">
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span
+                              className="w-[44px] h-[44px] rounded-[10px] shrink-0 flex items-center justify-center ui-serif text-[16px] font-semibold select-none"
+                              style={{
+                                backgroundColor: toneObj.varName,
+                                color: 'var(--ui-fg)',
+                                border: '1px solid var(--ui-border)',
+                              }}
+                            >
+                              {prod.name.slice(0, 1)}
+                            </span>
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="font-semibold text-[14px] truncate"
+                                  style={{ color: 'var(--ui-fg)' }}
+                                >
+                                  {prod.name}
+                                </span>
+                                {prod.badge && <StatusBadge tone="accent" label={prod.badge} />}
+                              </div>
+                              <div
+                                className="ui-mono text-[12px] truncate"
+                                style={{ color: 'var(--ui-fg-muted)' }}
+                              >
+                                {prod.slug}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11px] font-medium"
+                                  style={{
+                                    backgroundColor: 'var(--ui-bg-subtle)',
+                                    color: 'var(--ui-fg-secondary)',
+                                  }}
+                                >
+                                  自动发卡
+                                </span>
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11px] font-medium ui-tabular"
+                                  style={{
+                                    backgroundColor: 'var(--ui-bg-subtle)',
+                                    color: 'var(--ui-fg-secondary)',
+                                  }}
+                                >
+                                  {skuCount} 个规格
+                                </span>
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11px] font-medium ui-tabular"
+                                  style={{
+                                    backgroundColor: stockTone.bg,
+                                    color: stockTone.color,
+                                  }}
+                                >
+                                  库存 {stockInfo.totalStock}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td
+                          className="py-4 px-4 align-middle ui-tabular font-medium whitespace-nowrap"
+                          style={{ color: 'var(--ui-fg)' }}
+                        >
+                          {getProductPriceRange(prod)}
+                        </td>
+                        <td className="py-4 px-4 align-middle">
+                          <span
+                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium whitespace-nowrap"
+                            style={{
+                              backgroundColor: 'var(--ui-bg-subtle)',
+                              border: '1px solid var(--ui-border)',
+                              color: 'var(--ui-fg-secondary)',
+                            }}
+                          >
+                            {catName}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 align-middle">
+                          <span
+                            className="inline-flex items-center justify-center min-w-[28px] h-[24px] px-2 rounded-full text-[12px] ui-mono ui-tabular"
+                            style={{
+                              backgroundColor: 'var(--ui-bg-subtle)',
+                              color: 'var(--ui-fg-secondary)',
+                            }}
+                          >
+                            {prod.sort_order}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 align-middle">
+                          <StatusBadge
+                            tone={prod.is_active ? 'success' : 'neutral'}
+                            label={prod.is_active ? '上架' : '下架'}
+                          />
+                        </td>
+                        <td className="py-4 px-5 align-middle text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditProduct(prod)}
+                              className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+                              style={{
+                                border: '1px solid var(--ui-border-strong)',
+                                backgroundColor: 'var(--ui-surface)',
+                                color: 'var(--ui-fg)',
+                              }}
+                            >
+                              编辑
+                            </button>
+                            <ConfirmTextButton
+                              label="删除"
+                              confirmLabel="确认删除？"
+                              variant="soft"
+                              onConfirm={() => handleDeleteProduct(prod.id)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Table Footer Bar */}
+            <div
+              className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
+              style={{
+                borderTop: '1px solid var(--ui-border)',
+                color: 'var(--ui-fg-muted)',
+              }}
+            >
+              <span className="ui-tabular">
+                共 {filteredProducts.length} 条记录，当前第 {safePage}/{totalPages} 页
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  aria-label="每页条数"
+                  className="ui-input h-[32px] px-2.5 text-[12.5px] ui-tabular"
+                >
+                  <option value={10}>10 条/页</option>
+                  <option value={20}>20 条/页</option>
+                  <option value={50}>50 条/页</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 h-[32px] px-2.5 rounded-[10px] text-[12.5px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   style={{
-                    color: 'var(--ui-fg-muted)',
-                    borderBottom: '1px solid var(--ui-border)',
+                    border: '1px solid var(--ui-border-strong)',
+                    backgroundColor: 'var(--ui-surface)',
+                    color: 'var(--ui-fg)',
                   }}
                 >
-                  <th className="py-3 px-5 font-medium">商品名称</th>
-                  <th className="py-3 px-5 font-medium text-right w-[160px]">操作</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
-                {products.map((prod) => (
-                  <tr key={prod.id} className="text-[14px]" style={{ borderColor: 'var(--ui-border)' }}>
-                    <td className="py-3.5 px-5 font-medium" style={{ color: 'var(--ui-fg)' }}>
-                      {prod.name}
-                    </td>
-                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEditProduct(prod)}
-                          className="h-[32px] px-3.5 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
-                          style={{
-                            border: '1px solid var(--ui-border-strong)',
-                            backgroundColor: 'var(--ui-surface)',
-                            color: 'var(--ui-fg)',
-                          }}
-                        >
-                          编辑
-                        </button>
-                        <ConfirmTextButton
-                          label="删除"
-                          confirmLabel="确认删除？"
-                          onConfirm={() => handleDeleteProduct(prod.id)}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  上一页
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 h-[32px] px-2.5 rounded-[10px] text-[12.5px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{
+                    border: '1px solid var(--ui-border-strong)',
+                    backgroundColor: 'var(--ui-surface)',
+                    color: 'var(--ui-fg)',
+                  }}
+                >
+                  下一页
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </section>
 
@@ -444,7 +801,7 @@ export const ProductsPage: React.FC = () => {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingProd ? `编辑商品 · ${editingProd.name}` : '新建商品'}
+        title={editingProd ? `编辑商品 · ${editingProd.name}` : '新增商品'}
         subtitle="商品基础信息、详情说明与多规格 SKU 库存配置"
         width={760}
         footer={
@@ -833,6 +1190,7 @@ export const ProductsPage: React.FC = () => {
                           <tr
                             className="text-[12px] font-medium"
                             style={{
+                              backgroundColor: 'var(--ui-bg-subtle)',
                               color: 'var(--ui-fg-muted)',
                               borderBottom: '1px solid var(--ui-border)',
                             }}

@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import type { Category } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmTextButton,
-  Modal,
+  CopyMonoText,
   EmptyState,
+  Modal,
   SaveButton,
   StatusBadge,
   ToggleSwitch,
@@ -33,7 +34,7 @@ export const CategoriesPage: React.FC = () => {
   const [items, setItems] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [form, setForm] = useState<CategoryForm>(EMPTY_FORM);
   const [initialForm, setInitialForm] = useState<CategoryForm>(EMPTY_FORM);
@@ -59,7 +60,7 @@ export const CategoriesPage: React.FC = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
     setInitialForm(EMPTY_FORM);
-    setDrawerOpen(true);
+    setModalOpen(true);
   };
 
   const openEdit = (cat: Category) => {
@@ -73,7 +74,7 @@ export const CategoriesPage: React.FC = () => {
     setEditing(cat);
     setForm(f);
     setInitialForm(f);
-    setDrawerOpen(true);
+    setModalOpen(true);
   };
 
   const isDirty = useMemo(
@@ -108,7 +109,7 @@ export const CategoriesPage: React.FC = () => {
         });
         showToast('分类已创建', 'success');
       }
-      setDrawerOpen(false);
+      setModalOpen(false);
       await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '保存分类失败', 'error');
@@ -117,30 +118,13 @@ export const CategoriesPage: React.FC = () => {
     }
   };
 
-  const handleToggleActive = async (cat: Category, next: boolean) => {
-    try {
-      await apiRequest(`/api/v1/admin/categories/${cat.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          name: cat.name,
-          slug: cat.slug,
-          description: cat.description,
-          sort_order: cat.sort_order,
-          is_active: next,
-        }),
-      });
-      setItems((prev) => prev.map((c) => (c.id === cat.id ? { ...c, is_active: next } : c)));
-      showToast(next ? '分类已启用' : '分类已停用', 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '更新状态失败', 'error');
-    }
-  };
-
   const handleDelete = async (id: number) => {
     try {
       await apiRequest(`/api/v1/admin/categories/${id}`, { method: 'DELETE' });
       showToast('分类已删除', 'success');
-      setDrawerOpen(false);
+      if (editing?.id === id) {
+        setModalOpen(false);
+      }
       await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '删除分类失败', 'error');
@@ -148,46 +132,33 @@ export const CategoriesPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="ui-serif text-[24px] sm:text-[26px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
           分类管理
         </h1>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-            style={{
-              border: '1px solid var(--ui-border-strong)',
-              backgroundColor: 'var(--ui-surface)',
-              color: 'var(--ui-fg)',
-            }}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            刷新
-          </button>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-            style={{
-              backgroundColor: 'var(--ui-primary)',
-              color: 'var(--ui-fg-on-primary)',
-            }}
-          >
-            <Plus className="w-4 h-4" />
-            新建分类
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
+          style={{
+            backgroundColor: 'var(--ui-primary)',
+            color: 'var(--ui-fg-on-primary)',
+          }}
+        >
+          <Plus className="w-4 h-4" />
+          新增分类
+        </button>
       </div>
 
+      {/* Structured Single-Card Table */}
       <section
-        className="rounded-[18px] overflow-hidden"
+        className="rounded-[16px] overflow-hidden"
         style={{
           backgroundColor: 'var(--ui-surface)',
           border: '1px solid var(--ui-border)',
+          boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
         {items.length === 0 ? (
@@ -206,7 +177,7 @@ export const CategoriesPage: React.FC = () => {
                   }}
                 >
                   <Plus className="w-4 h-4" />
-                  新建分类
+                  新增分类
                 </button>
               )
             }
@@ -216,61 +187,78 @@ export const CategoriesPage: React.FC = () => {
             <table className="w-full min-w-[720px] text-left border-collapse">
               <thead>
                 <tr
-                  className="text-[12px] font-medium"
+                  className="text-[12px] font-medium tracking-wide"
                   style={{
+                    backgroundColor: 'var(--ui-bg-subtle)',
                     color: 'var(--ui-fg-muted)',
                     borderBottom: '1px solid var(--ui-border)',
                   }}
                 >
-                  <th className="py-3 px-5 font-medium">分类名称</th>
-                  <th className="py-3 px-4 font-medium">标识 (Slug)</th>
-                  <th className="py-3 px-4 font-medium">简介</th>
-                  <th className="py-3 px-4 font-medium text-right">排序</th>
-                  <th className="py-3 px-4 font-medium">启用状态</th>
-                  <th className="py-3 px-5 font-medium text-right">操作</th>
+                  <th className="py-3 px-5 font-medium w-[110px]">ID</th>
+                  <th className="py-3 px-4 font-medium">名称</th>
+                  <th className="py-3 px-4 font-medium">SLUG</th>
+                  <th className="py-3 px-4 font-medium w-[100px]">排序</th>
+                  <th className="py-3 px-4 font-medium w-[120px]">状态</th>
+                  <th className="py-3 px-5 font-medium text-right w-[170px]">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
                 {items.map((cat) => (
                   <tr key={cat.id} className="text-[13.5px]" style={{ borderColor: 'var(--ui-border)' }}>
-                    <td className="py-3.5 px-5 font-medium" style={{ color: 'var(--ui-fg)' }}>
-                      {cat.name}
+                    <td className="py-4 px-5" style={{ color: 'var(--ui-fg-muted)' }}>
+                      <CopyMonoText value={String(cat.id)} display={`#${cat.id}`} />
                     </td>
-                    <td className="py-3.5 px-4 ui-mono text-[12.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
-                      {cat.slug}
-                    </td>
-                    <td className="py-3.5 px-4 text-[13px] max-w-[260px] truncate" style={{ color: 'var(--ui-fg-muted)' }}>
-                      {cat.description || '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right ui-tabular" style={{ color: 'var(--ui-fg-secondary)' }}>
-                      {cat.sort_order}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2.5">
-                        <ToggleSwitch
-                          checked={cat.is_active}
-                          onChange={(next) => handleToggleActive(cat, next)}
-                          label={`切换${cat.name}启用状态`}
-                        />
-                        <StatusBadge
-                          tone={cat.is_active ? 'success' : 'neutral'}
-                          label={cat.is_active ? '启用' : '停用'}
-                          dot
-                        />
+                    <td className="py-4 px-4">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                          {cat.name}
+                        </span>
+                        <span
+                          className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ui-tabular"
+                          style={{
+                            backgroundColor: 'var(--ui-bg-subtle)',
+                            color: 'var(--ui-fg-muted)',
+                          }}
+                        >
+                          {typeof cat.product_count === 'number'
+                            ? `${cat.product_count} 个商品`
+                            : '一级'}
+                        </span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(cat)}
-                        className="h-[30px] px-3 rounded-full text-[12.5px] font-medium cursor-pointer"
-                        style={{
-                          border: '1px solid var(--ui-border-strong)',
-                          color: 'var(--ui-fg)',
-                        }}
-                      >
-                        编辑
-                      </button>
+                    <td className="py-4 px-4 ui-mono text-[12.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                      {cat.slug}
+                    </td>
+                    <td className="py-4 px-4 ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                      {cat.sort_order}
+                    </td>
+                    <td className="py-4 px-4">
+                      <StatusBadge
+                        tone={cat.is_active ? 'success' : 'neutral'}
+                        label={cat.is_active ? '已启用' : '已停用'}
+                      />
+                    </td>
+                    <td className="py-4 px-5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(cat)}
+                          className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+                          style={{
+                            border: '1px solid var(--ui-border-strong)',
+                            backgroundColor: 'var(--ui-surface)',
+                            color: 'var(--ui-fg)',
+                          }}
+                        >
+                          编辑
+                        </button>
+                        <ConfirmTextButton
+                          label="删除"
+                          confirmLabel="确认删除？"
+                          variant="soft"
+                          onConfirm={() => handleDelete(cat.id)}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -280,10 +268,11 @@ export const CategoriesPage: React.FC = () => {
         )}
       </section>
 
+      {/* Centered Create / Edit Modal */}
       <Modal
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        title={editing ? '编辑分类' : '新建分类'}
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? '编辑分类' : '新增分类'}
         subtitle="排序数字越小越靠前展示"
         width={540}
         footer={
@@ -300,7 +289,7 @@ export const CategoriesPage: React.FC = () => {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setDrawerOpen(false)}
+                onClick={() => setModalOpen(false)}
                 className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
                 style={{ color: 'var(--ui-fg-secondary)' }}
               >

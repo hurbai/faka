@@ -73,12 +73,13 @@ export const SaveButton: React.FC<SaveButtonProps> = ({
   </button>
 );
 
-/* ---------- Two-Step Danger Confirmation Text Button ---------- */
+/* ---------- Two-Step Danger Confirmation Button ---------- */
 interface ConfirmTextButtonProps {
   label: string;
   confirmLabel?: string;
   onConfirm: () => void | Promise<void>;
   disabled?: boolean;
+  variant?: 'text' | 'soft';
   className?: string;
 }
 
@@ -87,6 +88,7 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
   confirmLabel,
   onConfirm,
   disabled = false,
+  variant = 'text',
   className = '',
 }) => {
   const [confirming, setConfirming] = useState(false);
@@ -112,6 +114,26 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
       setConfirming(false);
     }
   };
+
+  if (variant === 'soft') {
+    return (
+      <button
+        type="button"
+        disabled={disabled || busy}
+        onClick={handleClick}
+        className={`inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${className}`}
+        style={{
+          color: 'var(--ui-danger)',
+          backgroundColor: confirming ? 'var(--ui-danger-subtle)' : 'var(--ui-danger-subtle)',
+          border: confirming
+            ? '1px solid var(--ui-danger)'
+            : '1px solid var(--ui-danger-border)',
+        }}
+      >
+        {busy ? '处理中…' : confirming ? confirmLabel || `确认${label}？` : label}
+      </button>
+    );
+  }
 
   return (
     <button
