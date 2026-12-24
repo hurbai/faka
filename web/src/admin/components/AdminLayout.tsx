@@ -267,30 +267,7 @@ export const AdminLayout: React.FC = () => {
         {/* Segment 3: Flexible spacer */}
         <div className="flex-1 min-h-[20px]" />
 
-        {/* Segment 4: Bottom quick entry */}
-        <div className="px-3 pb-3">
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            title={isNarrow ? '访问前台' : undefined}
-            className={`flex items-center h-[36px] rounded-[10px] transition-colors ${
-              isNarrow ? 'justify-center px-0' : 'px-2.5 justify-between'
-            }`}
-            style={{ color: 'var(--ui-fg-secondary)' }}
-          >
-            <span className="inline-flex items-center gap-2.5">
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: 'var(--ui-success)' }}
-              />
-              {!isNarrow && <span className="text-[13px]">访问前台</span>}
-            </span>
-            {!isNarrow && <ExternalLink className="w-3.5 h-3.5 opacity-60" />}
-          </a>
-        </div>
-
-        {/* Segment 5: Sole bottom divider + minimal account bar */}
+        {/* Segment 4: Sole bottom divider + minimal account bar */}
         <div
           className={`py-3 flex items-center ${
             isNarrow ? 'px-2 justify-center' : 'px-3.5 justify-between gap-2'
