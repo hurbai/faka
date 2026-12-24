@@ -3,7 +3,9 @@ import { AlertTriangle, RefreshCw, Shield } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminPaymentsResponse, PaymentConfigItem } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
-import { SaveButton, StatusBadge, ToggleSwitch } from '../components/AdminUI';
+import { Modal, SaveButton, StatusBadge, ToggleSwitch } from '../components/AdminUI';
+
+type ProviderKey = 'alipay_f2f' | 'epay' | 'mock';
 
 interface AlipayForm {
   enabled: boolean;
@@ -33,6 +35,28 @@ const EPAY_CHANNELS = [
   { id: 'qqpay', label: 'QQ 钱包' },
 ];
 
+const PROVIDER_META: Array<{
+  key: ProviderKey;
+  name: string;
+  brief: string;
+}> = [
+  {
+    key: 'alipay_f2f',
+    name: '支付宝当面付',
+    brief: '原生扫码收款 · RSA2 签名验签',
+  },
+  {
+    key: 'epay',
+    name: '彩虹易支付',
+    brief: '聚合支付宝 / 微信 / QQ 渠道',
+  },
+  {
+    key: 'mock',
+    name: '测试模拟支付',
+    brief: '仅用于本地开发与上线前冒烟测试',
+  },
+];
+
 function strVal(obj: Record<string, unknown> | undefined, key: string): string {
   const v = obj?.[key];
   return typeof v === 'string' ? v : '';
@@ -56,7 +80,11 @@ export const PaymentsPage: React.FC = () => {
   const [mockEnvEnabled, setMockEnvEnabled] = useState(false);
   const [providersMap, setProvidersMap] = useState<Record<string, PaymentConfigItem>>({});
 
-  // Alipay F2F form
+  // Which provider modal is open
+  const [activeProvider, setActiveProvider] = useState<ProviderKey | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Forms
   const [alipay, setAlipay] = useState<AlipayForm>({
     enabled: false,
     app_id: '',
@@ -66,9 +94,7 @@ export const PaymentsPage: React.FC = () => {
     sandbox: false,
   });
   const [initialAlipay, setInitialAlipay] = useState<AlipayForm>(alipay);
-  const [savingAlipay, setSavingAlipay] = useState(false);
 
-  // Epay form
   const [epay, setEpay] = useState<EpayForm>({
     enabled: false,
     gateway_url: '',
@@ -78,12 +104,9 @@ export const PaymentsPage: React.FC = () => {
     channels: ['alipay', 'wxpay'],
   });
   const [initialEpay, setInitialEpay] = useState<EpayForm>(epay);
-  const [savingEpay, setSavingEpay] = useState(false);
 
-  // Mock form
   const [mock, setMock] = useState<MockForm>({ enabled: false });
   const [initialMock, setInitialMock] = useState<MockForm>(mock);
-  const [savingMock, setSavingMock] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,94 +159,86 @@ export const PaymentsPage: React.FC = () => {
     load();
   }, [load]);
 
-  const alipayDirty = useMemo(
-    () => JSON.stringify(alipay) !== JSON.stringify(initialAlipay),
-    [alipay, initialAlipay]
-  );
-  const epayDirty = useMemo(
-    () => JSON.stringify(epay) !== JSON.stringify(initialEpay),
-    [epay, initialEpay]
-  );
-  const mockDirty = useMemo(
-    () => JSON.stringify(mock) !== JSON.stringify(initialMock),
-    [mock, initialMock]
-  );
-
-  const saveAlipay = async () => {
-    setSavingAlipay(true);
-    try {
-      const secrets: Record<string, string> = {};
-      if (alipay.private_key.trim()) {
-        secrets.private_key = alipay.private_key.trim();
-      }
-      await apiRequest('/api/v1/admin/payments/alipay_f2f', {
-        method: 'PUT',
-        body: JSON.stringify({
-          enabled: alipay.enabled,
-          config: {
-            app_id: alipay.app_id.trim(),
-            alipay_public_key: alipay.alipay_public_key.trim(),
-            notify_base_url: alipay.notify_base_url.trim(),
-            sandbox: alipay.sandbox,
-          },
-          secrets,
-        }),
-      });
-      showToast('支付宝当面付配置已保存', 'success');
-      await load();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '保存支付宝配置失败', 'error');
-    } finally {
-      setSavingAlipay(false);
-    }
+  const openModal = (provider: ProviderKey) => {
+    // Reset unsaved drafts to latest loaded initial state
+    setAlipay(initialAlipay);
+    setEpay(initialEpay);
+    setMock(initialMock);
+    setActiveProvider(provider);
   };
 
-  const saveEpay = async () => {
-    setSavingEpay(true);
-    try {
-      const secrets: Record<string, string> = {};
-      if (epay.key.trim()) {
-        secrets.key = epay.key.trim();
-      }
-      await apiRequest('/api/v1/admin/payments/epay', {
-        method: 'PUT',
-        body: JSON.stringify({
-          enabled: epay.enabled,
-          config: {
-            gateway_url: epay.gateway_url.trim(),
-            pid: epay.pid.trim(),
-            mode: epay.mode,
-            channels: epay.channels,
-          },
-          secrets,
-        }),
-      });
-      showToast('易支付配置已保存', 'success');
-      await load();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '保存易支付配置失败', 'error');
-    } finally {
-      setSavingEpay(false);
+  const isDirty = useMemo(() => {
+    if (activeProvider === 'alipay_f2f') {
+      return JSON.stringify(alipay) !== JSON.stringify(initialAlipay);
     }
-  };
+    if (activeProvider === 'epay') {
+      return JSON.stringify(epay) !== JSON.stringify(initialEpay);
+    }
+    if (activeProvider === 'mock') {
+      return JSON.stringify(mock) !== JSON.stringify(initialMock);
+    }
+    return false;
+  }, [activeProvider, alipay, initialAlipay, epay, initialEpay, mock, initialMock]);
 
-  const saveMock = async () => {
-    setSavingMock(true);
+  const handleSave = async () => {
+    if (!activeProvider) return;
+    setSaving(true);
     try {
-      await apiRequest('/api/v1/admin/payments/mock', {
-        method: 'PUT',
-        body: JSON.stringify({
-          enabled: mock.enabled,
-          config: {},
-          secrets: {},
-        }),
-      });
-      showToast('模拟支付配置已保存', 'success');
+      if (activeProvider === 'alipay_f2f') {
+        const secrets: Record<string, string> = {};
+        if (alipay.private_key.trim()) {
+          secrets.private_key = alipay.private_key.trim();
+        }
+        await apiRequest('/api/v1/admin/payments/alipay_f2f', {
+          method: 'PUT',
+          body: JSON.stringify({
+            enabled: alipay.enabled,
+            config: {
+              app_id: alipay.app_id.trim(),
+              alipay_public_key: alipay.alipay_public_key.trim(),
+              notify_base_url: alipay.notify_base_url.trim(),
+              sandbox: alipay.sandbox,
+            },
+            secrets,
+          }),
+        });
+        showToast('支付宝当面付配置已保存', 'success');
+      } else if (activeProvider === 'epay') {
+        const secrets: Record<string, string> = {};
+        if (epay.key.trim()) {
+          secrets.key = epay.key.trim();
+        }
+        await apiRequest('/api/v1/admin/payments/epay', {
+          method: 'PUT',
+          body: JSON.stringify({
+            enabled: epay.enabled,
+            config: {
+              gateway_url: epay.gateway_url.trim(),
+              pid: epay.pid.trim(),
+              mode: epay.mode,
+              channels: epay.channels,
+            },
+            secrets,
+          }),
+        });
+        showToast('易支付配置已保存', 'success');
+      } else if (activeProvider === 'mock') {
+        await apiRequest('/api/v1/admin/payments/mock', {
+          method: 'PUT',
+          body: JSON.stringify({
+            enabled: mock.enabled,
+            config: {},
+            secrets: {},
+          }),
+        });
+        showToast('模拟支付配置已保存', 'success');
+      }
+      setActiveProvider(null);
       await load();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '保存模拟支付配置失败', 'error');
+      showToast(err instanceof Error ? err.message : '保存支付配置失败', 'error');
     } finally {
-      setSavingMock(false);
+      setSaving(false);
     }
   };
 
@@ -237,6 +252,8 @@ export const PaymentsPage: React.FC = () => {
 
   const hasAlipayPrivateKey = Boolean(providersMap.alipay_f2f?.secret_fields?.private_key);
   const hasEpayKey = Boolean(providersMap.epay?.secret_fields?.key);
+  const activeMeta = PROVIDER_META.find((m) => m.key === activeProvider) || null;
+  const activeItem = activeProvider ? providersMap[activeProvider] : undefined;
 
   return (
     <div className="space-y-6">
@@ -265,7 +282,7 @@ export const PaymentsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 1. Alipay F2F */}
+      {/* Clean Single-Card Payment Providers List */}
       <section
         className="rounded-[18px] overflow-hidden"
         style={{
@@ -273,180 +290,267 @@ export const PaymentsPage: React.FC = () => {
           border: '1px solid var(--ui-border)',
         }}
       >
-        <div
-          className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3"
-          style={{ borderBottom: '1px solid var(--ui-border)' }}
-        >
-          <div className="flex items-center gap-2.5">
-            <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-              支付宝当面付
-            </h2>
-            <span className="ui-mono text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-              alipay_f2f
-            </span>
-            <StatusBadge
-              tone={alipay.enabled ? 'success' : 'neutral'}
-              label={alipay.enabled ? '已启用' : '未启用'}
-              dot
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            {providersMap.alipay_f2f?.updated_at && (
-              <span className="text-[12px] ui-tabular hidden sm:inline" style={{ color: 'var(--ui-fg-faint)' }}>
-                更新于 {formatDateTime(providersMap.alipay_f2f.updated_at)}
-              </span>
-            )}
-            <ToggleSwitch
-              checked={alipay.enabled}
-              onChange={(v) => setAlipay({ ...alipay, enabled: v })}
-              label="启用支付宝当面付"
-            />
-          </div>
-        </div>
-
-        <div className="p-5 sm:p-6 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                应用 AppID
-              </label>
-              <input
-                type="text"
-                value={alipay.app_id}
-                onChange={(e) => setAlipay({ ...alipay, app_id: e.target.value })}
-                className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
-                placeholder="202100..."
-              />
-            </div>
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                回调基础地址 (Notify Base URL)
-              </label>
-              <input
-                type="url"
-                value={alipay.notify_base_url}
-                onChange={(e) => setAlipay({ ...alipay, notify_base_url: e.target.value })}
-                className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
-                placeholder="https://shop.example.com"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
-                应用私钥 (RSA2 PKCS1/PKCS8)
-              </label>
-              {hasAlipayPrivateKey && (
-                <span className="inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--ui-success)' }}>
-                  <Shield className="w-3 h-3" />
-                  已加密保存
-                </span>
-              )}
-            </div>
-            <textarea
-              rows={3}
-              value={alipay.private_key}
-              onChange={(e) => setAlipay({ ...alipay, private_key: e.target.value })}
-              className="ui-input ui-mono w-full px-3 py-2 text-[12.5px] resize-y"
-              placeholder={
-                hasAlipayPrivateKey
-                  ? '••••••••（已加密存储，留空则保留原私钥；粘贴新私钥可覆盖）'
-                  : '粘贴支付宝应用私钥'
-              }
-            />
-          </div>
-
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              支付宝公钥 (Alipay Public Key)
-            </label>
-            <textarea
-              rows={3}
-              value={alipay.alipay_public_key}
-              onChange={(e) => setAlipay({ ...alipay, alipay_public_key: e.target.value })}
-              className="ui-input ui-mono w-full px-3 py-2 text-[12.5px] resize-y"
-              placeholder="粘贴支付宝平台公钥（用于异步通知验签）"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-            <div className="flex items-center gap-3">
-              <ToggleSwitch
-                checked={alipay.sandbox}
-                onChange={(v) => setAlipay({ ...alipay, sandbox: v })}
-                label="沙箱模式"
-              />
-              <span className="text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
-                沙箱测试环境 (Sandbox)
-              </span>
-            </div>
-            <SaveButton dirty={alipayDirty} saving={savingAlipay} onClick={saveAlipay} label="保存当面付配置" />
-          </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left border-collapse">
+            <thead>
+              <tr
+                className="text-[12px] font-medium"
+                style={{
+                  color: 'var(--ui-fg-muted)',
+                  borderBottom: '1px solid var(--ui-border)',
+                }}
+              >
+                <th className="py-3 px-5 font-medium">支付通道</th>
+                <th className="py-3 px-4 font-medium">状态</th>
+                <th className="py-3 px-4 font-medium">说明</th>
+                <th className="py-3 px-5 font-medium text-right w-[120px]">操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              {PROVIDER_META.map((meta) => {
+                const item = providersMap[meta.key];
+                const enabled = Boolean(item?.enabled);
+                return (
+                  <tr key={meta.key} className="text-[13.5px]" style={{ borderColor: 'var(--ui-border)' }}>
+                    <td className="py-4 px-5">
+                      <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
+                        {item?.display_name || meta.name}
+                      </div>
+                      <div className="ui-mono text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                        {meta.key}
+                      </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {meta.key === 'mock' ? (
+                          <>
+                            <StatusBadge
+                              tone={enabled && mockEnvEnabled ? 'warning' : 'neutral'}
+                              label={enabled && mockEnvEnabled ? '测试生效中' : enabled ? '已开启（受限）' : '未启用'}
+                              dot
+                            />
+                            {!mockEnvEnabled && (
+                              <StatusBadge tone="warning" label="环境变量未开启" />
+                            )}
+                          </>
+                        ) : (
+                          <StatusBadge
+                            tone={enabled ? 'success' : 'neutral'}
+                            label={enabled ? '已启用' : '未启用'}
+                            dot
+                          />
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-4 px-4 text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                      {meta.brief}
+                    </td>
+                    <td className="py-4 px-5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => openModal(meta.key)}
+                        className="h-[32px] px-3.5 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+                        style={{
+                          border: '1px solid var(--ui-border-strong)',
+                          backgroundColor: 'var(--ui-surface)',
+                          color: 'var(--ui-fg)',
+                        }}
+                      >
+                        配置
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
 
-      {/* 2. Epay */}
-      <section
-        className="rounded-[18px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-        }}
-      >
-        <div
-          className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3"
-          style={{ borderBottom: '1px solid var(--ui-border)' }}
-        >
-          <div className="flex items-center gap-2.5">
-            <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-              彩虹易支付
-            </h2>
-            <span className="ui-mono text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-              epay
+      {/* Centered Provider Configuration Modal */}
+      <Modal
+        open={Boolean(activeProvider)}
+        onClose={() => setActiveProvider(null)}
+        title={activeMeta ? `配置 · ${activeItem?.display_name || activeMeta.name}` : '支付配置'}
+        subtitle={
+          activeItem?.updated_at
+            ? `${activeProvider} · 上次更新于 ${formatDateTime(activeItem.updated_at)}`
+            : activeProvider || undefined
+        }
+        width={620}
+        footer={
+          <>
+            <span className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+              敏感密钥采用 AES-256-GCM 加密保存
             </span>
-            <StatusBadge
-              tone={epay.enabled ? 'success' : 'neutral'}
-              label={epay.enabled ? '已启用' : '未启用'}
-              dot
-            />
-          </div>
-          <ToggleSwitch
-            checked={epay.enabled}
-            onChange={(v) => setEpay({ ...epay, enabled: v })}
-            label="启用易支付"
-          />
-        </div>
-
-        <div className="p-5 sm:p-6 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                易支付网关地址 (Gateway URL)
-              </label>
-              <input
-                type="url"
-                value={epay.gateway_url}
-                onChange={(e) => setEpay({ ...epay, gateway_url: e.target.value })}
-                className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
-                placeholder="https://pay.example.com"
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setActiveProvider(null)}
+                className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
+                style={{ color: 'var(--ui-fg-secondary)' }}
+              >
+                取消
+              </button>
+              <SaveButton dirty={isDirty} saving={saving} onClick={handleSave} label="保存配置" />
+            </div>
+          </>
+        }
+      >
+        {/* Alipay F2F Form */}
+        {activeProvider === 'alipay_f2f' && (
+          <div className="space-y-4">
+            <div
+              className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            >
+              <div>
+                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                  启用支付宝当面付
+                </div>
+                <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                  开启后买家下单时可选择支付宝扫码支付
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={alipay.enabled}
+                onChange={(v) => setAlipay({ ...alipay, enabled: v })}
+                label="启用支付宝当面付"
               />
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  应用 AppID
+                </label>
+                <input
+                  type="text"
+                  value={alipay.app_id}
+                  onChange={(e) => setAlipay({ ...alipay, app_id: e.target.value })}
+                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  placeholder="202100..."
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  回调基础地址 (Notify Base URL)
+                </label>
+                <input
+                  type="url"
+                  value={alipay.notify_base_url}
+                  onChange={(e) => setAlipay({ ...alipay, notify_base_url: e.target.value })}
+                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  placeholder="https://shop.example.com"
+                />
+              </div>
+            </div>
+
             <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                商户 ID (PID)
-              </label>
-              <input
-                type="text"
-                value={epay.pid}
-                onChange={(e) => setEpay({ ...epay, pid: e.target.value })}
-                className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
-                placeholder="1001"
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  应用私钥 (RSA2 PKCS1/PKCS8)
+                </label>
+                {hasAlipayPrivateKey && (
+                  <span className="inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--ui-success)' }}>
+                    <Shield className="w-3 h-3" />
+                    已加密保存
+                  </span>
+                )}
+              </div>
+              <textarea
+                rows={3}
+                value={alipay.private_key}
+                onChange={(e) => setAlipay({ ...alipay, private_key: e.target.value })}
+                className="ui-input ui-mono w-full px-3 py-2 text-[12.5px] resize-y"
+                placeholder={
+                  hasAlipayPrivateKey
+                    ? '••••••••（已加密存储，留空则保留原私钥；粘贴新私钥可覆盖）'
+                    : '粘贴支付宝应用私钥'
+                }
               />
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                支付宝公钥 (Alipay Public Key)
+              </label>
+              <textarea
+                rows={3}
+                value={alipay.alipay_public_key}
+                onChange={(e) => setAlipay({ ...alipay, alipay_public_key: e.target.value })}
+                className="ui-input ui-mono w-full px-3 py-2 text-[12.5px] resize-y"
+                placeholder="粘贴支付宝平台公钥（用于异步通知验签）"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center gap-2.5">
+                <ToggleSwitch
+                  checked={alipay.sandbox}
+                  onChange={(v) => setAlipay({ ...alipay, sandbox: v })}
+                  label="沙箱模式"
+                />
+                <span className="text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  沙箱测试环境 (Sandbox)
+                </span>
+              </div>
+              <span className="text-[11.5px] ui-mono" style={{ color: 'var(--ui-fg-muted)' }}>
+                回调：/api/v1/payments/notify/alipay_f2f
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Epay Form */}
+        {activeProvider === 'epay' && (
+          <div className="space-y-4">
+            <div
+              className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            >
+              <div>
+                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                  启用彩虹易支付
+                </div>
+                <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                  支持按需开启支付宝、微信支付、QQ 钱包子渠道
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={epay.enabled}
+                onChange={(v) => setEpay({ ...epay, enabled: v })}
+                label="启用易支付"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  易支付网关地址 (Gateway URL)
+                </label>
+                <input
+                  type="url"
+                  value={epay.gateway_url}
+                  onChange={(e) => setEpay({ ...epay, gateway_url: e.target.value })}
+                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  placeholder="https://pay.example.com"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  商户 ID (PID)
+                </label>
+                <input
+                  type="text"
+                  value={epay.pid}
+                  onChange={(e) => setEpay({ ...epay, pid: e.target.value })}
+                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  placeholder="1001"
+                />
+              </div>
+            </div>
+
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
@@ -464,9 +568,7 @@ export const PaymentsPage: React.FC = () => {
                 value={epay.key}
                 onChange={(e) => setEpay({ ...epay, key: e.target.value })}
                 className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
-                placeholder={
-                  hasEpayKey ? '••••••••（留空保留原密钥）' : '输入易支付商户密钥'
-                }
+                placeholder={hasEpayKey ? '••••••••（留空保留原密钥）' : '输入易支付商户密钥'}
               />
             </div>
 
@@ -495,98 +597,85 @@ export const PaymentsPage: React.FC = () => {
                 ))}
               </div>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-[13px] font-medium mb-2" style={{ color: 'var(--ui-fg-secondary)' }}>
-              开放子渠道
-            </label>
-            <div className="flex flex-wrap gap-2.5">
-              {EPAY_CHANNELS.map((ch) => {
-                const checked = epay.channels.includes(ch.id);
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => toggleEpayChannel(ch.id)}
-                    className="h-[34px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors"
-                    style={{
-                      backgroundColor: checked ? 'var(--ui-accent-wash)' : 'var(--ui-bg-subtle)',
-                      color: checked ? 'var(--ui-accent-fg)' : 'var(--ui-fg-secondary)',
-                      border: checked
-                        ? '1px solid var(--ui-focus-border)'
-                        : '1px solid transparent',
-                    }}
-                  >
-                    {checked ? '✓ ' : ''}
-                    {ch.label} ({ch.id})
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <SaveButton dirty={epayDirty} saving={savingEpay} onClick={saveEpay} label="保存易支付配置" />
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Mock Payment */}
-      <section
-        className="rounded-[18px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-        }}
-      >
-        <div
-          className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3"
-          style={{ borderBottom: '1px solid var(--ui-border)' }}
-        >
-          <div className="flex items-center gap-2.5">
-            <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-              测试模拟支付
-            </h2>
-            <span className="ui-mono text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-              mock
-            </span>
-            <StatusBadge
-              tone={mock.enabled && mockEnvEnabled ? 'warning' : 'neutral'}
-              label={mock.enabled && mockEnvEnabled ? '测试生效中' : '已关闭'}
-              dot
-            />
-          </div>
-          <ToggleSwitch
-            checked={mock.enabled}
-            onChange={(v) => setMock({ enabled: v })}
-            label="启用模拟支付"
-          />
-        </div>
-
-        <div className="p-5 sm:p-6 space-y-4">
-          {!mockEnvEnabled && (
-            <div
-              className="p-3.5 rounded-[12px] flex items-start gap-2.5 text-[13px]"
-              style={{
-                backgroundColor: 'var(--ui-warning-subtle)',
-                color: 'var(--ui-warning)',
-              }}
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div>
-                环境变量 <code className="ui-mono font-semibold">FAKA_ENABLE_MOCK_PAY=true</code> 未开启。为防止生产环境误开零元发卡，即使此处开启开关，模拟支付接口仍会返回 403 拒绝调用。
+            <div>
+              <label className="block text-[13px] font-medium mb-2" style={{ color: 'var(--ui-fg-secondary)' }}>
+                开放子渠道
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {EPAY_CHANNELS.map((ch) => {
+                  const checked = epay.channels.includes(ch.id);
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => toggleEpayChannel(ch.id)}
+                      className="h-[34px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: checked ? 'var(--ui-accent-wash)' : 'var(--ui-bg-subtle)',
+                        color: checked ? 'var(--ui-accent-fg)' : 'var(--ui-fg-secondary)',
+                        border: checked
+                          ? '1px solid var(--ui-focus-border)'
+                          : '1px solid transparent',
+                      }}
+                    >
+                      {checked ? '✓ ' : ''}
+                      {ch.label} ({ch.id})
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+
+            <div className="text-[11.5px] ui-mono pt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+              异步回调：/api/v1/payments/notify/epay · 同步跳转：/api/v1/payments/return/epay
+            </div>
+          </div>
+        )}
+
+        {/* Mock Payment Form */}
+        {activeProvider === 'mock' && (
+          <div className="space-y-4">
+            <div
+              className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            >
+              <div>
+                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                  启用测试模拟支付
+                </div>
+                <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                  允许买家在收银台一键模拟支付成功以验证自动发卡链路
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={mock.enabled}
+                onChange={(v) => setMock({ enabled: v })}
+                label="启用模拟支付"
+              />
+            </div>
+
+            {!mockEnvEnabled && (
+              <div
+                className="p-3.5 rounded-[12px] flex items-start gap-2.5 text-[13px]"
+                style={{
+                  backgroundColor: 'var(--ui-warning-subtle)',
+                  color: 'var(--ui-warning)',
+                }}
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  环境变量 <code className="ui-mono font-semibold">FAKA_ENABLE_MOCK_PAY=true</code> 未开启。为防止生产环境误开零元发卡，即使此处开启开关，模拟支付接口仍会返回 403 拒绝调用。
+                </div>
+              </div>
+            )}
+
             <p className="text-[13px]" style={{ color: 'var(--ui-fg-muted)' }}>
               仅用于本地开发与上线前全链路冒烟测试，生产部署请务必保持关闭。
             </p>
-            <SaveButton dirty={mockDirty} saving={savingMock} onClick={saveMock} label="保存模拟支付配置" />
           </div>
-        </div>
-      </section>
+        )}
+      </Modal>
     </div>
   );
 };
