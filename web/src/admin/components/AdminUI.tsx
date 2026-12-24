@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Copy, Check, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { X, Copy, Check, ChevronLeft, ChevronRight, ChevronDown, AlertTriangle, Info } from 'lucide-react';
 import { useToast } from '../../components/ui/Toast';
 
 /* ---------- Custom Dahui-UI Select (Portal Popover) ---------- */
@@ -304,81 +304,155 @@ export const SaveButton: React.FC<SaveButtonProps> = ({
   </button>
 );
 
-/* ---------- Two-Step Danger Confirmation Button ---------- */
+/* ---------- Modal Confirmation Button ---------- */
 interface ConfirmTextButtonProps {
   label: string;
   confirmLabel?: string;
+  title?: string;
+  description?: string;
+  danger?: boolean;
   onConfirm: () => void | Promise<void>;
   disabled?: boolean;
-  variant?: 'text' | 'soft';
+  variant?: 'text' | 'soft' | 'primary';
   className?: string;
 }
 
 export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
   label,
   confirmLabel,
+  title,
+  description,
+  danger = true,
   onConfirm,
   disabled = false,
   variant = 'text',
   className = '',
 }) => {
-  const [confirming, setConfirming] = useState(false);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!confirming) return;
-    const t = window.setTimeout(() => setConfirming(false), 3500);
-    return () => window.clearTimeout(t);
-  }, [confirming]);
-
-  const handleClick = async () => {
+  const handleConfirm = async () => {
     if (disabled || busy) return;
-    if (!confirming) {
-      setConfirming(true);
-      return;
-    }
     setBusy(true);
     try {
       await onConfirm();
+      setOpen(false);
     } finally {
       setBusy(false);
-      setConfirming(false);
     }
   };
 
-  if (variant === 'soft') {
-    return (
+  const cleanConfirmText = (confirmLabel || `确认${label}`).replace(/[？?]$/, '');
+  const modalTitle = title || `确认${label}`;
+  const modalDesc =
+    description ||
+    (danger ? '此操作不可撤销，请确认是否继续执行。' : '请确认是否立即执行此操作。');
+
+  const triggerButton =
+    variant === 'primary' ? (
       <button
         type="button"
         disabled={disabled || busy}
-        onClick={handleClick}
+        onClick={() => setOpen(true)}
+        className={`inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50 ${className}`}
+        style={{
+          backgroundColor: 'var(--ui-primary)',
+          color: 'var(--ui-fg-on-primary)',
+        }}
+      >
+        {label}
+      </button>
+    ) : variant === 'soft' ? (
+      <button
+        type="button"
+        disabled={disabled || busy}
+        onClick={() => setOpen(true)}
         className={`inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${className}`}
         style={{
           color: 'var(--ui-danger)',
-          backgroundColor: confirming ? 'var(--ui-danger-subtle)' : 'var(--ui-danger-subtle)',
-          border: confirming
-            ? '1px solid var(--ui-danger)'
-            : '1px solid var(--ui-danger-border)',
+          backgroundColor: 'var(--ui-danger-subtle)',
+          border: '1px solid var(--ui-danger-border)',
         }}
       >
-        {busy ? '处理中…' : confirming ? confirmLabel || `确认${label}？` : label}
+        {label}
+      </button>
+    ) : (
+      <button
+        type="button"
+        disabled={disabled || busy}
+        onClick={() => setOpen(true)}
+        className={`text-[13px] font-medium px-2 py-1 rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-danger-subtle)] ${className}`}
+        style={{
+          color: danger ? 'var(--ui-danger)' : 'var(--ui-fg)',
+        }}
+      >
+        {label}
       </button>
     );
-  }
 
   return (
-    <button
-      type="button"
-      disabled={disabled || busy}
-      onClick={handleClick}
-      className={`text-[13px] font-medium px-2 py-1 rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 ${className}`}
-      style={{
-        color: 'var(--ui-danger)',
-        backgroundColor: confirming ? 'var(--ui-danger-subtle)' : 'transparent',
-      }}
-    >
-      {busy ? '处理中…' : confirming ? confirmLabel || `确认${label}？` : label}
-    </button>
+    <>
+      {triggerButton}
+      <Modal
+        open={open}
+        onClose={() => !busy && setOpen(false)}
+        title={modalTitle}
+        width={420}
+        zIndexClass="z-[70]"
+        footer={
+          <div className="w-full flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+              className="inline-flex items-center justify-center h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer disabled:opacity-50"
+              style={{
+                border: '1px solid var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-surface)',
+                color: 'var(--ui-fg)',
+              }}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleConfirm}
+              className="inline-flex items-center justify-center h-[36px] px-4 rounded-[10px] text-[13px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+              style={
+                danger
+                  ? {
+                      backgroundColor: 'var(--ui-danger-subtle)',
+                      color: 'var(--ui-danger)',
+                      border: '1px solid var(--ui-danger-border)',
+                    }
+                  : {
+                      backgroundColor: 'var(--ui-primary)',
+                      color: 'var(--ui-fg-on-primary)',
+                    }
+              }
+            >
+              {busy ? '处理中…' : cleanConfirmText}
+            </button>
+          </div>
+        }
+      >
+        <div className="flex items-start gap-3">
+          <span
+            className="w-9 h-9 rounded-[10px] shrink-0 flex items-center justify-center mt-0.5"
+            style={{
+              backgroundColor: danger ? 'var(--ui-danger-subtle)' : 'var(--ui-accent-wash)',
+              color: danger ? 'var(--ui-danger)' : 'var(--ui-accent-fg)',
+            }}
+          >
+            {danger ? <AlertTriangle className="w-4 h-4" /> : <Info className="w-4 h-4" />}
+          </span>
+          <p className="text-[13.5px] leading-relaxed" style={{ color: 'var(--ui-fg-secondary)' }}>
+            {modalDesc}
+          </p>
+        </div>
+      </Modal>
+    </>
   );
 };
 
@@ -467,6 +541,7 @@ interface ModalProps {
   title: string;
   subtitle?: string;
   width?: number;
+  zIndexClass?: string;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -477,6 +552,7 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   subtitle,
   width = 560,
+  zIndexClass = 'z-50',
   footer,
   children,
 }) => {
@@ -492,7 +568,7 @@ export const Modal: React.FC<ModalProps> = ({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4`}>
       <div
         className="fixed inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity"
         aria-hidden="true"

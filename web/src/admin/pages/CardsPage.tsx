@@ -215,7 +215,10 @@ export const CardsPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <ConfirmTextButton
             label="清理作废卡密"
-            confirmLabel="确认清理全部作废？"
+            confirmLabel="确认清理"
+            title="清理全部已作废卡密"
+            description="将永久删除当前筛选范围内所有状态为「已作废」的卡密记录，此操作不可撤销并会记入审计日志。"
+            variant="soft"
             onConfirm={handlePurgeVoid}
           />
           <button
@@ -402,7 +405,9 @@ export const CardsPage: React.FC = () => {
                             {card.status === 'available' && (
                               <ConfirmTextButton
                                 label="作废"
-                                confirmLabel="确认作废？"
+                                confirmLabel="确认作废"
+                                title={`作废卡密 #${card.id}`}
+                                description={`作废后该卡密（${card.masked_key}）将不再参与自动发货，操作将记入审计日志且不可恢复为可用状态。`}
                                 variant="soft"
                                 onConfirm={() => handleVoid(card)}
                               />

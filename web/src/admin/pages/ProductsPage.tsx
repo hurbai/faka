@@ -583,7 +583,9 @@ export const ProductsPage: React.FC = () => {
                             </button>
                             <ConfirmTextButton
                               label="删除"
-                              confirmLabel="确认删除？"
+                              confirmLabel="确认删除"
+                              title={`删除商品「${prod.name}」`}
+                              description="删除后该商品及其规格配置将从商城移除且无法恢复。若商品存在历史订单或卡密，请确认后再操作。"
                               variant="soft"
                               onConfirm={() => handleDeleteProduct(prod.id)}
                             />
@@ -670,7 +672,9 @@ export const ProductsPage: React.FC = () => {
               {editingProd && (
                 <ConfirmTextButton
                   label="删除商品"
-                  confirmLabel="确认删除？"
+                  confirmLabel="确认删除"
+                  title={`删除商品「${editingProd.name}」`}
+                  description="删除后该商品及其规格配置将从商城移除且无法恢复，请确认是否继续。"
                   onConfirm={() => handleDeleteProduct(editingProd.id)}
                 />
               )}
@@ -1130,7 +1134,9 @@ export const ProductsPage: React.FC = () => {
                                     </button>
                                     <ConfirmTextButton
                                       label="删除"
-                                      confirmLabel="确认？"
+                                      confirmLabel="确认删除"
+                                      title={`删除规格「${sku.name}」`}
+                                      description="删除后买家将无法购买此规格，且该操作不可撤销。若该规格下仍有未售卡密，请先妥善处理。"
                                       onConfirm={() => handleDeleteSku(sku.id)}
                                     />
                                   </div>

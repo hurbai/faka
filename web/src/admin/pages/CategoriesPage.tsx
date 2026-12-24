@@ -257,7 +257,9 @@ export const CategoriesPage: React.FC = () => {
                         </button>
                         <ConfirmTextButton
                           label="删除"
-                          confirmLabel="确认删除？"
+                          confirmLabel="确认删除"
+                          title={`删除分类「${cat.name}」`}
+                          description="删除分类后不可恢复。若该分类下仍有商品，请先将商品迁移至其他分类后再删除。"
                           variant="soft"
                           onConfirm={() => handleDelete(cat.id)}
                         />
@@ -284,7 +286,9 @@ export const CategoriesPage: React.FC = () => {
               {editing && (
                 <ConfirmTextButton
                   label="删除分类"
-                  confirmLabel="确认删除？"
+                  confirmLabel="确认删除"
+                  title={`删除分类「${editing.name}」`}
+                  description="删除分类后不可恢复。若该分类下仍有商品，请先将商品迁移至其他分类后再删除。"
                   onConfirm={() => handleDelete(editing.id)}
                 />
               )}

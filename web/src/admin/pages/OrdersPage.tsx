@@ -285,23 +285,23 @@ export const OrdersPage: React.FC = () => {
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
                             {canDeliver && (
-                              <button
-                                type="button"
+                              <ConfirmTextButton
+                                label="手动补单"
+                                confirmLabel="确认补单发货"
+                                title={`手动补单 · ${order.order_no}`}
+                                description={`确认为订单 ${order.order_no}（${order.product_name} · ${order.sku_name} × ${order.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`}
+                                danger={false}
+                                variant="primary"
                                 disabled={deliveringNo === order.order_no}
-                                onClick={() => handleManualDeliver(order.order_no)}
-                                className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
-                                style={{
-                                  backgroundColor: 'var(--ui-primary)',
-                                  color: 'var(--ui-fg-on-primary)',
-                                }}
-                              >
-                                {deliveringNo === order.order_no ? '补单中…' : '手动补单'}
-                              </button>
+                                onConfirm={() => handleManualDeliver(order.order_no)}
+                              />
                             )}
                             {canClose && (
                               <ConfirmTextButton
                                 label="关闭订单"
-                                confirmLabel="确认关闭？"
+                                confirmLabel="确认关闭"
+                                title={`关闭订单 · ${order.order_no}`}
+                                description="关闭后买家将无法继续支付此待支付订单，此操作不可撤销。"
                                 variant="soft"
                                 onConfirm={() => handleCloseOrder(order.order_no)}
                               />
@@ -350,7 +350,9 @@ export const OrdersPage: React.FC = () => {
                 {selectedOrder.status === 'pending' && (
                   <ConfirmTextButton
                     label="关闭订单"
-                    confirmLabel="确认关闭？"
+                    confirmLabel="确认关闭"
+                    title={`关闭订单 · ${selectedOrder.order_no}`}
+                    description="关闭后买家将无法继续支付此待支付订单，此操作不可撤销。"
                     onConfirm={() => handleCloseOrder(selectedOrder.order_no)}
                   />
                 )}
@@ -365,18 +367,17 @@ export const OrdersPage: React.FC = () => {
                   关闭
                 </button>
                 {(selectedOrder.status === 'pending' || selectedOrder.status === 'paid') && (
-                  <button
-                    type="button"
+                  <ConfirmTextButton
+                    label="手动补单发货"
+                    confirmLabel="确认补单发货"
+                    title={`手动补单 · ${selectedOrder.order_no}`}
+                    description={`确认为订单 ${selectedOrder.order_no}（${selectedOrder.product_name} · ${selectedOrder.sku_name} × ${selectedOrder.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`}
+                    danger={false}
+                    variant="primary"
+                    className="h-[38px] px-4 text-[13.5px]"
                     disabled={deliveringNo === selectedOrder.order_no}
-                    onClick={() => handleManualDeliver(selectedOrder.order_no)}
-                    className="h-[38px] px-4 rounded-[10px] text-[13.5px] font-medium cursor-pointer disabled:opacity-50"
-                    style={{
-                      backgroundColor: 'var(--ui-primary)',
-                      color: 'var(--ui-fg-on-primary)',
-                    }}
-                  >
-                    {deliveringNo === selectedOrder.order_no ? '处理中…' : '手动补单发货'}
-                  </button>
+                    onConfirm={() => handleManualDeliver(selectedOrder.order_no)}
+                  />
                 )}
               </div>
             </>
