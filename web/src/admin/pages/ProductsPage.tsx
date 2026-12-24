@@ -10,6 +10,7 @@ import {
   EmptyState,
   Modal,
   SaveButton,
+  Select,
   StatusBadge,
   ToggleSwitch,
 } from '../components/AdminUI';
@@ -604,19 +605,21 @@ export const ProductsPage: React.FC = () => {
                 共 {products.length} 条记录，当前第 {safePage}/{totalPages} 页
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
+                <Select
+                  size="sm"
+                  ariaLabel="每页条数"
+                  value={String(pageSize)}
+                  onChange={(val) => {
+                    setPageSize(Number(val));
                     setPage(1);
                   }}
-                  aria-label="每页条数"
-                  className="ui-input h-[32px] px-2.5 text-[12.5px] ui-tabular"
-                >
-                  <option value={10}>10 条/页</option>
-                  <option value={20}>20 条/页</option>
-                  <option value={50}>50 条/页</option>
-                </select>
+                  options={[
+                    { value: '10', label: '10 条/页' },
+                    { value: '20', label: '20 条/页' },
+                    { value: '50', label: '50 条/页' },
+                  ]}
+                  className="ui-tabular min-w-[100px]"
+                />
                 <button
                   type="button"
                   disabled={safePage <= 1}
@@ -723,18 +726,16 @@ export const ProductsPage: React.FC = () => {
                 <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
                   所属分类 *
                 </label>
-                <select
-                  value={prodForm.category_id}
-                  onChange={(e) => setProdForm({ ...prodForm, category_id: Number(e.target.value) })}
-                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-                >
-                  <option value={0}>请选择分类</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  ariaLabel="所属分类"
+                  value={String(prodForm.category_id)}
+                  onChange={(val) => setProdForm({ ...prodForm, category_id: Number(val) })}
+                  options={[
+                    { value: '0', label: '请选择分类' },
+                    ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+                  ]}
+                  className="w-full h-[38px]"
+                />
               </div>
               <div>
                 <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>

@@ -1,6 +1,237 @@
-import React, { useEffect, useState } from 'react';
-import { X, Copy, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X, Copy, Check, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { useToast } from '../../components/ui/Toast';
+
+/* ---------- Custom Dahui-UI Select (Portal Popover) ---------- */
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+interface SelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: SelectOption[];
+  placeholder?: string;
+  size?: 'sm' | 'md';
+  disabled?: boolean;
+  className?: string;
+  ariaLabel?: string;
+}
+
+export const Select: React.FC<SelectProps> = ({
+  value,
+  onChange,
+  options,
+  placeholder = '请选择',
+  size = 'md',
+  disabled = false,
+  className = '',
+  ariaLabel,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [pos, setPos] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+  } | null>(null);
+
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedIndex = options.findIndex((o) => o.value === value);
+  const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : null;
+
+  const updatePosition = () => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const estimatedHeight = Math.min(260, options.length * 36 + 12);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const flipUp = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+    const width = Math.min(Math.max(rect.width, 112), window.innerWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+
+    if (flipUp) {
+      setPos({ left, width, bottom: window.innerHeight - rect.top + 6 });
+    } else {
+      setPos({ left, width, top: rect.bottom + 6 });
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    updatePosition();
+    setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+
+    const handleScrollOrResize = (e: Event) => {
+      if (e.type === 'scroll' && menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
+      setOpen(false);
+    };
+
+    document.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+    };
+  }, [open, options.length, selectedIndex]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (options.length > 0 ? (prev + 1) % options.length : -1));
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) =>
+        options.length > 0 ? (prev - 1 + options.length) % options.length : -1
+      );
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (activeIndex >= 0 && activeIndex < options.length) {
+        onChange(options[activeIndex].value);
+        setOpen(false);
+      }
+    }
+  };
+
+  const sizeClasses =
+    size === 'sm' ? 'h-[32px] px-2.5 text-[12.5px]' : 'h-[36px] px-3 text-[13px]';
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        role="combobox"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-label={ariaLabel}
+        disabled={disabled}
+        onClick={() => !disabled && setOpen((o) => !o)}
+        onKeyDown={handleKeyDown}
+        className={`inline-flex items-center justify-between gap-2 rounded-[10px] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none ${sizeClasses} ${className}`}
+        style={{
+          backgroundColor: 'var(--ui-surface)',
+          border: `1px solid ${open ? 'var(--ui-focus-border)' : 'var(--ui-border-strong)'}`,
+          boxShadow: open ? '0 0 0 3.5px var(--ui-ring)' : 'none',
+          color: selectedOption ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
+        }}
+      >
+        <span className="truncate">{selectedOption ? selectedOption.label : placeholder}</span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+          style={{ color: 'var(--ui-fg-muted)' }}
+        />
+      </button>
+
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            className="fixed z-[9990] rounded-[12px] p-1 max-h-[260px] overflow-y-auto"
+            style={{
+              left: pos.left,
+              minWidth: pos.width,
+              maxWidth: 'calc(100vw - 16px)',
+              top: pos.top,
+              bottom: pos.bottom,
+              backgroundColor: 'var(--ui-surface)',
+              border: '1px solid var(--ui-border-strong)',
+              boxShadow: 'var(--ui-shadow-md)',
+            }}
+          >
+            {options.length === 0 ? (
+              <div className="px-2.5 py-2 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                暂无可选项
+              </div>
+            ) : (
+              options.map((opt, idx) => {
+                const isSelected = opt.value === value;
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                      triggerRef.current?.focus();
+                    }}
+                    className={`w-full rounded-[8px] px-2.5 py-2 text-[13px] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                      isSelected ? 'font-medium' : 'font-normal'
+                    }`}
+                    style={{
+                      backgroundColor: isSelected
+                        ? 'var(--ui-bg-subtle)'
+                        : isActive
+                          ? 'var(--ui-surface-hover)'
+                          : 'transparent',
+                      color: 'var(--ui-fg)',
+                    }}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && (
+                      <Check
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: 'var(--ui-accent)' }}
+                      />
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>,
+          document.body
+        )}
+    </>
+  );
+};
 
 /* ---------- Toggle Switch ---------- */
 interface ToggleSwitchProps {

@@ -10,6 +10,7 @@ import {
   Modal,
   EmptyState,
   Pagination,
+  Select,
   StatusBadge,
   getCardStatusMeta,
 } from '../components/AdminUI';
@@ -246,19 +247,19 @@ export const CardsPage: React.FC = () => {
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
+          <Select
+            ariaLabel="按规格筛选"
             value={skuFilter}
-            onChange={(e) => handleSkuFilterChange(e.target.value)}
-            className="ui-input h-[36px] px-3 text-[13px] min-w-[220px] max-w-full"
-            aria-label="按规格筛选"
-          >
-            <option value="">全部商品规格</option>
-            {skuOptions.map((opt) => (
-              <option key={opt.id} value={String(opt.id)}>
-                {opt.label}（可用 {opt.stock}）
-              </option>
-            ))}
-          </select>
+            onChange={handleSkuFilterChange}
+            options={[
+              { value: '', label: '全部商品规格' },
+              ...skuOptions.map((opt) => ({
+                value: String(opt.id),
+                label: `${opt.label}（可用 ${opt.stock}）`,
+              })),
+            ]}
+            className="min-w-[220px] max-w-full"
+          />
 
           <div
             className="inline-flex items-center p-0.5 rounded-full overflow-x-auto no-scrollbar max-w-full"
@@ -466,18 +467,19 @@ export const CardsPage: React.FC = () => {
             <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
               目标商品规格 (SKU) *
             </label>
-            <select
+            <Select
+              ariaLabel="目标商品规格"
               value={importSkuId}
-              onChange={(e) => setImportSkuId(e.target.value)}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-            >
-              <option value="">请选择规格</option>
-              {skuOptions.map((opt) => (
-                <option key={opt.id} value={String(opt.id)}>
-                  {opt.label}（当前可用 {opt.stock}）
-                </option>
-              ))}
-            </select>
+              onChange={setImportSkuId}
+              options={[
+                { value: '', label: '请选择规格' },
+                ...skuOptions.map((opt) => ({
+                  value: String(opt.id),
+                  label: `${opt.label}（当前可用 ${opt.stock}）`,
+                })),
+              ]}
+              className="w-full h-[38px]"
+            />
           </div>
 
           <div>
