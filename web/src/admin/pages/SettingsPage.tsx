@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, KeyRound, RefreshCw, Database } from 'lucide-react';
+import { Download, KeyRound, Database } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import type { AdminThemeConfig, StoreThemeId } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -52,7 +52,6 @@ export const SettingsPage: React.FC = () => {
   const { showToast } = useToast();
   const { refreshProfile } = useAdminAuth();
 
-  const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
   const [initialSettings, setInitialSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -72,7 +71,6 @@ export const SettingsPage: React.FC = () => {
   const [downloadingBackup, setDownloadingBackup] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const [res, themeRes] = await Promise.all([
         apiRequest<Record<string, unknown>>('/api/v1/admin/settings'),
@@ -95,8 +93,6 @@ export const SettingsPage: React.FC = () => {
       setInitialThemeForm(nextTheme);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '加载系统设置失败', 'error');
-    } finally {
-      setLoading(false);
     }
   }, [showToast]);
 
@@ -252,20 +248,6 @@ export const SettingsPage: React.FC = () => {
             配置站点基础信息、前台视觉主题、管理员密码与数据库一致性备份。
           </p>
         </div>
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer disabled:opacity-50"
-          style={{
-            border: '1px solid var(--ui-border-strong)',
-            backgroundColor: 'var(--ui-surface)',
-            color: 'var(--ui-fg)',
-          }}
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </button>
       </div>
 
       {/* Full-Width 7:5 Responsive Grid */}

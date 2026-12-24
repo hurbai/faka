@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Search, CheckCircle2, XCircle, Eye } from 'lucide-react';
+import { Search, CheckCircle2, XCircle, Eye } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import type { AdminOrder, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -117,20 +117,6 @@ export const OrdersPage: React.FC = () => {
             按状态与关键词检索全部交易订单，支持手动补单发货与关闭待付订单。
           </p>
         </div>
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-          style={{
-            border: '1px solid var(--ui-border-strong)',
-            backgroundColor: 'var(--ui-surface)',
-            color: 'var(--ui-fg)',
-          }}
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </button>
       </div>
 
       {/* Filter & Search Bar */}

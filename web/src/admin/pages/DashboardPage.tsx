@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, AlertCircle, ArrowRight, PackagePlus, Eye } from 'lucide-react';
+import { AlertCircle, ArrowRight, PackagePlus, Eye } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import type { DashboardData } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -76,23 +76,9 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50"
-            style={{
-              border: '1px solid var(--ui-border-strong)',
-              backgroundColor: 'var(--ui-surface)',
-              color: 'var(--ui-fg)',
-            }}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            刷新数据
-          </button>
           <Link
             to="/admin/cards"
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-opacity hover:opacity-90"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',

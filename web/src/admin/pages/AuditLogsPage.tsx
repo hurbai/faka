@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AuditLogItem, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -74,20 +73,6 @@ export const AuditLogsPage: React.FC = () => {
             只读安全审计台账，记录登录、明文查看、作废、补单与数据备份操作。
           </p>
         </div>
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-          style={{
-            border: '1px solid var(--ui-border-strong)',
-            backgroundColor: 'var(--ui-surface)',
-            color: 'var(--ui-fg)',
-          }}
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </button>
       </div>
 
       {/* Action Filter Tabs */}

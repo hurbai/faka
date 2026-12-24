@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Upload, RefreshCw, Eye, EyeOff, Ban } from 'lucide-react';
+import { Upload, Eye, EyeOff, Ban } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -231,22 +231,8 @@ export const CardsPage: React.FC = () => {
           />
           <button
             type="button"
-            onClick={loadCards}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-            style={{
-              border: '1px solid var(--ui-border-strong)',
-              backgroundColor: 'var(--ui-surface)',
-              color: 'var(--ui-fg)',
-            }}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            刷新
-          </button>
-          <button
-            type="button"
             onClick={openImportDrawer}
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',
