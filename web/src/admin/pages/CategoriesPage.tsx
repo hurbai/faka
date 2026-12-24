@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import type { Category } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
+  ActionMenu,
+  ConfirmModal,
   ConfirmTextButton,
   CopyMonoText,
   EmptyState,
   Modal,
   SaveButton,
   StatusBadge,
+  TableCard,
+  TagChip,
   ToggleSwitch,
 } from '../components/AdminUI';
 
@@ -39,6 +43,7 @@ export const CategoriesPage: React.FC = () => {
   const [form, setForm] = useState<CategoryForm>(EMPTY_FORM);
   const [initialForm, setInitialForm] = useState<CategoryForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -149,7 +154,7 @@ export const CategoriesPage: React.FC = () => {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium cursor-pointer"
           style={{
             backgroundColor: 'var(--ui-primary)',
             color: 'var(--ui-fg-on-primary)',
@@ -161,14 +166,7 @@ export const CategoriesPage: React.FC = () => {
       </div>
 
       {/* Structured Single-Card Table */}
-      <section
-        className="rounded-[16px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
-        }}
-      >
+      <TableCard>
         {items.length === 0 ? (
           <EmptyState
             title={loading ? '正在加载分类…' : '暂无商品分类'}
@@ -178,7 +176,7 @@ export const CategoriesPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium cursor-pointer"
                   style={{
                     backgroundColor: 'var(--ui-primary)',
                     color: 'var(--ui-fg-on-primary)',
@@ -195,79 +193,73 @@ export const CategoriesPage: React.FC = () => {
             <table className="w-full min-w-[720px] text-left border-collapse">
               <thead>
                 <tr
-                  className="text-[12px] font-medium tracking-wide bg-[var(--ui-bg-subtle)]/70"
+                  className="h-[38px] text-[11px] font-medium tracking-wider"
                   style={{
+                    backgroundColor: 'var(--ui-bg-subtle)',
                     color: 'var(--ui-fg-muted)',
                     borderBottom: '1px solid var(--ui-border)',
                   }}
                 >
-                  <th className="py-3 px-5 font-medium w-[110px]">ID</th>
-                  <th className="py-3 px-4 font-medium">名称</th>
-                  <th className="py-3 px-4 font-medium">SLUG</th>
-                  <th className="py-3 px-4 font-medium w-[100px]">排序</th>
-                  <th className="py-3 px-4 font-medium w-[120px]">状态</th>
-                  <th className="py-3 px-5 font-medium text-right w-[170px]">操作</th>
+                  <th className="px-4 font-medium w-[110px]">ID</th>
+                  <th className="px-4 font-medium">名称</th>
+                  <th className="px-4 font-medium">SLUG</th>
+                  <th className="px-4 font-medium w-[90px]">排序</th>
+                  <th className="px-4 font-medium w-[110px]">状态</th>
+                  <th className="px-4 font-medium text-right w-[56px]"></th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
                 {items.map((cat) => (
-                  <tr key={cat.id} className="text-[13.5px]" style={{ borderColor: 'var(--ui-border)' }}>
-                    <td className="py-4 px-5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  <tr
+                    key={cat.id}
+                    className="text-[13.5px] transition-colors hover:bg-[var(--ui-surface-hover)]"
+                    style={{ borderColor: 'var(--ui-border)' }}
+                  >
+                    <td className="py-3.5 px-4" style={{ color: 'var(--ui-fg-muted)' }}>
                       <CopyMonoText value={String(cat.id)} display={`#${cat.id}`} />
                     </td>
-                    <td className="py-4 px-4">
+                    <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                        <span className="font-medium" style={{ color: 'var(--ui-fg)' }}>
                           {cat.name}
                         </span>
-                        <span
-                          className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ui-tabular"
-                          style={{
-                            backgroundColor: 'var(--ui-bg-subtle)',
-                            color: 'var(--ui-fg-muted)',
-                          }}
-                        >
-                          {typeof cat.product_count === 'number'
-                            ? `${cat.product_count} 个商品`
-                            : '一级'}
-                        </span>
+                        <TagChip
+                          label={
+                            typeof cat.product_count === 'number'
+                              ? `${cat.product_count} 个商品`
+                              : '一级'
+                          }
+                        />
                       </div>
                     </td>
-                    <td className="py-4 px-4 ui-mono text-[12.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                    <td className="py-3.5 px-4 ui-mono text-[12.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
                       {cat.slug}
                     </td>
-                    <td className="py-4 px-4 ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                    <td className="py-3.5 px-4 ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
                       {cat.sort_order}
                     </td>
-                    <td className="py-4 px-4">
+                    <td className="py-3.5 px-4">
                       <StatusBadge
                         tone={cat.is_active ? 'success' : 'neutral'}
                         label={cat.is_active ? '已启用' : '已停用'}
                       />
                     </td>
-                    <td className="py-4 px-5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(cat)}
-                          className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
-                          style={{
-                            border: '1px solid var(--ui-border-strong)',
-                            backgroundColor: 'var(--ui-surface)',
-                            color: 'var(--ui-fg)',
-                          }}
-                        >
-                          编辑
-                        </button>
-                        <ConfirmTextButton
-                          label="删除"
-                          confirmLabel="确认删除"
-                          title={`删除分类「${cat.name}」`}
-                          description="删除分类后不可恢复。若该分类下仍有商品，请先将商品迁移至其他分类后再删除。"
-                          variant="soft"
-                          onConfirm={() => handleDelete(cat.id)}
-                        />
-                      </div>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <ActionMenu
+                        items={[
+                          {
+                            label: '编辑分类',
+                            icon: <Pencil className="w-3.5 h-3.5" />,
+                            onClick: () => openEdit(cat),
+                          },
+                          {
+                            label: '删除分类',
+                            icon: <Trash2 className="w-3.5 h-3.5" />,
+                            danger: true,
+                            onClick: () => setDeleteTarget(cat),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -275,7 +267,18 @@ export const CategoriesPage: React.FC = () => {
             </table>
           </div>
         )}
-      </section>
+      </TableCard>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={deleteTarget ? `删除分类「${deleteTarget.name}」` : '删除分类'}
+        description="删除分类后不可恢复。若该分类下仍有商品，请先将商品迁移至其他分类后再删除。"
+        confirmLabel="确认删除"
+        onConfirm={async () => {
+          if (deleteTarget) await handleDelete(deleteTarget.id);
+        }}
+      />
 
       {/* Centered Create / Edit Modal */}
       <Modal

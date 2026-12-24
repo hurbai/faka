@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, Eye, CheckCircle2, XCircle } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import type { AdminOrder, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
+  ActionMenu,
+  ConfirmModal,
   ConfirmTextButton,
   CopyMonoText,
   Modal,
   EmptyState,
   Pagination,
   StatusBadge,
+  TableCard,
   getOrderStatusMeta,
 } from '../components/AdminUI';
 
@@ -40,6 +43,8 @@ export const OrdersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [deliveringNo, setDeliveringNo] = useState<string | null>(null);
+  const [deliverTarget, setDeliverTarget] = useState<AdminOrder | null>(null);
+  const [closeTarget, setCloseTarget] = useState<AdminOrder | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -131,13 +136,7 @@ export const OrdersPage: React.FC = () => {
 
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex items-center h-[36px] p-[3px] rounded-[10px] overflow-x-auto no-scrollbar max-w-full"
-          style={{
-            backgroundColor: 'var(--ui-bg-subtle)',
-            border: '1px solid var(--ui-border-strong)',
-          }}
-        >
+        <div className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
           {ORDER_STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
             return (
@@ -148,11 +147,12 @@ export const OrdersPage: React.FC = () => {
                   setStatusFilter(tab.value);
                   setPage(1);
                 }}
-                className="inline-flex items-center h-full px-3 rounded-[7px] text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+                className="inline-flex items-center h-[32px] px-3 rounded-[8px] text-[13px] whitespace-nowrap transition-colors cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--ui-surface)' : 'transparent',
+                  border: active ? '1px solid var(--ui-border-strong)' : '1px solid transparent',
                   color: active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-                  boxShadow: active ? 'var(--ui-shadow-xs)' : 'none',
+                  fontWeight: active ? 500 : 400,
                 }}
               >
                 {tab.label}
@@ -177,7 +177,7 @@ export const OrdersPage: React.FC = () => {
           </div>
           <button
             type="submit"
-            className="h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium shrink-0 cursor-pointer"
+            className="h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium shrink-0 cursor-pointer"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',
@@ -189,61 +189,55 @@ export const OrdersPage: React.FC = () => {
       </div>
 
       {/* Orders Table */}
-      <section
-        className="rounded-[16px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
-        }}
-      >
-        {result.items.length === 0 ? (
-          <EmptyState
-            title={loading ? '正在加载订单…' : '暂无匹配订单'}
-            description={
-              query || statusFilter ? '可尝试清空筛选条件查看全部订单流水。' : undefined
-            }
-            action={
-              (query || statusFilter) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter('');
-                    setSearchInput('');
-                    setQuery('');
-                    setPage(1);
-                  }}
-                  className="h-[34px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-                  style={{
-                    border: '1px solid var(--ui-border-strong)',
-                    color: 'var(--ui-fg)',
-                  }}
-                >
-                  清空筛选
-                </button>
-              )
-            }
-          />
-        ) : (
-          <>
+      <div>
+        <TableCard>
+          {result.items.length === 0 ? (
+            <EmptyState
+              title={loading ? '正在加载订单…' : '暂无匹配订单'}
+              description={
+                query || statusFilter ? '可尝试清空筛选条件查看全部订单流水。' : undefined
+              }
+              action={
+                (query || statusFilter) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('');
+                      setSearchInput('');
+                      setQuery('');
+                      setPage(1);
+                    }}
+                    className="h-[34px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer"
+                    style={{
+                      border: '1px solid var(--ui-border-strong)',
+                      color: 'var(--ui-fg)',
+                    }}
+                  >
+                    清空筛选
+                  </button>
+                )
+              }
+            />
+          ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-left border-collapse">
+              <table className="w-full min-w-[780px] text-left border-collapse">
                 <thead>
                   <tr
-                    className="text-[12px] font-medium bg-[var(--ui-bg-subtle)]/70"
+                    className="h-[38px] text-[11px] font-medium tracking-wider"
                     style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="py-3 px-4 font-medium">订单号</th>
-                    <th className="py-3 px-4 font-medium">商品与规格</th>
-                    <th className="py-3 px-4 font-medium">买家邮箱</th>
-                    <th className="py-3 px-4 font-medium">支付渠道</th>
-                    <th className="py-3 px-4 font-medium text-right">金额</th>
-                    <th className="py-3 px-4 font-medium">状态</th>
-                    <th className="py-3 px-4 font-medium text-right">创建时间</th>
-                    <th className="py-3 px-4 font-medium text-right">操作</th>
+                    <th className="px-4 font-medium">订单号</th>
+                    <th className="px-4 font-medium">商品与规格</th>
+                    <th className="px-4 font-medium">买家邮箱</th>
+                    <th className="px-4 font-medium">支付渠道</th>
+                    <th className="px-4 font-medium text-right">金额</th>
+                    <th className="px-4 font-medium">状态</th>
+                    <th className="px-4 font-medium text-right">创建时间</th>
+                    <th className="px-4 font-medium text-right w-[56px]"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -251,6 +245,33 @@ export const OrdersPage: React.FC = () => {
                     const st = getOrderStatusMeta(order.status);
                     const canDeliver = order.status === 'pending' || order.status === 'paid';
                     const canClose = order.status === 'pending';
+                    const menuItems = [
+                      {
+                        label: '查看详情',
+                        icon: <Eye className="w-3.5 h-3.5" />,
+                        onClick: () => setSelectedOrder(order),
+                      },
+                      ...(canDeliver
+                        ? [
+                            {
+                              label: '手动补单',
+                              icon: <CheckCircle2 className="w-3.5 h-3.5" />,
+                              disabled: deliveringNo === order.order_no,
+                              onClick: () => setDeliverTarget(order),
+                            },
+                          ]
+                        : []),
+                      ...(canClose
+                        ? [
+                            {
+                              label: '关闭订单',
+                              icon: <XCircle className="w-3.5 h-3.5" />,
+                              danger: true,
+                              onClick: () => setCloseTarget(order),
+                            },
+                          ]
+                        : []),
+                    ];
                     return (
                       <tr
                         key={order.order_no}
@@ -287,42 +308,7 @@ export const OrdersPage: React.FC = () => {
                           {formatDateTime(order.created_at)}
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
-                            {canDeliver && (
-                              <ConfirmTextButton
-                                label="手动补单"
-                                confirmLabel="确认补单发货"
-                                title={`手动补单 · ${order.order_no}`}
-                                description={`确认为订单 ${order.order_no}（${order.product_name} · ${order.sku_name} × ${order.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`}
-                                danger={false}
-                                variant="primary"
-                                disabled={deliveringNo === order.order_no}
-                                onConfirm={() => handleManualDeliver(order.order_no)}
-                              />
-                            )}
-                            {canClose && (
-                              <ConfirmTextButton
-                                label="关闭订单"
-                                confirmLabel="确认关闭"
-                                title={`关闭订单 · ${order.order_no}`}
-                                description="关闭后买家将无法继续支付此待支付订单，此操作不可撤销。"
-                                variant="soft"
-                                onConfirm={() => handleCloseOrder(order.order_no)}
-                              />
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setSelectedOrder(order)}
-                              className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
-                              style={{
-                                border: '1px solid var(--ui-border-strong)',
-                                backgroundColor: 'var(--ui-surface)',
-                                color: 'var(--ui-fg)',
-                              }}
-                            >
-                              详情
-                            </button>
-                          </div>
+                          <ActionMenu items={menuItems} />
                         </td>
                       </tr>
                     );
@@ -330,15 +316,44 @@ export const OrdersPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
-            <Pagination
-              page={page}
-              pageSize={pageSize}
-              total={result.total}
-              onPageChange={setPage}
-            />
-          </>
+          )}
+        </TableCard>
+        {result.items.length > 0 && (
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            total={result.total}
+            onPageChange={setPage}
+          />
         )}
-      </section>
+      </div>
+
+      <ConfirmModal
+        open={Boolean(deliverTarget)}
+        onClose={() => setDeliverTarget(null)}
+        title={deliverTarget ? `手动补单 · ${deliverTarget.order_no}` : '手动补单'}
+        description={
+          deliverTarget
+            ? `确认为订单 ${deliverTarget.order_no}（${deliverTarget.product_name} · ${deliverTarget.sku_name} × ${deliverTarget.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`
+            : undefined
+        }
+        confirmLabel="确认补单发货"
+        danger={false}
+        onConfirm={async () => {
+          if (deliverTarget) await handleManualDeliver(deliverTarget.order_no);
+        }}
+      />
+
+      <ConfirmModal
+        open={Boolean(closeTarget)}
+        onClose={() => setCloseTarget(null)}
+        title={closeTarget ? `关闭订单 · ${closeTarget.order_no}` : '关闭订单'}
+        description="关闭后买家将无法继续支付此待支付订单，此操作不可撤销。"
+        confirmLabel="确认关闭"
+        onConfirm={async () => {
+          if (closeTarget) await handleCloseOrder(closeTarget.order_no);
+        }}
+      />
 
       {/* Order Detail Modal */}
       <Modal

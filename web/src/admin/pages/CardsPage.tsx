@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Upload, RefreshCw, Eye, EyeOff } from 'lucide-react';
+import { Upload, RefreshCw, Eye, EyeOff, Ban } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
+  ActionMenu,
+  ConfirmModal,
   ConfirmTextButton,
   CopyMonoText,
   Modal,
@@ -12,6 +14,7 @@ import {
   Pagination,
   Select,
   StatusBadge,
+  TableCard,
   getCardStatusMeta,
 } from '../components/AdminUI';
 
@@ -50,6 +53,7 @@ export const CardsPage: React.FC = () => {
   // Revealed plaintext map (card id -> plaintext)
   const [revealed, setRevealed] = useState<Record<number, string>>({});
   const [revealingId, setRevealingId] = useState<number | null>(null);
+  const [voidTarget, setVoidTarget] = useState<AdminCardItem | null>(null);
 
   // Batch import drawer
   const [importOpen, setImportOpen] = useState(false);
@@ -272,13 +276,7 @@ export const CardsPage: React.FC = () => {
             className="min-w-[220px] max-w-full"
           />
 
-          <div
-            className="inline-flex items-center h-[36px] p-[3px] rounded-[10px] overflow-x-auto no-scrollbar max-w-full"
-            style={{
-              backgroundColor: 'var(--ui-bg-subtle)',
-              border: '1px solid var(--ui-border-strong)',
-            }}
-          >
+          <div className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
             {STATUS_TABS.map((tab) => {
               const active = statusFilter === tab.value;
               return (
@@ -289,11 +287,12 @@ export const CardsPage: React.FC = () => {
                     setStatusFilter(tab.value);
                     setPage(1);
                   }}
-                  className="inline-flex items-center h-full px-3 rounded-[7px] text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+                  className="inline-flex items-center h-[32px] px-3 rounded-[8px] text-[13px] whitespace-nowrap transition-colors cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--ui-surface)' : 'transparent',
+                    border: active ? '1px solid var(--ui-border-strong)' : '1px solid transparent',
                     color: active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-                    boxShadow: active ? 'var(--ui-shadow-xs)' : 'none',
+                    fontWeight: active ? 500 : 400,
                   }}
                 >
                   {tab.label}
@@ -309,44 +308,56 @@ export const CardsPage: React.FC = () => {
       </div>
 
       {/* Cards Table */}
-      <section
-        className="rounded-[16px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
-        }}
-      >
-        {result.items.length === 0 ? (
-          <EmptyState
-            title={loading ? '正在加载卡密…' : '暂无匹配卡密'}
-            description={loading ? undefined : '点击右上角「批量导入」为指定规格添加加密卡密库存。'}
-          />
-        ) : (
-          <>
+      <div>
+        <TableCard>
+          {result.items.length === 0 ? (
+            <EmptyState
+              title={loading ? '正在加载卡密…' : '暂无匹配卡密'}
+              description={loading ? undefined : '点击右上角「批量导入」为指定规格添加加密卡密库存。'}
+            />
+          ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left border-collapse">
+              <table className="w-full min-w-[760px] text-left border-collapse">
                 <thead>
                   <tr
-                    className="text-[12px] font-medium bg-[var(--ui-bg-subtle)]/70"
+                    className="h-[38px] text-[11px] font-medium tracking-wider"
                     style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="py-3 px-4 font-medium w-[92px]">ID</th>
-                    <th className="py-3 px-4 font-medium">商品与规格</th>
-                    <th className="py-3 px-4 font-medium">卡密内容</th>
-                    <th className="py-3 px-4 font-medium w-[100px]">状态</th>
-                    <th className="py-3 px-4 font-medium">批次备注 / 关联订单</th>
-                    <th className="py-3 px-4 font-medium text-right">入库时间</th>
-                    <th className="py-3 px-4 font-medium text-right w-[180px]">操作</th>
+                    <th className="px-4 font-medium w-[90px]">ID</th>
+                    <th className="px-4 font-medium">商品与规格</th>
+                    <th className="px-4 font-medium">卡密内容</th>
+                    <th className="px-4 font-medium w-[96px]">状态</th>
+                    <th className="px-4 font-medium">批次备注 / 关联订单</th>
+                    <th className="px-4 font-medium text-right">入库时间</th>
+                    <th className="px-4 font-medium text-right w-[56px]"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
                   {result.items.map((card) => {
                     const st = getCardStatusMeta(card.status);
                     const plain = revealed[card.id];
+                    const menuItems = [
+                      {
+                        label: plain ? '隐藏明文' : '查看明文',
+                        icon: plain ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />,
+                        disabled: revealingId === card.id,
+                        onClick: () => handleReveal(card),
+                      },
+                      ...(card.status === 'available'
+                        ? [
+                            {
+                              label: '作废卡密',
+                              icon: <Ban className="w-3.5 h-3.5" />,
+                              danger: true,
+                              onClick: () => setVoidTarget(card),
+                            },
+                          ]
+                        : []),
+                    ];
                     return (
                       <tr
                         key={card.id}
@@ -391,32 +402,7 @@ export const CardsPage: React.FC = () => {
                           {formatDateTime(card.created_at)}
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={revealingId === card.id}
-                              onClick={() => handleReveal(card)}
-                              className="inline-flex items-center justify-center gap-1 h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
-                              style={{
-                                border: '1px solid var(--ui-border-strong)',
-                                backgroundColor: 'var(--ui-surface)',
-                                color: 'var(--ui-fg)',
-                              }}
-                            >
-                              {plain ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                              {plain ? '隐藏' : '查看明文'}
-                            </button>
-                            {card.status === 'available' && (
-                              <ConfirmTextButton
-                                label="作废"
-                                confirmLabel="确认作废"
-                                title={`作废卡密 #${card.id}`}
-                                description={`作废后该卡密（${card.masked_key}）将不再参与自动发货，操作将记入审计日志且不可恢复为可用状态。`}
-                                variant="soft"
-                                onConfirm={() => handleVoid(card)}
-                              />
-                            )}
-                          </div>
+                          <ActionMenu items={menuItems} />
                         </td>
                       </tr>
                     );
@@ -424,15 +410,32 @@ export const CardsPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
-            <Pagination
-              page={page}
-              pageSize={pageSize}
-              total={result.total}
-              onPageChange={setPage}
-            />
-          </>
+          )}
+        </TableCard>
+        {result.items.length > 0 && (
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            total={result.total}
+            onPageChange={setPage}
+          />
         )}
-      </section>
+      </div>
+
+      <ConfirmModal
+        open={Boolean(voidTarget)}
+        onClose={() => setVoidTarget(null)}
+        title={voidTarget ? `作废卡密 #${voidTarget.id}` : '作废卡密'}
+        description={
+          voidTarget
+            ? `作废后该卡密（${voidTarget.masked_key}）将不再参与自动发货，操作将记入审计日志且不可恢复为可用状态。`
+            : undefined
+        }
+        confirmLabel="确认作废"
+        onConfirm={async () => {
+          if (voidTarget) await handleVoid(voidTarget);
+        }}
+      />
 
       {/* Batch Import Modal */}
       <Modal

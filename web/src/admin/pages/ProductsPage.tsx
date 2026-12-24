@@ -1,17 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Layers, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Layers, Pencil, Trash2 } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product, SKU } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
+  ActionMenu,
+  ConfirmModal,
   ConfirmTextButton,
   CopyMonoText,
   EmptyState,
   Modal,
+  Pagination,
   SaveButton,
   Select,
   StatusBadge,
+  TableCard,
+  TagChip,
   ToggleSwitch,
 } from '../components/AdminUI';
 
@@ -86,7 +91,8 @@ export const ProductsPage: React.FC = () => {
 
   // Pagination state
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const pageSize = 10;
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
 
   // Product modal state (holds product details + full SKU management)
   const [modalOpen, setModalOpen] = useState(false);
@@ -386,7 +392,7 @@ export const ProductsPage: React.FC = () => {
         <button
           type="button"
           onClick={openCreateProduct}
-          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium cursor-pointer"
           style={{
             backgroundColor: 'var(--ui-primary)',
             color: 'var(--ui-fg-on-primary)',
@@ -398,58 +404,52 @@ export const ProductsPage: React.FC = () => {
       </div>
 
       {/* Main Structured Table Card */}
-      <section
-        className="rounded-[16px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
-        }}
-      >
-        {pagedProducts.length === 0 ? (
-          <EmptyState
-            title={loading ? '正在加载商品…' : '暂无商品'}
-            description={
-              loading
-                ? undefined
-                : '创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。'
-            }
-            action={
-              !loading && (
-                <button
-                  type="button"
-                  onClick={openCreateProduct}
-                  className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--ui-primary)',
-                    color: 'var(--ui-fg-on-primary)',
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                  新增商品
-                </button>
-              )
-            }
-          />
-        ) : (
-          <>
+      <div>
+        <TableCard>
+          {pagedProducts.length === 0 ? (
+            <EmptyState
+              title={loading ? '正在加载商品…' : '暂无商品'}
+              description={
+                loading
+                  ? undefined
+                  : '创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。'
+              }
+              action={
+                !loading && (
+                  <button
+                    type="button"
+                    onClick={openCreateProduct}
+                    className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--ui-primary)',
+                      color: 'var(--ui-fg-on-primary)',
+                    }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    新增商品
+                  </button>
+                )
+              }
+            />
+          ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-left border-collapse">
+              <table className="w-full min-w-[820px] text-left border-collapse">
                 <thead>
                   <tr
-                    className="text-[12px] font-medium tracking-wide bg-[var(--ui-bg-subtle)]/70"
+                    className="h-[38px] text-[11px] font-medium tracking-wider"
                     style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="py-3 px-5 font-medium w-[100px]">ID</th>
-                    <th className="py-3 px-4 font-medium">名称</th>
-                    <th className="py-3 px-4 font-medium w-[150px]">价格</th>
-                    <th className="py-3 px-4 font-medium w-[130px]">分类</th>
-                    <th className="py-3 px-4 font-medium w-[86px]">排序</th>
-                    <th className="py-3 px-4 font-medium w-[96px]">状态</th>
-                    <th className="py-3 px-5 font-medium text-right w-[166px]">操作</th>
+                    <th className="px-4 font-medium w-[100px]">ID</th>
+                    <th className="px-4 font-medium">名称</th>
+                    <th className="px-4 font-medium w-[150px]">价格</th>
+                    <th className="px-4 font-medium w-[130px]">分类</th>
+                    <th className="px-4 font-medium w-[78px]">排序</th>
+                    <th className="px-4 font-medium w-[92px]">状态</th>
+                    <th className="px-4 font-medium text-right w-[56px]"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -470,16 +470,16 @@ export const ProductsPage: React.FC = () => {
                     return (
                       <tr
                         key={prod.id}
-                        className="text-[13.5px]"
+                        className="text-[13.5px] transition-colors hover:bg-[var(--ui-surface-hover)]"
                         style={{ borderColor: 'var(--ui-border)' }}
                       >
-                        <td className="py-4 px-5 align-middle" style={{ color: 'var(--ui-fg-muted)' }}>
+                        <td className="py-3.5 px-4 align-middle" style={{ color: 'var(--ui-fg-muted)' }}>
                           <CopyMonoText value={String(prod.id)} display={`#${prod.id}`} />
                         </td>
-                        <td className="py-4 px-4 align-middle">
-                          <div className="flex items-center gap-3.5 min-w-0">
+                        <td className="py-3.5 px-4 align-middle">
+                          <div className="flex items-center gap-3 min-w-0">
                             <span
-                              className="w-[44px] h-[44px] rounded-[10px] shrink-0 flex items-center justify-center ui-serif text-[16px] font-semibold select-none"
+                              className="w-[40px] h-[40px] rounded-[8px] shrink-0 flex items-center justify-center ui-serif text-[15px] font-semibold select-none"
                               style={{
                                 backgroundColor: toneObj.varName,
                                 color: 'var(--ui-fg)',
@@ -491,7 +491,7 @@ export const ProductsPage: React.FC = () => {
                             <div className="min-w-0 space-y-1">
                               <div className="flex items-center gap-2 min-w-0">
                                 <span
-                                  className="font-semibold text-[14px] truncate"
+                                  className="font-medium text-[14px] truncate"
                                   style={{ color: 'var(--ui-fg)' }}
                                 >
                                   {prod.name}
@@ -506,7 +506,7 @@ export const ProductsPage: React.FC = () => {
                               </div>
                               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                 <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11px] font-medium"
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium"
                                   style={{
                                     backgroundColor: 'var(--ui-bg-subtle)',
                                     color: 'var(--ui-fg-secondary)',
@@ -515,7 +515,7 @@ export const ProductsPage: React.FC = () => {
                                   自动发卡
                                 </span>
                                 <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11px] font-medium ui-tabular"
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium ui-tabular"
                                   style={{
                                     backgroundColor: 'var(--ui-bg-subtle)',
                                     color: 'var(--ui-fg-secondary)',
@@ -524,7 +524,7 @@ export const ProductsPage: React.FC = () => {
                                   {skuCount} 个规格
                                 </span>
                                 <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11px] font-medium ui-tabular"
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium ui-tabular"
                                   style={{
                                     backgroundColor: stockTone.bg,
                                     color: stockTone.color,
@@ -537,63 +537,39 @@ export const ProductsPage: React.FC = () => {
                           </div>
                         </td>
                         <td
-                          className="py-4 px-4 align-middle ui-tabular font-medium whitespace-nowrap"
+                          className="py-3.5 px-4 align-middle ui-mono ui-tabular font-medium whitespace-nowrap text-[13px]"
                           style={{ color: 'var(--ui-fg)' }}
                         >
                           {getProductPriceRange(prod)}
                         </td>
-                        <td className="py-4 px-4 align-middle">
-                          <span
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium whitespace-nowrap"
-                            style={{
-                              backgroundColor: 'var(--ui-bg-subtle)',
-                              border: '1px solid var(--ui-border)',
-                              color: 'var(--ui-fg-secondary)',
-                            }}
-                          >
-                            {catName}
-                          </span>
+                        <td className="py-3.5 px-4 align-middle">
+                          <TagChip label={catName} />
                         </td>
-                        <td className="py-4 px-4 align-middle">
-                          <span
-                            className="inline-flex items-center justify-center min-w-[28px] h-[24px] px-2 rounded-full text-[12px] ui-mono ui-tabular"
-                            style={{
-                              backgroundColor: 'var(--ui-bg-subtle)',
-                              color: 'var(--ui-fg-secondary)',
-                            }}
-                          >
-                            {prod.sort_order}
-                          </span>
+                        <td className="py-3.5 px-4 align-middle ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          {prod.sort_order}
                         </td>
-                        <td className="py-4 px-4 align-middle">
+                        <td className="py-3.5 px-4 align-middle">
                           <StatusBadge
                             tone={prod.is_active ? 'success' : 'neutral'}
                             label={prod.is_active ? '上架' : '下架'}
                           />
                         </td>
-                        <td className="py-4 px-5 align-middle text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEditProduct(prod)}
-                              className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
-                              style={{
-                                border: '1px solid var(--ui-border-strong)',
-                                backgroundColor: 'var(--ui-surface)',
-                                color: 'var(--ui-fg)',
-                              }}
-                            >
-                              编辑
-                            </button>
-                            <ConfirmTextButton
-                              label="删除"
-                              confirmLabel="确认删除"
-                              title={`删除商品「${prod.name}」`}
-                              description="删除后该商品及其规格配置将从商城移除且无法恢复。若商品存在历史订单或卡密，请确认后再操作。"
-                              variant="soft"
-                              onConfirm={() => handleDeleteProduct(prod.id)}
-                            />
-                          </div>
+                        <td className="py-3.5 px-4 align-middle text-right whitespace-nowrap">
+                          <ActionMenu
+                            items={[
+                              {
+                                label: '编辑商品与规格',
+                                icon: <Pencil className="w-3.5 h-3.5" />,
+                                onClick: () => openEditProduct(prod),
+                              },
+                              {
+                                label: '删除商品',
+                                icon: <Trash2 className="w-3.5 h-3.5" />,
+                                danger: true,
+                                onClick: () => setDeleteTarget(prod),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -601,67 +577,28 @@ export const ProductsPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
-
-            {/* Table Footer Bar */}
-            <div
-              className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
-              style={{
-                borderTop: '1px solid var(--ui-border)',
-                color: 'var(--ui-fg-muted)',
-              }}
-            >
-              <span className="ui-tabular">
-                共 {products.length} 条记录，当前第 {safePage}/{totalPages} 页
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  size="sm"
-                  ariaLabel="每页条数"
-                  value={String(pageSize)}
-                  onChange={(val) => {
-                    setPageSize(Number(val));
-                    setPage(1);
-                  }}
-                  options={[
-                    { value: '10', label: '10 条/页' },
-                    { value: '20', label: '20 条/页' },
-                    { value: '50', label: '50 条/页' },
-                  ]}
-                  className="ui-tabular min-w-[100px]"
-                />
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 h-[32px] px-2.5 rounded-[10px] text-[12.5px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{
-                    border: '1px solid var(--ui-border-strong)',
-                    backgroundColor: 'var(--ui-surface)',
-                    color: 'var(--ui-fg)',
-                  }}
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  上一页
-                </button>
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 h-[32px] px-2.5 rounded-[10px] text-[12.5px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{
-                    border: '1px solid var(--ui-border-strong)',
-                    backgroundColor: 'var(--ui-surface)',
-                    color: 'var(--ui-fg)',
-                  }}
-                >
-                  下一页
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </>
+          )}
+        </TableCard>
+        {products.length > 0 && (
+          <Pagination
+            page={safePage}
+            pageSize={pageSize}
+            total={products.length}
+            onPageChange={setPage}
+          />
         )}
-      </section>
+      </div>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={deleteTarget ? `删除商品「${deleteTarget.name}」` : '删除商品'}
+        description="删除后该商品及其规格配置将从商城移除且无法恢复。若商品存在历史订单或卡密，请确认后再操作。"
+        confirmLabel="确认删除"
+        onConfirm={async () => {
+          if (deleteTarget) await handleDeleteProduct(deleteTarget.id);
+        }}
+      />
 
       {/* Centered Product + SKU Management Modal */}
       <Modal

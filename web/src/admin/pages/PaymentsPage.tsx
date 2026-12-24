@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Shield, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Pencil, Shield, ShieldCheck } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminPaymentsResponse, PaymentConfigItem } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
+  ActionMenu,
   CopyMonoText,
   Modal,
   SaveButton,
   StatusBadge,
+  TableCard,
+  TagChip,
   ToggleSwitch,
 } from '../components/AdminUI';
 
@@ -323,102 +326,88 @@ export const PaymentsPage: React.FC = () => {
       </div>
 
       {/* Structured Payment Providers Table Card */}
-      <section
-        className="rounded-[16px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
-        }}
-      >
+      <TableCard>
         <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-left border-collapse">
-                <thead>
-                  <tr
-                    className="text-[12px] font-medium tracking-wide bg-[var(--ui-bg-subtle)]/70"
-                    style={{
-                      color: 'var(--ui-fg-muted)',
-                      borderBottom: '1px solid var(--ui-border)',
-                    }}
-                  >
-                    <th className="py-3 px-5 font-medium w-[100px]">ID</th>
-                    <th className="py-3 px-4 font-medium">名称</th>
-                    <th className="py-3 px-4 font-medium">类型</th>
-                    <th className="py-3 px-4 font-medium w-[120px]">交互</th>
-                    <th className="py-3 px-4 font-medium w-[150px]">安全凭证</th>
-                    <th className="py-3 px-4 font-medium w-[100px]">状态</th>
-                    <th className="py-3 px-5 font-medium text-right w-[110px]">操作</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
-                  {rows.map((row) => (
-                    <tr key={row.key} className="text-[13.5px]" style={{ borderColor: 'var(--ui-border)' }}>
-                      <td className="py-4 px-5" style={{ color: 'var(--ui-fg-muted)' }}>
-                        <CopyMonoText value={row.key} display={`#${row.id}`} />
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="font-semibold" style={{ color: 'var(--ui-fg)' }}>
-                          {row.name}
-                        </div>
-                        <div className="ui-mono text-[11.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                          {row.key}
-                        </div>
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="font-medium text-[13px]" style={{ color: 'var(--ui-fg)' }}>
-                          {row.typePrimary}
-                        </div>
-                        <div className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                          {row.typeSecondary}
-                        </div>
-                      </td>
-                      <td className="py-4 px-4 text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
-                        {row.interactionLabel}
-                      </td>
-                      <td className="py-4 px-4">
-                        <StatusBadge
-                          tone={row.credentialTone}
-                          label={row.credentialLabel}
-                          dot={row.credentialTone === 'success'}
-                        />
-                      </td>
-                      <td className="py-4 px-4">
-                        <StatusBadge
-                          tone={row.enabled ? 'success' : 'neutral'}
-                          label={row.enabled ? '启用' : '停用'}
-                        />
-                      </td>
-                      <td className="py-4 px-5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => openModal(row.key)}
-                          className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
-                          style={{
-                            border: '1px solid var(--ui-border-strong)',
-                            backgroundColor: 'var(--ui-surface)',
-                            color: 'var(--ui-fg)',
-                          }}
-                        >
-                          编辑
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Table Footer */}
-            <div
-              className="px-5 py-3.5 text-[12.5px] ui-tabular"
-              style={{
-                borderTop: '1px solid var(--ui-border)',
-                color: 'var(--ui-fg-muted)',
-              }}
-            >
-              共 {rows.length} 条记录，当前第 1/1 页
-            </div>
-      </section>
+          <table className="w-full min-w-[780px] text-left border-collapse">
+            <thead>
+              <tr
+                className="h-[38px] text-[11px] font-medium tracking-wider"
+                style={{
+                  backgroundColor: 'var(--ui-bg-subtle)',
+                  color: 'var(--ui-fg-muted)',
+                  borderBottom: '1px solid var(--ui-border)',
+                }}
+              >
+                <th className="px-4 font-medium w-[100px]">ID</th>
+                <th className="px-4 font-medium">名称</th>
+                <th className="px-4 font-medium">类型</th>
+                <th className="px-4 font-medium w-[120px]">交互</th>
+                <th className="px-4 font-medium w-[150px]">安全凭证</th>
+                <th className="px-4 font-medium w-[96px]">状态</th>
+                <th className="px-4 font-medium text-right w-[56px]"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              {rows.map((row) => (
+                <tr
+                  key={row.key}
+                  className="text-[13.5px] transition-colors hover:bg-[var(--ui-surface-hover)]"
+                  style={{ borderColor: 'var(--ui-border)' }}
+                >
+                  <td className="py-3.5 px-4" style={{ color: 'var(--ui-fg-muted)' }}>
+                    <CopyMonoText value={row.key} display={`#${row.id}`} />
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
+                      {row.name}
+                    </div>
+                    <div className="ui-mono text-[11.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                      {row.key}
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <div className="flex items-center gap-2">
+                      <TagChip label={row.typePrimary} />
+                      <span className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                        {row.typeSecondary}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-4 text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                    {row.interactionLabel}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <StatusBadge
+                      tone={row.credentialTone}
+                      label={row.credentialLabel}
+                    />
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <StatusBadge
+                      tone={row.enabled ? 'success' : 'neutral'}
+                      label={row.enabled ? '启用' : '停用'}
+                    />
+                  </td>
+                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                    <ActionMenu
+                      items={[
+                        {
+                          label: '编辑配置',
+                          icon: <Pencil className="w-3.5 h-3.5" />,
+                          onClick: () => openModal(row.key),
+                        },
+                      ]}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </TableCard>
+      <div className="mt-3 flex justify-end text-[12.5px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
+        共 {rows.length} 条 · 第 1 / 1 页
+      </div>
 
       {/* Centered Provider Configuration Modal (Explicit Close Only) */}
       <Modal

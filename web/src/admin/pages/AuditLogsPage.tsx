@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AuditLogItem, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
-import { CopyMonoText, EmptyState, Pagination, StatusBadge } from '../components/AdminUI';
+import { CopyMonoText, EmptyState, Pagination, StatusBadge, TableCard } from '../components/AdminUI';
 
 const ACTION_FILTERS = [
   { value: '', label: '全部操作' },
@@ -90,15 +90,9 @@ export const AuditLogsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Action Filter Pills */}
+      {/* Action Filter Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex items-center h-[36px] p-[3px] rounded-[10px] overflow-x-auto no-scrollbar max-w-full"
-          style={{
-            backgroundColor: 'var(--ui-bg-subtle)',
-            border: '1px solid var(--ui-border-strong)',
-          }}
-        >
+        <div className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
           {ACTION_FILTERS.map((f) => {
             const active = actionFilter === f.value;
             return (
@@ -109,11 +103,12 @@ export const AuditLogsPage: React.FC = () => {
                   setActionFilter(f.value);
                   setPage(1);
                 }}
-                className="inline-flex items-center h-full px-3 rounded-[7px] text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+                className="inline-flex items-center h-[32px] px-3 rounded-[8px] text-[13px] whitespace-nowrap transition-colors cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--ui-surface)' : 'transparent',
+                  border: active ? '1px solid var(--ui-border-strong)' : '1px solid transparent',
                   color: active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-                  boxShadow: active ? 'var(--ui-shadow-xs)' : 'none',
+                  fontWeight: active ? 500 : 400,
                 }}
               >
                 {f.label}
@@ -126,38 +121,32 @@ export const AuditLogsPage: React.FC = () => {
         </span>
       </div>
 
-      <section
-        className="rounded-[16px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
-        }}
-      >
-        {result.items.length === 0 ? (
-          <EmptyState
-            title={loading ? '正在加载审计日志…' : '暂无匹配审计记录'}
-            description={actionFilter ? '可切换为「全部操作」查看完整安全记录。' : undefined}
-          />
-        ) : (
-          <>
+      <div>
+        <TableCard>
+          {result.items.length === 0 ? (
+            <EmptyState
+              title={loading ? '正在加载审计日志…' : '暂无匹配审计记录'}
+              description={actionFilter ? '可切换为「全部操作」查看完整安全记录。' : undefined}
+            />
+          ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left border-collapse">
+              <table className="w-full min-w-[780px] text-left border-collapse">
                 <thead>
                   <tr
-                    className="text-[12px] font-medium bg-[var(--ui-bg-subtle)]/70"
+                    className="h-[38px] text-[11px] font-medium tracking-wider"
                     style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="py-3 px-4 font-medium w-[86px]">ID</th>
-                    <th className="py-3 px-4 font-medium">时间</th>
-                    <th className="py-3 px-4 font-medium">操作人</th>
-                    <th className="py-3 px-4 font-medium">动作</th>
-                    <th className="py-3 px-4 font-medium">目标对象</th>
-                    <th className="py-3 px-4 font-medium">详情说明</th>
-                    <th className="py-3 px-4 font-medium text-right">来源 IP</th>
+                    <th className="px-4 font-medium w-[86px]">ID</th>
+                    <th className="px-4 font-medium">时间</th>
+                    <th className="px-4 font-medium">操作人</th>
+                    <th className="px-4 font-medium">动作</th>
+                    <th className="px-4 font-medium">目标对象</th>
+                    <th className="px-4 font-medium">详情说明</th>
+                    <th className="px-4 font-medium text-right">来源 IP</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -199,15 +188,17 @@ export const AuditLogsPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
-            <Pagination
-              page={page}
-              pageSize={pageSize}
-              total={result.total}
-              onPageChange={setPage}
-            />
-          </>
+          )}
+        </TableCard>
+        {result.items.length > 0 && (
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            total={result.total}
+            onPageChange={setPage}
+          />
         )}
-      </section>
+      </div>
     </div>
   );
 };
