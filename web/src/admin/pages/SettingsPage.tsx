@@ -238,7 +238,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-[780px]">
+    <div className="space-y-6">
       {/* Unified Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -268,9 +268,10 @@ export const SettingsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Single-Column Stacked Cards inside centered max-w-[980px] workspace */}
-      <div className="space-y-6">
-        {/* 1. Site Basic Settings Card */}
+      {/* Full-Width 7:5 Responsive Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="xl:col-span-7 space-y-6 min-w-0">
+          {/* 1. Site Basic Settings Card */}
         <form
             onSubmit={handleSaveSettings}
             className="rounded-[16px] overflow-hidden"
@@ -488,7 +489,10 @@ export const SettingsPage: React.FC = () => {
             </div>
           </form>
 
-        {/* 3. Change Admin Password Card */}
+        </div>
+
+        <div className="xl:col-span-5 space-y-6 min-w-0">
+          {/* 3. Change Admin Password Card */}
         <form
             onSubmit={handleChangePassword}
             className="rounded-[16px] overflow-hidden"
@@ -601,19 +605,17 @@ export const SettingsPage: React.FC = () => {
               boxShadow: 'var(--ui-shadow-xs)',
             }}
           >
-            <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <Database className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-muted)' }} />
-                  <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-                    数据库一键备份
-                  </h2>
-                </div>
-                <p className="text-[13px] leading-relaxed mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                  后端通过 SQLite <code className="ui-mono">VACUUM INTO</code> 生成一致性热备份文件，包含全部商品、订单、配置与加密卡密（不含主密钥环境变量，请另行妥善保管{' '}
-                  <code className="ui-mono">FAKA_CARD_KEY</code>）。
-                </p>
+            <div className="p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Database className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-muted)' }} />
+                <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                  数据库一键备份
+                </h2>
               </div>
+              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                后端通过 SQLite <code className="ui-mono">VACUUM INTO</code> 生成一致性热备份文件，包含全部商品、订单、配置与加密卡密（不含主密钥环境变量，请另行妥善保管{' '}
+                <code className="ui-mono">FAKA_CARD_KEY</code>）。
+              </p>
               <button
                 type="button"
                 disabled={downloadingBackup}
@@ -629,6 +631,7 @@ export const SettingsPage: React.FC = () => {
               </button>
             </div>
           </section>
+        </div>
       </div>
     </div>
   );

@@ -406,9 +406,9 @@ export const AdminLayout: React.FC = () => {
             </button>
           </header>
 
-          {/* Centered Golden-Width Content Column (max-w-[1120px]) */}
+          {/* Full-Width Workspace Content */}
           <main className="flex-1 w-full min-w-0">
-            <div className="w-full max-w-[1120px] mx-auto px-5 sm:px-10 py-7 sm:py-10">
+            <div className="w-full px-5 sm:px-8 py-6 sm:py-8">
               <Outlet />
             </div>
           </main>
