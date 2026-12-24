@@ -136,10 +136,11 @@ export const DashboardPage: React.FC = () => {
       {/* Low Stock Alerts */}
       {data && data.low_stock_skus.length > 0 && (
         <section
-          className="rounded-[18px] overflow-hidden"
+          className="rounded-[16px] overflow-hidden"
           style={{
             backgroundColor: 'var(--ui-surface)',
-            border: '1px solid var(--ui-border)',
+            border: '1px solid var(--ui-border-strong)',
+            boxShadow: 'var(--ui-shadow-xs)',
           }}
         >
           <div
@@ -170,53 +171,80 @@ export const DashboardPage: React.FC = () => {
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
-            {data.low_stock_skus.map((sku) => (
-              <div
-                key={sku.sku_id}
-                className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
-                style={{ borderColor: 'var(--ui-border)' }}
-              >
-                <div className="min-w-0">
-                  <div className="text-[13.5px] font-medium truncate" style={{ color: 'var(--ui-fg)' }}>
-                    {sku.product_name}
-                    <span className="mx-1.5" style={{ color: 'var(--ui-fg-faint)' }}>
-                      ·
-                    </span>
-                    <span style={{ color: 'var(--ui-fg-secondary)' }}>{sku.sku_name}</span>
-                  </div>
-                  <div className="text-[12px] mt-0.5 ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
-                    预警阈值 {sku.threshold} 件
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <StatusBadge
-                    tone={sku.stock === 0 ? 'danger' : 'warning'}
-                    label={`剩余 ${sku.stock} 件`}
-                  />
-                  <Link
-                    to={`/admin/cards?sku_id=${sku.sku_id}`}
-                    className="h-[30px] px-3 rounded-[10px] inline-flex items-center text-[12.5px] font-medium"
-                    style={{
-                      border: '1px solid var(--ui-border-strong)',
-                      color: 'var(--ui-fg)',
-                    }}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[600px] text-left border-collapse">
+              <thead>
+                <tr
+                  className="text-[12px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--ui-bg-subtle)',
+                    color: 'var(--ui-fg-muted)',
+                    borderBottom: '1px solid var(--ui-border)',
+                  }}
+                >
+                  <th className="py-3 px-4 font-medium w-[90px]">SKU ID</th>
+                  <th className="py-3 px-4 font-medium">商品与规格</th>
+                  <th className="py-3 px-4 font-medium text-right">当前库存</th>
+                  <th className="py-3 px-4 font-medium text-right">预警阈值</th>
+                  <th className="py-3 px-4 font-medium text-right w-[110px]">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                {data.low_stock_skus.map((sku) => (
+                  <tr
+                    key={sku.sku_id}
+                    className="text-[13.5px] transition-colors hover:bg-[var(--ui-surface-hover)]"
+                    style={{ borderColor: 'var(--ui-border)' }}
                   >
-                    补货
-                  </Link>
-                </div>
-              </div>
-            ))}
+                    <td className="py-3.5 px-4 ui-mono ui-tabular text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                      #{sku.sku_id}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="font-medium" style={{ color: 'var(--ui-fg)' }}>
+                        {sku.product_name}
+                      </span>
+                      <span className="mx-1.5" style={{ color: 'var(--ui-fg-faint)' }}>
+                        ·
+                      </span>
+                      <span style={{ color: 'var(--ui-fg-secondary)' }}>{sku.sku_name}</span>
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <StatusBadge
+                        tone={sku.stock === 0 ? 'danger' : 'warning'}
+                        label={`剩余 ${sku.stock} 件`}
+                      />
+                    </td>
+                    <td className="py-3.5 px-4 text-right ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                      {sku.threshold} 件
+                    </td>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <Link
+                        to={`/admin/cards?sku_id=${sku.sku_id}`}
+                        className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium"
+                        style={{
+                          border: '1px solid var(--ui-border-strong)',
+                          backgroundColor: 'var(--ui-surface)',
+                          color: 'var(--ui-fg)',
+                        }}
+                      >
+                        补货
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       )}
 
       {/* Recent Orders */}
       <section
-        className="rounded-[18px] overflow-hidden"
+        className="rounded-[16px] overflow-hidden"
         style={{
           backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
+          border: '1px solid var(--ui-border-strong)',
+          boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
         <div
@@ -242,65 +270,74 @@ export const DashboardPage: React.FC = () => {
             description={loading ? undefined : '买家下单后，最新成交流水将实时显示在这里。'}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left border-collapse">
-              <thead>
-                <tr
-                  className="text-[12px] font-medium"
-                  style={{
-                    color: 'var(--ui-fg-muted)',
-                    borderBottom: '1px solid var(--ui-border)',
-                  }}
-                >
-                  <th className="py-3 px-5 font-medium">订单号</th>
-                  <th className="py-3 px-4 font-medium">商品与规格</th>
-                  <th className="py-3 px-4 font-medium">买家邮箱</th>
-                  <th className="py-3 px-4 font-medium text-right">金额</th>
-                  <th className="py-3 px-4 font-medium">状态</th>
-                  <th className="py-3 px-5 font-medium text-right">创建时间</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
-                {data.recent_orders.map((order) => {
-                  const st = getOrderStatusMeta(order.status);
-                  return (
-                    <tr
-                      key={order.order_no}
-                      className="text-[13.5px] transition-colors"
-                      style={{ borderColor: 'var(--ui-border)' }}
-                    >
-                      <td className="py-3.5 px-5">
-                        <CopyMonoText value={order.order_no} />
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
-                          {order.product_name}
-                        </div>
-                        <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                          {order.sku_name} × {order.quantity}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
-                        {order.buyer_email}
-                      </td>
-                      <td className="py-3.5 px-4 text-right ui-tabular font-medium">
-                        {formatYuan(order.total_amount_fen)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <StatusBadge tone={st.tone} label={st.label} dot={st.dot} />
-                      </td>
-                      <td
-                        className="py-3.5 px-5 text-right text-[12.5px] ui-tabular whitespace-nowrap"
-                        style={{ color: 'var(--ui-fg-muted)' }}
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left border-collapse">
+                <thead>
+                  <tr
+                    className="text-[12px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      color: 'var(--ui-fg-muted)',
+                      borderBottom: '1px solid var(--ui-border)',
+                    }}
+                  >
+                    <th className="py-3 px-4 font-medium">订单号</th>
+                    <th className="py-3 px-4 font-medium">商品与规格</th>
+                    <th className="py-3 px-4 font-medium">买家邮箱</th>
+                    <th className="py-3 px-4 font-medium text-right">金额</th>
+                    <th className="py-3 px-4 font-medium">状态</th>
+                    <th className="py-3 px-4 font-medium text-right">创建时间</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                  {data.recent_orders.map((order) => {
+                    const st = getOrderStatusMeta(order.status);
+                    return (
+                      <tr
+                        key={order.order_no}
+                        className="text-[13.5px] transition-colors hover:bg-[var(--ui-surface-hover)]"
+                        style={{ borderColor: 'var(--ui-border)' }}
                       >
-                        {formatDateTime(order.created_at)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <td className="py-3.5 px-4">
+                          <CopyMonoText value={order.order_no} />
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
+                            {order.product_name}
+                          </div>
+                          <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                            {order.sku_name} × {order.quantity}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          {order.buyer_email}
+                        </td>
+                        <td className="py-3.5 px-4 text-right ui-mono ui-tabular font-medium">
+                          {formatYuan(order.total_amount_fen)}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <StatusBadge tone={st.tone} label={st.label} />
+                        </td>
+                        <td
+                          className="py-3.5 px-4 text-right text-[12.5px] ui-mono ui-tabular whitespace-nowrap"
+                          style={{ color: 'var(--ui-fg-muted)' }}
+                        >
+                          {formatDateTime(order.created_at)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div
+              className="px-5 py-3 text-[12.5px] ui-tabular"
+              style={{ borderTop: '1px solid var(--ui-border)', color: 'var(--ui-fg-muted)' }}
+            >
+              共显示最近 {data.recent_orders.length} 条订单记录
+            </div>
+          </>
         )}
       </section>
     </div>

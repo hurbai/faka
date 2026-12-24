@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AuditLogItem, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
-import { EmptyState, Pagination, StatusBadge } from '../components/AdminUI';
+import { CopyMonoText, EmptyState, Pagination, StatusBadge } from '../components/AdminUI';
 
 const ACTION_FILTERS = [
   { value: '', label: '全部操作' },
@@ -121,10 +121,11 @@ export const AuditLogsPage: React.FC = () => {
       </div>
 
       <section
-        className="rounded-[18px] overflow-hidden"
+        className="rounded-[16px] overflow-hidden"
         style={{
           backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
+          border: '1px solid var(--ui-border-strong)',
+          boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
         {result.items.length === 0 ? (
@@ -135,28 +136,37 @@ export const AuditLogsPage: React.FC = () => {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left border-collapse">
+              <table className="w-full min-w-[820px] text-left border-collapse">
                 <thead>
                   <tr
                     className="text-[12px] font-medium"
                     style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="py-3 px-5 font-medium">时间</th>
+                    <th className="py-3 px-4 font-medium w-[86px]">ID</th>
+                    <th className="py-3 px-4 font-medium">时间</th>
                     <th className="py-3 px-4 font-medium">操作人</th>
                     <th className="py-3 px-4 font-medium">动作</th>
                     <th className="py-3 px-4 font-medium">目标对象</th>
                     <th className="py-3 px-4 font-medium">详情说明</th>
-                    <th className="py-3 px-5 font-medium text-right">来源 IP</th>
+                    <th className="py-3 px-4 font-medium text-right">来源 IP</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
                   {result.items.map((log) => (
-                    <tr key={log.id} className="text-[13px]" style={{ borderColor: 'var(--ui-border)' }}>
+                    <tr
+                      key={log.id}
+                      className="text-[13px] transition-colors hover:bg-[var(--ui-surface-hover)]"
+                      style={{ borderColor: 'var(--ui-border)' }}
+                    >
+                      <td className="py-3.5 px-4" style={{ color: 'var(--ui-fg-muted)' }}>
+                        <CopyMonoText value={String(log.id)} display={`#${log.id}`} />
+                      </td>
                       <td
-                        className="py-3.5 px-5 text-[12.5px] ui-tabular whitespace-nowrap"
+                        className="py-3.5 px-4 text-[12.5px] ui-mono ui-tabular whitespace-nowrap"
                         style={{ color: 'var(--ui-fg-muted)' }}
                       >
                         {formatDateTime(log.created_at)}
@@ -174,7 +184,7 @@ export const AuditLogsPage: React.FC = () => {
                         {log.detail || '—'}
                       </td>
                       <td
-                        className="py-3.5 px-5 text-right ui-mono text-[12px] whitespace-nowrap"
+                        className="py-3.5 px-4 text-right ui-mono ui-tabular text-[12px] whitespace-nowrap"
                         style={{ color: 'var(--ui-fg-muted)' }}
                       >
                         {log.ip || '—'}

@@ -295,10 +295,11 @@ export const CardsPage: React.FC = () => {
 
       {/* Cards Table */}
       <section
-        className="rounded-[18px] overflow-hidden"
+        className="rounded-[16px] overflow-hidden"
         style={{
           backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
+          border: '1px solid var(--ui-border-strong)',
+          boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
         {result.items.length === 0 ? (
@@ -309,21 +310,23 @@ export const CardsPage: React.FC = () => {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left border-collapse">
+              <table className="w-full min-w-[820px] text-left border-collapse">
                 <thead>
                   <tr
                     className="text-[12px] font-medium"
                     style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="py-3 px-5 font-medium">商品与规格</th>
+                    <th className="py-3 px-4 font-medium w-[92px]">ID</th>
+                    <th className="py-3 px-4 font-medium">商品与规格</th>
                     <th className="py-3 px-4 font-medium">卡密内容</th>
-                    <th className="py-3 px-4 font-medium">状态</th>
+                    <th className="py-3 px-4 font-medium w-[100px]">状态</th>
                     <th className="py-3 px-4 font-medium">批次备注 / 关联订单</th>
                     <th className="py-3 px-4 font-medium text-right">入库时间</th>
-                    <th className="py-3 px-5 font-medium text-right">操作</th>
+                    <th className="py-3 px-4 font-medium text-right w-[180px]">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -331,8 +334,15 @@ export const CardsPage: React.FC = () => {
                     const st = getCardStatusMeta(card.status);
                     const plain = revealed[card.id];
                     return (
-                      <tr key={card.id} className="text-[13px]" style={{ borderColor: 'var(--ui-border)' }}>
-                        <td className="py-3.5 px-5">
+                      <tr
+                        key={card.id}
+                        className="text-[13px] transition-colors hover:bg-[var(--ui-surface-hover)]"
+                        style={{ borderColor: 'var(--ui-border)' }}
+                      >
+                        <td className="py-3.5 px-4" style={{ color: 'var(--ui-fg-muted)' }}>
+                          <CopyMonoText value={String(card.id)} display={`#${card.id}`} />
+                        </td>
+                        <td className="py-3.5 px-4">
                           <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
                             {card.product_name}
                           </div>
@@ -350,41 +360,43 @@ export const CardsPage: React.FC = () => {
                           )}
                         </td>
                         <td className="py-3.5 px-4">
-                          <StatusBadge tone={st.tone} label={st.label} dot={st.dot} />
+                          <StatusBadge tone={st.tone} label={st.label} />
                         </td>
                         <td className="py-3.5 px-4 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
                           <div>{card.batch_note || '—'}</div>
                           {card.order_no && (
-                            <div className="ui-mono text-[11.5px] mt-0.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                              {card.order_no}
+                            <div className="mt-0.5">
+                              <CopyMonoText value={card.order_no} />
                             </div>
                           )}
                         </td>
                         <td
-                          className="py-3.5 px-4 text-right text-[12.5px] ui-tabular whitespace-nowrap"
+                          className="py-3.5 px-4 text-right text-[12.5px] ui-mono ui-tabular whitespace-nowrap"
                           style={{ color: 'var(--ui-fg-muted)' }}
                         >
                           {formatDateTime(card.created_at)}
                         </td>
-                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
                               disabled={revealingId === card.id}
                               onClick={() => handleReveal(card)}
-                              className="inline-flex items-center gap-1 h-[28px] px-2.5 rounded-full text-[12px] font-medium cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center justify-center gap-1 h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
                               style={{
                                 border: '1px solid var(--ui-border-strong)',
+                                backgroundColor: 'var(--ui-surface)',
                                 color: 'var(--ui-fg)',
                               }}
                             >
-                              {plain ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                              {plain ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                               {plain ? '隐藏' : '查看明文'}
                             </button>
                             {card.status === 'available' && (
                               <ConfirmTextButton
                                 label="作废"
                                 confirmLabel="确认作废？"
+                                variant="soft"
                                 onConfirm={() => handleVoid(card)}
                               />
                             )}

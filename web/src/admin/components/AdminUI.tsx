@@ -349,15 +349,14 @@ interface PaginationProps {
 
 export const Pagination: React.FC<PaginationProps> = ({ page, pageSize, total, onPageChange }) => {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  if (total <= pageSize && page === 1) return null;
 
   return (
     <div
-      className="flex items-center justify-between gap-3 px-5 py-3.5 text-[13px]"
+      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-[12.5px]"
       style={{ borderTop: '1px solid var(--ui-border)', color: 'var(--ui-fg-muted)' }}
     >
       <span className="ui-tabular">
-        共 {total} 条 · 第 {page} / {totalPages} 页
+        共 {total} 条记录，当前第 {page}/{totalPages} 页
       </span>
       <div className="flex items-center gap-1.5">
         <button

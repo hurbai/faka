@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Package,
@@ -18,7 +18,6 @@ import {
   Moon,
   LogOut,
   ExternalLink,
-  AlertTriangle,
 } from 'lucide-react';
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import { apiRequest, ApiError } from '../../lib/api';
@@ -416,34 +415,6 @@ export const AdminLayout: React.FC = () => {
               </button>
             </div>
           </header>
-
-          {/* Default Password Warning Banner */}
-          {profile.must_change_password && (
-            <div
-              className="px-4 sm:px-6 lg:px-9 py-3 flex flex-wrap items-center justify-between gap-3"
-              style={{
-                backgroundColor: 'var(--ui-warning-subtle)',
-                borderBottom: '1px solid var(--ui-border)',
-              }}
-            >
-              <div className="flex items-center gap-2.5 text-[13px]" style={{ color: 'var(--ui-warning)' }}>
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>
-                  当前仍在使用初始管理员密码，存在安全风险，请立即前往修改密码。
-                </span>
-              </div>
-              <Link
-                to="/admin/settings"
-                className="inline-flex items-center h-[30px] px-3 rounded-[10px] text-[12.5px] font-medium whitespace-nowrap transition-opacity hover:opacity-90"
-                style={{
-                  backgroundColor: 'var(--ui-primary)',
-                  color: 'var(--ui-fg-on-primary)',
-                }}
-              >
-                前往系统设置
-              </Link>
-            </div>
-          )}
 
           {/* Main Workspace Content (100% fluid width, no 1160px cap) */}
           <main className="flex-1 w-full px-4 sm:px-6 lg:px-9 py-6 sm:py-7 min-w-0">

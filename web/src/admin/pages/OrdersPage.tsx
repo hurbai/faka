@@ -179,10 +179,11 @@ export const OrdersPage: React.FC = () => {
 
       {/* Orders Table */}
       <section
-        className="rounded-[18px] overflow-hidden"
+        className="rounded-[16px] overflow-hidden"
         style={{
           backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
+          border: '1px solid var(--ui-border-strong)',
+          boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
         {result.items.length === 0 ? (
@@ -215,23 +216,24 @@ export const OrdersPage: React.FC = () => {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left border-collapse">
+              <table className="w-full min-w-[860px] text-left border-collapse">
                 <thead>
                   <tr
                     className="text-[12px] font-medium"
                     style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="py-3 px-5 font-medium">订单号</th>
+                    <th className="py-3 px-4 font-medium">订单号</th>
                     <th className="py-3 px-4 font-medium">商品与规格</th>
                     <th className="py-3 px-4 font-medium">买家邮箱</th>
                     <th className="py-3 px-4 font-medium">支付渠道</th>
                     <th className="py-3 px-4 font-medium text-right">金额</th>
                     <th className="py-3 px-4 font-medium">状态</th>
                     <th className="py-3 px-4 font-medium text-right">创建时间</th>
-                    <th className="py-3 px-5 font-medium text-right">操作</th>
+                    <th className="py-3 px-4 font-medium text-right">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -240,8 +242,12 @@ export const OrdersPage: React.FC = () => {
                     const canDeliver = order.status === 'pending' || order.status === 'paid';
                     const canClose = order.status === 'pending';
                     return (
-                      <tr key={order.order_no} className="text-[13px]" style={{ borderColor: 'var(--ui-border)' }}>
-                        <td className="py-3.5 px-5">
+                      <tr
+                        key={order.order_no}
+                        className="text-[13px] transition-colors hover:bg-[var(--ui-surface-hover)]"
+                        style={{ borderColor: 'var(--ui-border)' }}
+                      >
+                        <td className="py-3.5 px-4">
                           <CopyMonoText value={order.order_no} />
                         </td>
                         <td className="py-3.5 px-4">
@@ -258,26 +264,26 @@ export const OrdersPage: React.FC = () => {
                         <td className="py-3.5 px-4 ui-mono text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
                           {order.pay_channel}
                         </td>
-                        <td className="py-3.5 px-4 text-right ui-tabular font-medium">
+                        <td className="py-3.5 px-4 text-right ui-mono ui-tabular font-medium">
                           {formatYuan(order.total_amount_fen)}
                         </td>
                         <td className="py-3.5 px-4">
-                          <StatusBadge tone={st.tone} label={st.label} dot={st.dot} />
+                          <StatusBadge tone={st.tone} label={st.label} />
                         </td>
                         <td
-                          className="py-3.5 px-4 text-right text-[12.5px] ui-tabular whitespace-nowrap"
+                          className="py-3.5 px-4 text-right text-[12.5px] ui-mono ui-tabular whitespace-nowrap"
                           style={{ color: 'var(--ui-fg-muted)' }}
                         >
                           {formatDateTime(order.created_at)}
                         </td>
-                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
                             {canDeliver && (
                               <button
                                 type="button"
                                 disabled={deliveringNo === order.order_no}
                                 onClick={() => handleManualDeliver(order.order_no)}
-                                className="h-[28px] px-2.5 rounded-full text-[12px] font-medium cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
                                 style={{
                                   backgroundColor: 'var(--ui-primary)',
                                   color: 'var(--ui-fg-on-primary)',
@@ -290,15 +296,17 @@ export const OrdersPage: React.FC = () => {
                               <ConfirmTextButton
                                 label="关闭订单"
                                 confirmLabel="确认关闭？"
+                                variant="soft"
                                 onConfirm={() => handleCloseOrder(order.order_no)}
                               />
                             )}
                             <button
                               type="button"
                               onClick={() => setSelectedOrder(order)}
-                              className="h-[28px] px-2.5 rounded-full text-[12px] font-medium cursor-pointer"
+                              className="inline-flex items-center justify-center h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
                               style={{
                                 border: '1px solid var(--ui-border-strong)',
+                                backgroundColor: 'var(--ui-surface)',
                                 color: 'var(--ui-fg)',
                               }}
                             >
