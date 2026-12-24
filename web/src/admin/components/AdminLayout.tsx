@@ -377,34 +377,41 @@ export const AdminLayout: React.FC = () => {
               </nav>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
               <button
                 type="button"
                 onClick={handleRefreshPage}
-                className="w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer hover:bg-[var(--ui-sidebar-hover)] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center transition-all duration-150 cursor-pointer hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
                 title="刷新当前页"
                 aria-label="刷新当前页"
               >
-                <RefreshCw className={`w-4 h-4 ${refreshSpin ? 'animate-spin' : ''}`} />
+                <RefreshCw
+                  className={`w-[17px] h-[17px] ${refreshSpin ? 'animate-spin' : ''}`}
+                  strokeWidth={1.75}
+                />
               </button>
               <button
                 type="button"
                 onClick={() => setIsDark((d) => !d)}
-                className="w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer hover:bg-[var(--ui-sidebar-hover)] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center transition-all duration-150 cursor-pointer hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
                 title={isDark ? '切换浅色模式' : '切换深色模式'}
                 aria-label={isDark ? '切换浅色模式' : '切换深色模式'}
               >
-                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                {isDark ? (
+                  <Sun className="w-[17px] h-[17px]" strokeWidth={1.75} />
+                ) : (
+                  <Moon className="w-[17px] h-[17px]" strokeWidth={1.75} />
+                )}
               </button>
               <a
                 href="/"
                 target="_blank"
                 rel="noreferrer"
-                className="w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors hover:bg-[var(--ui-sidebar-hover)] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center transition-all duration-150 hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
                 title="打开前台商城"
                 aria-label="打开前台商城"
               >
-                <ExternalLink className="w-4 h-4" />
+                <ExternalLink className="w-[17px] h-[17px]" strokeWidth={1.75} />
               </a>
             </div>
           </header>
