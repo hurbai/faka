@@ -1,0 +1,472 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"faka/internal/config"
+	"faka/internal/events"
+	"faka/internal/payment"
+	"faka/internal/repository"
+	"faka/internal/security"
+)
+
+type CreateOrderInput struct {
+	SKUID         int64  `json:"sku_id"`
+	Quantity      int    `json:"quantity"`
+	BuyerEmail    string `json:"buyer_email"`
+	QueryPassword string `json:"query_password"`
+	PayChannel    string `json:"pay_channel"`
+}
+
+type CreateOrderResult struct {
+	OrderNo        string    `json:"order_no"`
+	DeliveryToken  string    `json:"delivery_token"`
+	Status         string    `json:"status"`
+	ProductName    string    `json:"product_name"`
+	SKUName        string    `json:"sku_name"`
+	Quantity       int       `json:"quantity"`
+	UnitPriceFen   int64     `json:"unit_price_fen"`
+	TotalAmountFen int64     `json:"total_amount_fen"`
+	PayChannel     string    `json:"pay_channel"`
+	PayMode        string    `json:"pay_mode"`
+	QRCode         string    `json:"qr_code"`
+	PayURL         string    `json:"pay_url"`
+	ExpiresAt      time.Time `json:"expires_at"`
+}
+
+type OrderStatusResult struct {
+	OrderNo        string     `json:"order_no"`
+	Status         string     `json:"status"`
+	ProductName    string     `json:"product_name"`
+	SKUName        string     `json:"sku_name"`
+	Quantity       int        `json:"quantity"`
+	UnitPriceFen   int64      `json:"unit_price_fen"`
+	TotalAmountFen int64      `json:"total_amount_fen"`
+	PayChannel     string     `json:"pay_channel"`
+	PayURL         string     `json:"pay_url,omitempty"`
+	QRCode         string     `json:"qr_code,omitempty"`
+	PaidAt         *time.Time `json:"paid_at,omitempty"`
+	DeliveredAt    *time.Time `json:"delivered_at,omitempty"`
+	ExpiresAt      time.Time  `json:"expires_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	Cards          []string   `json:"cards,omitempty"`
+}
+
+type QueryOrdersInput struct {
+	OrderNo       string `json:"order_no"`
+	BuyerEmail    string `json:"buyer_email"`
+	QueryPassword string `json:"query_password"`
+}
+
+type OrderService struct {
+	repo       *repository.Repository
+	cipher     *security.Cipher
+	cfg        *config.Config
+	paymentSvc *PaymentService
+	notifier   events.Notifier
+}
+
+func NewOrderService(
+	repo *repository.Repository,
+	cipher *security.Cipher,
+	cfg *config.Config,
+	paymentSvc *PaymentService,
+	notifier events.Notifier,
+) *OrderService {
+	return &OrderService{
+		repo:       repo,
+		cipher:     cipher,
+		cfg:        cfg,
+		paymentSvc: paymentSvc,
+		notifier:   notifier,
+	}
+}
+
+func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, clientIP string) (*CreateOrderResult, error) {
+	input.BuyerEmail = strings.TrimSpace(input.BuyerEmail)
+	input.QueryPassword = strings.TrimSpace(input.QueryPassword)
+	input.PayChannel = strings.TrimSpace(input.PayChannel)
+
+	if input.SKUID <= 0 {
+		return nil, errors.New("请选择商品规格")
+	}
+	if input.Quantity <= 0 {
+		return nil, errors.New("购买数量必须大于 0")
+	}
+	if !strings.Contains(input.BuyerEmail, "@") || len(input.BuyerEmail) < 5 || len(input.BuyerEmail) > 120 {
+		return nil, errors.New("请输入有效的接收邮箱")
+	}
+	if len(input.QueryPassword) < 4 || len(input.QueryPassword) > 64 {
+		return nil, errors.New("查询密码长度需在 4-64 位之间")
+	}
+
+	providerName, err := s.paymentSvc.ResolveProviderForChannel(input.PayChannel)
+	if err != nil {
+		return nil, err
+	}
+	provider, err := s.paymentSvc.BuildProvider(ctx, providerName, true)
+	if err != nil {
+		if errors.Is(err, payment.ErrProviderDisabled) {
+			return nil, errors.New("所选支付渠道未启用")
+		}
+		return nil, fmt.Errorf("支付渠道初始化失败: %w", err)
+	}
+
+	sku, prod, err := s.repo.GetSKUWithProduct(ctx, input.SKUID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, errors.New("商品规格不存在")
+		}
+		return nil, err
+	}
+	if !sku.IsActive || !prod.IsActive {
+		return nil, errors.New("该商品已下架")
+	}
+	if input.Quantity > sku.MaxPerOrder {
+		return nil, fmt.Errorf("单笔订单最多购买 %d 件", sku.MaxPerOrder)
+	}
+	if sku.Stock < input.Quantity {
+		return nil, errors.New("库存不足，请减少购买数量或稍后再试")
+	}
+
+	orderNo, err := security.GenerateOrderNo()
+	if err != nil {
+		return nil, fmt.Errorf("生成订单号失败: %w", err)
+	}
+	pwdHash, err := security.HashPassword(input.QueryPassword)
+	if err != nil {
+		return nil, fmt.Errorf("加密查询密码失败: %w", err)
+	}
+
+	totalFen := sku.PriceFen * int64(input.Quantity)
+	expiresAt := time.Now().Add(time.Duration(s.cfg.OrderExpireMin) * time.Minute)
+
+	order := &repository.Order{
+		OrderNo:        orderNo,
+		ProductID:      prod.ID,
+		SKUID:          sku.ID,
+		ProductName:    prod.Name,
+		SKUName:        sku.Name,
+		Quantity:       input.Quantity,
+		UnitPriceFen:   sku.PriceFen,
+		TotalAmountFen: totalFen,
+		BuyerEmail:     input.BuyerEmail,
+		QueryPwdHash:   pwdHash,
+		PayChannel:     input.PayChannel,
+		PayProvider:    providerName,
+		Status:         "pending",
+		ClientIP:       clientIP,
+		ExpiresAt:      expiresAt,
+	}
+	if err := s.repo.CreateOrder(ctx, order); err != nil {
+		return nil, fmt.Errorf("创建订单失败: %w", err)
+	}
+
+	notifyURL := fmt.Sprintf("%s/api/v1/payments/notify/%s", s.cfg.BaseURL, providerName)
+	returnURL := fmt.Sprintf("%s/api/v1/payments/return/%s", s.cfg.BaseURL, providerName)
+	subject := fmt.Sprintf("%s - %s x%d", prod.Name, sku.Name, input.Quantity)
+
+	payRes, err := provider.CreatePayment(ctx, payment.CreatePaymentRequest{
+		OrderNo:    orderNo,
+		Subject:    subject,
+		AmountFen:  totalFen,
+		PayChannel: input.PayChannel,
+		ClientIP:   clientIP,
+		NotifyURL:  notifyURL,
+		ReturnURL:  returnURL,
+		ExpireMin:  s.cfg.OrderExpireMin,
+	})
+	if err != nil {
+		_ = s.repo.ClosePendingOrder(ctx, orderNo)
+		return nil, fmt.Errorf("发起支付失败: %w", err)
+	}
+
+	if err := s.repo.UpdateOrderPaymentInfo(ctx, orderNo, payRes.TradeNo, payRes.PayURL, payRes.QRCode); err != nil {
+		return nil, err
+	}
+
+	deliveryToken := security.SignDeliveryToken(s.cfg.SessionSecret, orderNo, s.cfg.DeliveryTokenTTL)
+
+	return &CreateOrderResult{
+		OrderNo:        orderNo,
+		DeliveryToken:  deliveryToken,
+		Status:         order.Status,
+		ProductName:    order.ProductName,
+		SKUName:        order.SKUName,
+		Quantity:       order.Quantity,
+		UnitPriceFen:   order.UnitPriceFen,
+		TotalAmountFen: order.TotalAmountFen,
+		PayChannel:     order.PayChannel,
+		PayMode:        payRes.PayMode,
+		QRCode:         payRes.QRCode,
+		PayURL:         payRes.PayURL,
+		ExpiresAt:      order.ExpiresAt,
+	}, nil
+}
+
+// GetOrderStatus polls order status, triggers active QueryPayment compensation if pending,
+// and returns decrypted cards ONLY if status == "delivered" AND delivery_token is valid for order_no.
+func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string) (*OrderStatusResult, error) {
+	order, err := s.repo.GetOrderByNo(ctx, orderNo)
+	if err != nil {
+		return nil, err
+	}
+
+	// Active query compensation when pending
+	if order.Status == "pending" && order.PayProvider != "mock" {
+		if provider, err := s.paymentSvc.BuildProvider(ctx, order.PayProvider, false); err == nil {
+			qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			qRes, qErr := provider.QueryPayment(qCtx, order.OrderNo)
+			cancel()
+			if qErr == nil && qRes != nil && qRes.Paid {
+				if fRes, fErr := s.fulfillAndNotify(ctx, order.OrderNo, qRes.TradeNo, qRes.PaidAmountFen, false); fErr == nil && fRes != nil {
+					order = fRes.Order
+				}
+			}
+		}
+	}
+
+	// Mark expired locally if past expires_at and still pending
+	if order.Status == "pending" && time.Now().After(order.ExpiresAt) {
+		_, _ = s.repo.ExpireStaleOrders(ctx)
+		if refreshed, err := s.repo.GetOrderByNo(ctx, orderNo); err == nil {
+			order = refreshed
+		}
+	}
+
+	res := &OrderStatusResult{
+		OrderNo:        order.OrderNo,
+		Status:         order.Status,
+		ProductName:    order.ProductName,
+		SKUName:        order.SKUName,
+		Quantity:       order.Quantity,
+		UnitPriceFen:   order.UnitPriceFen,
+		TotalAmountFen: order.TotalAmountFen,
+		PayChannel:     order.PayChannel,
+		PayURL:         order.PayURL,
+		QRCode:         order.QRCode,
+		PaidAt:         order.PaidAt,
+		DeliveredAt:    order.DeliveredAt,
+		ExpiresAt:      order.ExpiresAt,
+		CreatedAt:      order.CreatedAt,
+	}
+
+	// Strictly require valid delivery token bound to order_no before exposing cards
+	if order.Status == "delivered" && security.VerifyDeliveryToken(s.cfg.SessionSecret, order.OrderNo, token) {
+		cards, err := s.decryptOrderCards(ctx, order.OrderNo)
+		if err != nil {
+			return nil, err
+		}
+		res.Cards = cards
+	}
+
+	return res, nil
+}
+
+// QueryOrders performs two-factor lookup: (order_no + query_password) OR (buyer_email + query_password).
+func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) ([]OrderStatusResult, error) {
+	input.OrderNo = strings.TrimSpace(input.OrderNo)
+	input.BuyerEmail = strings.TrimSpace(input.BuyerEmail)
+	input.QueryPassword = strings.TrimSpace(input.QueryPassword)
+
+	if input.QueryPassword == "" {
+		return nil, errors.New("请输入查询密码")
+	}
+	if input.OrderNo == "" && input.BuyerEmail == "" {
+		return nil, errors.New("请输入订单号或下单邮箱")
+	}
+
+	var candidates []repository.Order
+	if input.OrderNo != "" {
+		o, err := s.repo.GetOrderByNo(ctx, input.OrderNo)
+		if err != nil {
+			if errors.Is(err, repository.ErrNotFound) {
+				return nil, errors.New("订单不存在或查询密码错误")
+			}
+			return nil, err
+		}
+		candidates = []repository.Order{*o}
+	} else {
+		list, err := s.repo.ListOrdersByEmail(ctx, input.BuyerEmail)
+		if err != nil {
+			return nil, err
+		}
+		candidates = list
+	}
+
+	matched := make([]OrderStatusResult, 0)
+	for _, o := range candidates {
+		if !security.VerifyPassword(o.QueryPwdHash, input.QueryPassword) {
+			continue
+		}
+		item := OrderStatusResult{
+			OrderNo:        o.OrderNo,
+			Status:         o.Status,
+			ProductName:    o.ProductName,
+			SKUName:        o.SKUName,
+			Quantity:       o.Quantity,
+			UnitPriceFen:   o.UnitPriceFen,
+			TotalAmountFen: o.TotalAmountFen,
+			PayChannel:     o.PayChannel,
+			PaidAt:         o.PaidAt,
+			DeliveredAt:    o.DeliveredAt,
+			ExpiresAt:      o.ExpiresAt,
+			CreatedAt:      o.CreatedAt,
+		}
+		if o.Status == "delivered" {
+			cards, err := s.decryptOrderCards(ctx, o.OrderNo)
+			if err != nil {
+				return nil, err
+			}
+			item.Cards = cards
+		}
+		matched = append(matched, item)
+	}
+
+	if len(matched) == 0 {
+		return nil, errors.New("未找到匹配订单或查询密码错误")
+	}
+	return matched, nil
+}
+
+// HandleMockPay completes a mock order when FAKA_ENABLE_MOCK_PAY=true and mock config is enabled.
+func (s *OrderService) HandleMockPay(ctx context.Context, orderNo, token string) (*OrderStatusResult, error) {
+	if !s.cfg.EnableMockPay {
+		return nil, payment.ErrProviderDisabled
+	}
+	if _, err := s.paymentSvc.BuildProvider(ctx, "mock", true); err != nil {
+		return nil, payment.ErrProviderDisabled
+	}
+	if !security.VerifyDeliveryToken(s.cfg.SessionSecret, orderNo, token) {
+		return nil, errors.New("支付凭证无效或已过期")
+	}
+	order, err := s.repo.GetOrderByNo(ctx, orderNo)
+	if err != nil {
+		return nil, errors.New("订单不存在")
+	}
+	if order.PayProvider != "mock" {
+		return nil, errors.New("该订单非模拟支付渠道")
+	}
+
+	if _, err := s.fulfillAndNotify(ctx, order.OrderNo, "MOCK-"+order.OrderNo, order.TotalAmountFen, false); err != nil {
+		return nil, err
+	}
+	return s.GetOrderStatus(ctx, order.OrderNo, token)
+}
+
+// HandlePaymentNotify verifies an async server-to-server payment callback and atomically fulfills the order.
+func (s *OrderService) HandlePaymentNotify(ctx context.Context, providerName string, r *http.Request, clientIP string) (*payment.NotifyResult, error) {
+	provider, err := s.paymentSvc.BuildProvider(ctx, providerName, false)
+	if err != nil {
+		_ = s.repo.InsertAuditLog(ctx, "payment-callback", "payment_verify_failed", providerName,
+			fmt.Sprintf("provider init failed: %v", err), clientIP)
+		return nil, err
+	}
+
+	notifyRes, err := provider.VerifyNotify(ctx, r)
+	if err != nil {
+		_ = s.repo.InsertAuditLog(ctx, "payment-callback", "payment_verify_failed", providerName,
+			fmt.Sprintf("verify failed: %v", err), clientIP)
+		return nil, err
+	}
+
+	if _, err := s.fulfillAndNotify(ctx, notifyRes.OrderNo, notifyRes.TradeNo, notifyRes.PaidAmountFen, false); err != nil {
+		_ = s.repo.InsertAuditLog(ctx, "payment-callback", "payment_verify_failed", notifyRes.OrderNo,
+			fmt.Sprintf("fulfill failed: %v", err), clientIP)
+		return nil, err
+	}
+	return notifyRes, nil
+}
+
+// SignOrderDeliveryToken issues a short-lived delivery token for an order (e.g. after verified sync return).
+func (s *OrderService) SignOrderDeliveryToken(orderNo string) string {
+	return security.SignDeliveryToken(s.cfg.SessionSecret, orderNo, s.cfg.DeliveryTokenTTL)
+}
+
+// AdminManualDeliver manually fulfills an order and logs the audit trail.
+func (s *OrderService) AdminManualDeliver(ctx context.Context, orderNo, actor, ip string) (*repository.FulfillResult, error) {
+	fRes, err := s.fulfillAndNotify(ctx, orderNo, "", 0, true)
+	if err != nil {
+		return nil, err
+	}
+	if fRes.InsufficientStock {
+		return fRes, errors.New("当前规格可用卡密库存不足，请先补货后再执行手动发卡")
+	}
+	_ = s.repo.InsertAuditLog(ctx, actor, "order_manual_deliver", orderNo,
+		fmt.Sprintf("status=%s qty=%d", fRes.Order.Status, fRes.Order.Quantity), ip)
+	return fRes, nil
+}
+
+func (s *OrderService) fulfillAndNotify(ctx context.Context, orderNo, tradeNo string, paidAmountFen int64, skipAmountCheck bool) (*repository.FulfillResult, error) {
+	res, err := s.repo.FulfillOrderAtomic(ctx, orderNo, tradeNo, paidAmountFen, skipAmountCheck)
+	if err != nil {
+		return nil, err
+	}
+	if res.AlreadyDelivered {
+		return res, nil
+	}
+
+	o := res.Order
+	paidAt := time.Now()
+	if o.PaidAt != nil {
+		paidAt = *o.PaidAt
+	}
+	s.notifier.OnOrderPaid(ctx, events.OrderPaidEvent{
+		OrderNo:        o.OrderNo,
+		ProductName:    o.ProductName,
+		SKUName:        o.SKUName,
+		Quantity:       o.Quantity,
+		TotalAmountFen: o.TotalAmountFen,
+		PayChannel:     o.PayChannel,
+		BuyerEmail:     o.BuyerEmail,
+		PaidAt:         paidAt,
+	})
+
+	if !res.InsufficientStock && o.Status == "delivered" {
+		deliveredAt := time.Now()
+		if o.DeliveredAt != nil {
+			deliveredAt = *o.DeliveredAt
+		}
+		s.notifier.OnCardDelivered(ctx, events.CardDeliveredEvent{
+			OrderNo:     o.OrderNo,
+			ProductName: o.ProductName,
+			SKUName:     o.SKUName,
+			Quantity:    o.Quantity,
+			BuyerEmail:  o.BuyerEmail,
+			DeliveredAt: deliveredAt,
+		})
+	}
+
+	if res.InsufficientStock || res.RemainingStock <= res.LowStockThreshold {
+		s.notifier.OnLowStock(ctx, events.LowStockEvent{
+			SKUID:       o.SKUID,
+			ProductName: o.ProductName,
+			SKUName:     o.SKUName,
+			Remaining:   res.RemainingStock,
+			Threshold:   res.LowStockThreshold,
+		})
+	}
+
+	return res, nil
+}
+
+func (s *OrderService) decryptOrderCards(ctx context.Context, orderNo string) ([]string, error) {
+	rows, err := s.repo.GetCardsByOrderNo(ctx, orderNo)
+	if err != nil {
+		return nil, err
+	}
+	cards := make([]string, 0, len(rows))
+	for _, ck := range rows {
+		plain, err := s.cipher.Decrypt(ck.Ciphertext)
+		if err != nil {
+			return nil, fmt.Errorf("decrypt card: %w", err)
+		}
+		cards = append(cards, plain)
+	}
+	return cards, nil
+}

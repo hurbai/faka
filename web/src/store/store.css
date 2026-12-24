@@ -1,0 +1,136 @@
+/* Storefront scoped markdown and utility styles */
+
+.store-markdown {
+  color: var(--ui-fg-secondary);
+  font-size: 14.5px;
+  line-height: 1.78;
+  word-break: break-word;
+}
+
+.store-markdown > *:first-child {
+  margin-top: 0;
+}
+
+.store-markdown > *:last-child {
+  margin-bottom: 0;
+}
+
+.store-markdown h1,
+.store-markdown h2,
+.store-markdown h3,
+.store-markdown h4 {
+  font-family: var(--ui-font-serif);
+  color: var(--ui-fg);
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 1.4em;
+  margin-bottom: 0.55em;
+}
+
+.store-markdown h1 {
+  font-size: 1.35rem;
+}
+
+.store-markdown h2 {
+  font-size: 1.15rem;
+}
+
+.store-markdown h3 {
+  font-size: 1.02rem;
+}
+
+.store-markdown p {
+  margin-bottom: 0.9em;
+}
+
+.store-markdown ul,
+.store-markdown ol {
+  margin-bottom: 0.95em;
+  padding-left: 1.35em;
+}
+
+.store-markdown ul {
+  list-style-type: disc;
+}
+
+.store-markdown ol {
+  list-style-type: decimal;
+}
+
+.store-markdown li {
+  margin-bottom: 0.35em;
+}
+
+.store-markdown a {
+  color: var(--ui-accent-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.store-markdown strong {
+  color: var(--ui-fg);
+  font-weight: 600;
+}
+
+.store-markdown code {
+  font-family: var(--ui-font-mono);
+  font-size: 0.875em;
+  background-color: var(--ui-sunken);
+  color: var(--ui-fg);
+  padding: 0.14em 0.42em;
+  border-radius: 6px;
+}
+
+.store-markdown pre {
+  background-color: var(--ui-sunken);
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  padding: 0.95rem 1.1rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.store-markdown pre code {
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.store-markdown blockquote {
+  border-left: 3px solid var(--ui-accent);
+  background-color: var(--ui-bg-subtle);
+  padding: 0.65rem 1rem;
+  border-radius: 0 10px 10px 0;
+  margin: 1rem 0;
+  color: var(--ui-fg-secondary);
+}
+
+.store-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+  margin: 1.25rem 0;
+}
+
+.store-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 13.5px;
+  display: block;
+  overflow-x: auto;
+}
+
+.store-markdown th,
+.store-markdown td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--ui-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.store-markdown th {
+  color: var(--ui-fg);
+  font-weight: 600;
+}

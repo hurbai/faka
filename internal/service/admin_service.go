@@ -1,0 +1,234 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"faka/internal/repository"
+	"faka/internal/security"
+)
+
+const (
+	maxAdminLoginFailures = 5
+	adminLockoutDuration  = 15 * time.Minute
+)
+
+type ThemeOption struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Subtitle    string `json:"subtitle"`
+	Description string `json:"description"`
+	DefaultMode string `json:"default_mode"`
+}
+
+var AvailableThemes = []ThemeOption{
+	{
+		ID:          "dahui-warm",
+		Name:        "大灰暖燕麦",
+		Subtitle:    "Warm Parchment Grid",
+		Description: "经典宣纸与暖燕麦色调，矿物粉彩商品卡片网格，温润克制。",
+		DefaultMode: "light",
+	},
+	{
+		ID:          "dahui-dark",
+		Name:        "松烟夜墨",
+		Subtitle:    "Espresso Charcoal Showcase",
+		Description: "低眩光深墨炭灰展陈，夜间浏览柔和护眼，质感沉稳。",
+		DefaultMode: "dark",
+	},
+	{
+		ID:          "dahui-minimal",
+		Name:        "极简直购",
+		Subtitle:    "Compact Direct-Buy List",
+		Description: "紧凑单屏直购列表视图，选规格与下单一步到位。",
+		DefaultMode: "light",
+	},
+}
+
+type AdminService struct {
+	repo   *repository.Repository
+	cipher *security.Cipher
+}
+
+func NewAdminService(repo *repository.Repository, cipher *security.Cipher) *AdminService {
+	return &AdminService{repo: repo, cipher: cipher}
+}
+
+func (s *AdminService) Login(ctx context.Context, username, password, ip string) (*repository.Admin, error) {
+	username = strings.TrimSpace(username)
+	if username == "" || password == "" {
+		return nil, errors.New("请输入用户名和密码")
+	}
+
+	admin, err := s.repo.GetAdminByUsername(ctx, username)
+	if err != nil {
+		_ = s.repo.InsertAuditLog(ctx, username, "login_failed", username, "user not found", ip)
+		return nil, errors.New("用户名或密码错误")
+	}
+
+	if admin.LockedUntil != nil && time.Now().Before(*admin.LockedUntil) {
+		remain := int(time.Until(*admin.LockedUntil).Minutes()) + 1
+		_ = s.repo.InsertAuditLog(ctx, username, "login_failed", username, "account locked", ip)
+		return nil, fmt.Errorf("连续登录失败过多，账号已锁定，请 %d 分钟后再试", remain)
+	}
+
+	if !security.VerifyPassword(admin.PasswordHash, password) {
+		failures := admin.FailedAttempts + 1
+		var lockedUntil *time.Time
+		if failures >= maxAdminLoginFailures {
+			t := time.Now().Add(adminLockoutDuration)
+			lockedUntil = &t
+		}
+		_ = s.repo.UpdateAdminLoginFailure(ctx, admin.ID, failures, lockedUntil)
+		_ = s.repo.InsertAuditLog(ctx, username, "login_failed", username, fmt.Sprintf("attempts=%d", failures), ip)
+		if lockedUntil != nil {
+			return nil, errors.New("连续登录失败 5 次，账号已锁定 15 分钟")
+		}
+		return nil, errors.New("用户名或密码错误")
+	}
+
+	_ = s.repo.ResetAdminLoginFailures(ctx, admin.ID)
+	_ = s.repo.InsertAuditLog(ctx, admin.Username, "login_success", admin.Username, "", ip)
+	return admin, nil
+}
+
+func (s *AdminService) ChangePassword(ctx context.Context, username, oldPwd, newPwd, ip string) error {
+	if len(newPwd) < 8 || len(newPwd) > 72 {
+		return errors.New("新密码长度需在 8-72 位之间")
+	}
+	admin, err := s.repo.GetAdminByUsername(ctx, username)
+	if err != nil {
+		return errors.New("管理员账号不存在")
+	}
+	if !security.VerifyPassword(admin.PasswordHash, oldPwd) {
+		return errors.New("原密码不正确")
+	}
+	newHash, err := security.HashPassword(newPwd)
+	if err != nil {
+		return err
+	}
+	if err := s.repo.UpdateAdminPassword(ctx, username, newHash); err != nil {
+		return err
+	}
+	_ = s.repo.InsertAuditLog(ctx, username, "password_change", username, "password updated", ip)
+	return nil
+}
+
+type ImportCardsResult struct {
+	Imported     int `json:"imported"`
+	Duplicates   int `json:"duplicates"`
+	SkippedEmpty int `json:"skipped_empty"`
+}
+
+func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, batchNote, actor, ip string) (*ImportCardsResult, error) {
+	if skuID <= 0 {
+		return nil, errors.New("请选择目标规格")
+	}
+	if _, _, err := s.repo.GetSKUWithProduct(ctx, skuID); err != nil {
+		return nil, errors.New("目标规格不存在")
+	}
+
+	lines := strings.Split(strings.ReplaceAll(rawText, "\r\n", "\n"), "\n")
+	skippedEmpty := 0
+	seen := make(map[string]struct{})
+	inBatchDupes := 0
+	items := make([]struct{ Ciphertext, KeyHash string }, 0, len(lines))
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			skippedEmpty++
+			continue
+		}
+		kh := s.cipher.CardDedupHash(skuID, trimmed)
+		if _, dup := seen[kh]; dup {
+			inBatchDupes++
+			continue
+		}
+		seen[kh] = struct{}{}
+		ct, err := s.cipher.Encrypt(trimmed)
+		if err != nil {
+			return nil, fmt.Errorf("加密卡密失败: %w", err)
+		}
+		items = append(items, struct{ Ciphertext, KeyHash string }{Ciphertext: ct, KeyHash: kh})
+	}
+
+	if len(items) == 0 {
+		return &ImportCardsResult{SkippedEmpty: skippedEmpty}, nil
+	}
+
+	imported, dbDupes, err := s.repo.ImportCards(ctx, skuID, items, strings.TrimSpace(batchNote))
+	if err != nil {
+		return nil, err
+	}
+	totalDupes := inBatchDupes + dbDupes
+	_ = s.repo.InsertAuditLog(ctx, actor, "card_import", fmt.Sprintf("sku:%d", skuID),
+		fmt.Sprintf("imported=%d duplicates=%d batch=%q", imported, totalDupes, strings.TrimSpace(batchNote)), ip)
+
+	return &ImportCardsResult{
+		Imported:     imported,
+		Duplicates:   totalDupes,
+		SkippedEmpty: skippedEmpty,
+	}, nil
+}
+
+func (s *AdminService) ListCardsMasked(ctx context.Context, skuID int64, status string, page, pageSize int) ([]repository.CardKey, int, error) {
+	list, total, err := s.repo.ListCards(ctx, skuID, status, page, pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range list {
+		plain, err := s.cipher.Decrypt(list[i].Ciphertext)
+		if err != nil {
+			list[i].MaskedKey = "****(解密失败)"
+		} else {
+			list[i].MaskedKey = security.MaskCard(plain)
+		}
+	}
+	return list, total, nil
+}
+
+func (s *AdminService) RevealCard(ctx context.Context, id int64, actor, ip string) (string, error) {
+	ck, err := s.repo.GetCardByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	plain, err := s.cipher.Decrypt(ck.Ciphertext)
+	if err != nil {
+		return "", err
+	}
+	// Audit log NEVER contains plaintext card key
+	_ = s.repo.InsertAuditLog(ctx, actor, "card_view", fmt.Sprintf("card:%d", id),
+		fmt.Sprintf("sku_id=%d status=%s", ck.SKUID, ck.Status), ip)
+	return plain, nil
+}
+
+func (s *AdminService) VoidCard(ctx context.Context, id int64, actor, ip string) error {
+	if err := s.repo.VoidCard(ctx, id); err != nil {
+		return err
+	}
+	_ = s.repo.InsertAuditLog(ctx, actor, "card_void", fmt.Sprintf("card:%d", id), "marked void", ip)
+	return nil
+}
+
+func (s *AdminService) PurgeCards(ctx context.Context, skuID int64, status, actor, ip string) (int64, error) {
+	deleted, err := s.repo.PurgeCards(ctx, skuID, status)
+	if err != nil {
+		return 0, err
+	}
+	_ = s.repo.InsertAuditLog(ctx, actor, "card_purge", fmt.Sprintf("sku:%d", skuID),
+		fmt.Sprintf("status=%s deleted=%d", status, deleted), ip)
+	return deleted, nil
+}
+
+func (s *AdminService) IsValidTheme(themeID string) bool {
+	for _, t := range AvailableThemes {
+		if t.ID == themeID {
+			return true
+		}
+	}
+	return false
+}

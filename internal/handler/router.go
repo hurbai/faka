@@ -1,0 +1,178 @@
+package handler
+
+import (
+	"io"
+	"io/fs"
+	"mime"
+	"net/http"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"faka/internal/config"
+	"faka/internal/security"
+)
+
+func NewRouter(
+	cfg *config.Config,
+	pub *PublicHandler,
+	adm *AdminHandler,
+	distFS fs.FS,
+) *gin.Engine {
+	if cfg.IsProduction() {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	r := gin.New()
+	r.Use(gin.Recovery())
+	r.Use(security.SecurityHeaders())
+
+	if len(cfg.TrustedProxies) > 0 {
+		_ = r.SetTrustedProxies(cfg.TrustedProxies)
+	} else {
+		_ = r.SetTrustedProxies(nil)
+	}
+
+	// Rate limiters per SECURITY_AND_PAYMENT.md
+	orderCreateLimiter := security.NewSlidingWindowLimiter(10, time.Minute)
+	orderQueryLimiter := security.NewSlidingWindowLimiter(15, time.Minute)
+	adminLoginLimiter := security.NewSlidingWindowLimiter(10, 5*time.Minute)
+
+	api := r.Group("/api/v1")
+	{
+		api.GET("/health", pub.Health)
+		api.GET("/site/config", pub.GetSiteConfig)
+		api.GET("/categories", pub.ListCategories)
+		api.GET("/products", pub.ListProducts)
+		api.GET("/products/:slug", pub.GetProductBySlug)
+
+		api.POST("/orders", rateLimitMiddleware(orderCreateLimiter, "下单过于频繁，请稍后再试"), pub.CreateOrder)
+		api.GET("/orders/:order_no/status", pub.GetOrderStatus)
+		api.POST("/orders/query", rateLimitMiddleware(orderQueryLimiter, "查询过于频繁，请稍后再试"), pub.QueryOrders)
+
+		api.POST("/payments/mock/pay", pub.MockPay)
+		api.POST("/payments/notify/alipay_f2f", pub.NotifyAlipayF2F)
+		api.GET("/payments/notify/epay", pub.NotifyEpay)
+		api.POST("/payments/notify/epay", pub.NotifyEpay)
+		api.GET("/payments/return/epay", pub.ReturnEpay)
+
+		// Admin login (rate-limited, no session/CSRF required yet)
+		api.POST("/admin/login", rateLimitMiddleware(adminLoginLimiter, "登录尝试过于频繁，请稍后再试"), adm.Login)
+
+		// Protected Admin APIs
+		admin := api.Group("/admin")
+		admin.Use(adminAuthMiddleware(cfg), csrfMiddleware())
+		{
+			admin.POST("/logout", adm.Logout)
+			admin.GET("/me", adm.Me)
+			admin.POST("/password", adm.ChangePassword)
+			admin.GET("/dashboard", adm.Dashboard)
+
+			admin.GET("/categories", adm.ListCategories)
+			admin.POST("/categories", adm.CreateCategory)
+			admin.PUT("/categories/:id", adm.UpdateCategory)
+			admin.DELETE("/categories/:id", adm.DeleteCategory)
+
+			admin.GET("/products", adm.ListProducts)
+			admin.POST("/products", adm.CreateProduct)
+			admin.PUT("/products/:id", adm.UpdateProduct)
+			admin.DELETE("/products/:id", adm.DeleteProduct)
+			admin.POST("/products/:id/skus", adm.CreateSKU)
+			admin.PUT("/skus/:id", adm.UpdateSKU)
+			admin.DELETE("/skus/:id", adm.DeleteSKU)
+
+			admin.GET("/cards", adm.ListCards)
+			admin.POST("/cards/import", adm.ImportCards)
+			admin.POST("/cards/:id/reveal", adm.RevealCard)
+			admin.POST("/cards/:id/void", adm.VoidCard)
+			admin.DELETE("/cards/purge", adm.PurgeCards)
+
+			admin.GET("/orders", adm.ListOrders)
+			admin.POST("/orders/:order_no/deliver", adm.DeliverOrder)
+			admin.POST("/orders/:order_no/close", adm.CloseOrder)
+
+			admin.GET("/theme", adm.GetTheme)
+			admin.PUT("/theme", adm.UpdateTheme)
+
+			admin.GET("/payments", adm.ListPayments)
+			admin.PUT("/payments/:provider", adm.UpdatePayment)
+
+			admin.GET("/audit-logs", adm.ListAuditLogs)
+
+			admin.GET("/settings", adm.GetSettings)
+			admin.PUT("/settings", adm.UpdateSettings)
+			admin.GET("/backup", adm.DownloadBackup)
+		}
+	}
+
+	// SPA Static File Serving
+	r.NoRoute(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+			fail(c, http.StatusNotFound, "接口不存在")
+			return
+		}
+		if distFS == nil {
+			c.JSON(http.StatusOK, gin.H{
+				"service": "faka",
+				"message": "Frontend bundle not found. Run `cd web && npm run build` or start Vite dev server.",
+			})
+			return
+		}
+		serveSPA(c, distFS)
+	})
+
+	return r
+}
+
+func serveSPA(c *gin.Context, distFS fs.FS) {
+	reqPath := strings.TrimPrefix(path.Clean(c.Request.URL.Path), "/")
+	if reqPath == "" || reqPath == "." {
+		reqPath = "index.html"
+	}
+
+	if serveFileFromFS(c, distFS, reqPath) {
+		return
+	}
+	// Fallback to index.html for Vue Router history mode
+	if !serveFileFromFS(c, distFS, "index.html") {
+		c.String(http.StatusNotFound, "index.html not found")
+	}
+}
+
+func serveFileFromFS(c *gin.Context, fsys fs.FS, name string) bool {
+	f, err := fsys.Open(name)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
+		return false
+	}
+
+	if strings.HasPrefix(name, "assets/") {
+		c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	} else if name == "index.html" {
+		c.Header("Cache-Control", "no-cache")
+	}
+
+	if ext := path.Ext(name); ext != "" {
+		if ct := mime.TypeByExtension(ext); ct != "" {
+			c.Header("Content-Type", ct)
+		}
+	}
+
+	if rs, ok := f.(io.ReadSeeker); ok {
+		http.ServeContent(c.Writer, c.Request, info.Name(), info.ModTime(), rs)
+		return true
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return false
+	}
+	c.Data(http.StatusOK, c.Writer.Header().Get("Content-Type"), data)
+	return true
+}

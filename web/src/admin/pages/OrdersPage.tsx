@@ -1,0 +1,412 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshCw, Search } from 'lucide-react';
+import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
+import type { AdminOrder, PaginatedResult } from '../../types/api';
+import { useToast } from '../../components/ui/Toast';
+import {
+  ConfirmTextButton,
+  CopyMonoText,
+  Drawer,
+  EmptyState,
+  Pagination,
+  StatusBadge,
+  getOrderStatusMeta,
+} from '../components/AdminUI';
+
+const ORDER_STATUS_TABS = [
+  { value: '', label: '全部' },
+  { value: 'pending', label: '待支付' },
+  { value: 'paid', label: '已支付' },
+  { value: 'delivered', label: '已发货' },
+  { value: 'expired', label: '已超时' },
+  { value: 'closed', label: '已关闭' },
+];
+
+export const OrdersPage: React.FC = () => {
+  const { showToast } = useToast();
+
+  const [statusFilter, setStatusFilter] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+
+  const [result, setResult] = useState<PaginatedResult<AdminOrder>>({
+    items: [],
+    total: 0,
+    page: 1,
+    page_size: pageSize,
+  });
+  const [loading, setLoading] = useState(true);
+  const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
+  const [deliveringNo, setDeliveringNo] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (statusFilter) params.set('status', statusFilter);
+      if (query) params.set('q', query);
+      params.set('page', String(page));
+      params.set('page_size', String(pageSize));
+      const res = await apiRequest<PaginatedResult<AdminOrder>>(
+        `/api/v1/admin/orders?${params.toString()}`
+      );
+      setResult(res || { items: [], total: 0, page: 1, page_size: pageSize });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '加载订单列表失败', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter, query, page, showToast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPage(1);
+    setQuery(searchInput.trim());
+  };
+
+  const handleManualDeliver = async (orderNo: string) => {
+    setDeliveringNo(orderNo);
+    try {
+      await apiRequest(`/api/v1/admin/orders/${encodeURIComponent(orderNo)}/deliver`, {
+        method: 'POST',
+      });
+      showToast(`订单 ${orderNo} 已手动补单发货`, 'success');
+      setSelectedOrder(null);
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '手动补单失败', 'error');
+    } finally {
+      setDeliveringNo(null);
+    }
+  };
+
+  const handleCloseOrder = async (orderNo: string) => {
+    try {
+      await apiRequest(`/api/v1/admin/orders/${encodeURIComponent(orderNo)}/close`, {
+        method: 'POST',
+      });
+      showToast(`订单 ${orderNo} 已关闭`, 'success');
+      setSelectedOrder(null);
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '关闭订单失败', 'error');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="ui-serif text-[24px] sm:text-[26px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+          订单流水
+        </h1>
+        <button
+          type="button"
+          onClick={load}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
+          style={{
+            border: '1px solid var(--ui-border-strong)',
+            backgroundColor: 'var(--ui-surface)',
+            color: 'var(--ui-fg)',
+          }}
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          刷新
+        </button>
+      </div>
+
+      {/* Filter & Search Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex items-center p-0.5 rounded-full overflow-x-auto no-scrollbar max-w-full"
+          style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+        >
+          {ORDER_STATUS_TABS.map((tab) => {
+            const active = statusFilter === tab.value;
+            return (
+              <button
+                key={tab.value || 'all'}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1 rounded-full text-[12.5px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: active ? 'var(--ui-surface)' : 'transparent',
+                  color: active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
+                  boxShadow: active ? 'var(--ui-shadow-xs)' : 'none',
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-[260px]">
+            <Search
+              className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              style={{ color: 'var(--ui-fg-muted)' }}
+            />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="搜索订单号 / 买家邮箱…"
+              className="ui-input w-full h-[36px] pl-8 pr-3 text-[13px]"
+            />
+          </div>
+          <button
+            type="submit"
+            className="h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium shrink-0 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--ui-primary)',
+              color: 'var(--ui-fg-on-primary)',
+            }}
+          >
+            查询
+          </button>
+        </form>
+      </div>
+
+      {/* Orders Table */}
+      <section
+        className="rounded-[18px] overflow-hidden"
+        style={{
+          backgroundColor: 'var(--ui-surface)',
+          border: '1px solid var(--ui-border)',
+        }}
+      >
+        {result.items.length === 0 ? (
+          <EmptyState
+            title={loading ? '正在加载订单…' : '暂无匹配订单'}
+            description={
+              query || statusFilter ? '可尝试清空筛选条件查看全部订单流水。' : undefined
+            }
+            action={
+              (query || statusFilter) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('');
+                    setSearchInput('');
+                    setQuery('');
+                    setPage(1);
+                  }}
+                  className="h-[34px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
+                  style={{
+                    border: '1px solid var(--ui-border-strong)',
+                    color: 'var(--ui-fg)',
+                  }}
+                >
+                  清空筛选
+                </button>
+              )
+            }
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] text-left border-collapse">
+                <thead>
+                  <tr
+                    className="text-[12px] font-medium"
+                    style={{
+                      color: 'var(--ui-fg-muted)',
+                      borderBottom: '1px solid var(--ui-border)',
+                    }}
+                  >
+                    <th className="py-3 px-5 font-medium">订单号</th>
+                    <th className="py-3 px-4 font-medium">商品与规格</th>
+                    <th className="py-3 px-4 font-medium">买家邮箱</th>
+                    <th className="py-3 px-4 font-medium">支付渠道</th>
+                    <th className="py-3 px-4 font-medium text-right">金额</th>
+                    <th className="py-3 px-4 font-medium">状态</th>
+                    <th className="py-3 px-4 font-medium text-right">创建时间</th>
+                    <th className="py-3 px-5 font-medium text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                  {result.items.map((order) => {
+                    const st = getOrderStatusMeta(order.status);
+                    const canDeliver = order.status === 'pending' || order.status === 'paid';
+                    const canClose = order.status === 'pending';
+                    return (
+                      <tr key={order.order_no} className="text-[13px]" style={{ borderColor: 'var(--ui-border)' }}>
+                        <td className="py-3.5 px-5">
+                          <CopyMonoText value={order.order_no} />
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
+                            {order.product_name}
+                          </div>
+                          <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                            {order.sku_name} × {order.quantity}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          {order.buyer_email}
+                        </td>
+                        <td className="py-3.5 px-4 ui-mono text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                          {order.pay_channel}
+                        </td>
+                        <td className="py-3.5 px-4 text-right ui-tabular font-medium">
+                          {formatYuan(order.total_amount_fen)}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <StatusBadge tone={st.tone} label={st.label} dot={st.dot} />
+                        </td>
+                        <td
+                          className="py-3.5 px-4 text-right text-[12.5px] ui-tabular whitespace-nowrap"
+                          style={{ color: 'var(--ui-fg-muted)' }}
+                        >
+                          {formatDateTime(order.created_at)}
+                        </td>
+                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            {canDeliver && (
+                              <button
+                                type="button"
+                                disabled={deliveringNo === order.order_no}
+                                onClick={() => handleManualDeliver(order.order_no)}
+                                className="h-[28px] px-2.5 rounded-full text-[12px] font-medium cursor-pointer disabled:opacity-50"
+                                style={{
+                                  backgroundColor: 'var(--ui-primary)',
+                                  color: 'var(--ui-fg-on-primary)',
+                                }}
+                              >
+                                {deliveringNo === order.order_no ? '补单中…' : '手动补单'}
+                              </button>
+                            )}
+                            {canClose && (
+                              <ConfirmTextButton
+                                label="关闭订单"
+                                confirmLabel="确认关闭？"
+                                onConfirm={() => handleCloseOrder(order.order_no)}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrder(order)}
+                              className="h-[28px] px-2.5 rounded-full text-[12px] font-medium cursor-pointer"
+                              style={{
+                                border: '1px solid var(--ui-border-strong)',
+                                color: 'var(--ui-fg)',
+                              }}
+                            >
+                              详情
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={result.total}
+              onPageChange={setPage}
+            />
+          </>
+        )}
+      </section>
+
+      {/* Order Detail Drawer */}
+      <Drawer
+        open={Boolean(selectedOrder)}
+        onClose={() => setSelectedOrder(null)}
+        title="订单详情"
+        subtitle={selectedOrder?.order_no}
+        footer={
+          selectedOrder && (
+            <>
+              <div>
+                {selectedOrder.status === 'pending' && (
+                  <ConfirmTextButton
+                    label="关闭订单"
+                    confirmLabel="确认关闭？"
+                    onConfirm={() => handleCloseOrder(selectedOrder.order_no)}
+                  />
+                )}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrder(null)}
+                  className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
+                  style={{ color: 'var(--ui-fg-secondary)' }}
+                >
+                  关闭
+                </button>
+                {(selectedOrder.status === 'pending' || selectedOrder.status === 'paid') && (
+                  <button
+                    type="button"
+                    disabled={deliveringNo === selectedOrder.order_no}
+                    onClick={() => handleManualDeliver(selectedOrder.order_no)}
+                    className="h-[38px] px-4 rounded-[10px] text-[13.5px] font-medium cursor-pointer disabled:opacity-50"
+                    style={{
+                      backgroundColor: 'var(--ui-primary)',
+                      color: 'var(--ui-fg-on-primary)',
+                    }}
+                  >
+                    {deliveringNo === selectedOrder.order_no ? '处理中…' : '手动补单发货'}
+                  </button>
+                )}
+              </div>
+            </>
+          )
+        }
+      >
+        {selectedOrder && (
+          <dl className="divide-y text-[13.5px]" style={{ borderColor: 'var(--ui-border)' }}>
+            {[
+              { k: '订单号', v: <CopyMonoText value={selectedOrder.order_no} /> },
+              {
+                k: '订单状态',
+                v: (() => {
+                  const st = getOrderStatusMeta(selectedOrder.status);
+                  return <StatusBadge tone={st.tone} label={st.label} dot={st.dot} />;
+                })(),
+              },
+              { k: '商品名称', v: selectedOrder.product_name },
+              { k: '购买规格', v: `${selectedOrder.sku_name} × ${selectedOrder.quantity}` },
+              { k: '单价 / 总价', v: `${formatYuan(selectedOrder.unit_price_fen)} / ${formatYuan(selectedOrder.total_amount_fen)}` },
+              { k: '买家邮箱', v: selectedOrder.buyer_email },
+              { k: '支付渠道', v: `${selectedOrder.pay_channel} (${selectedOrder.pay_provider || '—'})` },
+              { k: '第三方交易号', v: selectedOrder.trade_no || '—' },
+              { k: '客户端 IP', v: <span className="ui-mono text-[12.5px]">{selectedOrder.client_ip || '—'}</span> },
+              { k: '创建时间', v: formatDateTime(selectedOrder.created_at) },
+              { k: '过期时间', v: formatDateTime(selectedOrder.expires_at) },
+              { k: '支付时间', v: formatDateTime(selectedOrder.paid_at) },
+              { k: '发货时间', v: formatDateTime(selectedOrder.delivered_at) },
+            ].map((row) => (
+              <div
+                key={row.k}
+                className="py-3 flex items-start justify-between gap-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <dt className="shrink-0" style={{ color: 'var(--ui-fg-muted)' }}>
+                  {row.k}
+                </dt>
+                <dd className="text-right ui-tabular break-all" style={{ color: 'var(--ui-fg)' }}>
+                  {row.v}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </Drawer>
+    </div>
+  );
+};

@@ -1,0 +1,519 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Upload, RefreshCw, Eye, EyeOff } from 'lucide-react';
+import { apiRequest, formatDateTime } from '../../lib/api';
+import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
+import { useToast } from '../../components/ui/Toast';
+import {
+  ConfirmTextButton,
+  CopyMonoText,
+  Drawer,
+  EmptyState,
+  Pagination,
+  StatusBadge,
+  getCardStatusMeta,
+} from '../components/AdminUI';
+
+interface ImportResult {
+  imported: number;
+  duplicates: number;
+  skipped_empty: number;
+}
+
+const STATUS_TABS = [
+  { value: '', label: '全部' },
+  { value: 'available', label: '可用' },
+  { value: 'locked', label: '锁定中' },
+  { value: 'sold', label: '已售出' },
+  { value: 'void', label: '已作废' },
+];
+
+export const CardsPage: React.FC = () => {
+  const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [skuFilter, setSkuFilter] = useState<string>(() => searchParams.get('sku_id') || '');
+  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+
+  const [result, setResult] = useState<PaginatedResult<AdminCardItem>>({
+    items: [],
+    total: 0,
+    page: 1,
+    page_size: pageSize,
+  });
+  const [loading, setLoading] = useState(true);
+
+  // Revealed plaintext map (card id -> plaintext)
+  const [revealed, setRevealed] = useState<Record<number, string>>({});
+  const [revealingId, setRevealingId] = useState<number | null>(null);
+
+  // Batch import drawer
+  const [importOpen, setImportOpen] = useState(false);
+  const [importSkuId, setImportSkuId] = useState<string>('');
+  const [importRawText, setImportRawText] = useState('');
+  const [importBatchNote, setImportBatchNote] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [lastImportResult, setLastImportResult] = useState<ImportResult | null>(null);
+
+  const skuOptions = useMemo(() => {
+    const list: Array<{ id: number; label: string; stock: number }> = [];
+    products.forEach((p) => {
+      (p.skus || []).forEach((s) => {
+        list.push({ id: s.id, label: `${p.name} · ${s.name}`, stock: s.stock });
+      });
+    });
+    return list;
+  }, [products]);
+
+  const loadProducts = useCallback(async () => {
+    try {
+      const prods = await apiRequest<Product[]>('/api/v1/admin/products');
+      setProducts(prods || []);
+    } catch {
+      // ignore secondary error
+    }
+  }, []);
+
+  const loadCards = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (skuFilter) params.set('sku_id', skuFilter);
+      if (statusFilter) params.set('status', statusFilter);
+      params.set('page', String(page));
+      params.set('page_size', String(pageSize));
+      const res = await apiRequest<PaginatedResult<AdminCardItem>>(
+        `/api/v1/admin/cards?${params.toString()}`
+      );
+      setResult(res || { items: [], total: 0, page: 1, page_size: pageSize });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '加载卡密列表失败', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [skuFilter, statusFilter, page, showToast]);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
+
+  useEffect(() => {
+    loadCards();
+  }, [loadCards]);
+
+  const handleSkuFilterChange = (val: string) => {
+    setSkuFilter(val);
+    setPage(1);
+    if (val) {
+      setSearchParams({ sku_id: val });
+    } else {
+      setSearchParams({});
+    }
+  };
+
+  const openImportDrawer = () => {
+    setImportSkuId(skuFilter || (skuOptions[0] ? String(skuOptions[0].id) : ''));
+    setImportRawText('');
+    setImportBatchNote('');
+    setLastImportResult(null);
+    setImportOpen(true);
+  };
+
+  const handleImport = async () => {
+    if (!importSkuId) {
+      showToast('请选择目标规格 SKU', 'error');
+      return;
+    }
+    if (!importRawText.trim()) {
+      showToast('请输入要导入的卡密内容（每行一条）', 'error');
+      return;
+    }
+    setImporting(true);
+    try {
+      const res = await apiRequest<ImportResult>('/api/v1/admin/cards/import', {
+        method: 'POST',
+        body: JSON.stringify({
+          sku_id: Number(importSkuId),
+          raw_text: importRawText,
+          batch_note: importBatchNote.trim(),
+        }),
+      });
+      setLastImportResult(res);
+      setImportRawText('');
+      showToast(`成功入库 ${res.imported} 条卡密`, 'success');
+      await Promise.all([loadCards(), loadProducts()]);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '导入卡密失败', 'error');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleReveal = async (card: AdminCardItem) => {
+    if (revealed[card.id]) {
+      setRevealed((prev) => {
+        const next = { ...prev };
+        delete next[card.id];
+        return next;
+      });
+      return;
+    }
+    setRevealingId(card.id);
+    try {
+      const res = await apiRequest<{ id: number; plaintext: string }>(
+        `/api/v1/admin/cards/${card.id}/reveal`,
+        { method: 'POST' }
+      );
+      setRevealed((prev) => ({ ...prev, [card.id]: res.plaintext }));
+      showToast('已解密明文（该操作已记入审计日志）', 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '查看明文失败', 'error');
+    } finally {
+      setRevealingId(null);
+    }
+  };
+
+  const handleVoid = async (card: AdminCardItem) => {
+    try {
+      await apiRequest(`/api/v1/admin/cards/${card.id}/void`, { method: 'POST' });
+      showToast('卡密已作废', 'success');
+      await Promise.all([loadCards(), loadProducts()]);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '作废卡密失败', 'error');
+    }
+  };
+
+  const handlePurgeVoid = async () => {
+    try {
+      const params = new URLSearchParams({ status: 'void' });
+      if (skuFilter) params.set('sku_id', skuFilter);
+      await apiRequest(`/api/v1/admin/cards/purge?${params.toString()}`, {
+        method: 'DELETE',
+      });
+      showToast('已清理作废卡密', 'success');
+      setPage(1);
+      await loadCards();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '清理作废卡密失败', 'error');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="ui-serif text-[24px] sm:text-[26px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+          卡密库存
+        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <ConfirmTextButton
+            label="清理作废卡密"
+            confirmLabel="确认清理全部作废？"
+            onConfirm={handlePurgeVoid}
+          />
+          <button
+            type="button"
+            onClick={loadCards}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
+            style={{
+              border: '1px solid var(--ui-border-strong)',
+              backgroundColor: 'var(--ui-surface)',
+              color: 'var(--ui-fg)',
+            }}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            刷新
+          </button>
+          <button
+            type="button"
+            onClick={openImportDrawer}
+            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
+            style={{
+              backgroundColor: 'var(--ui-primary)',
+              color: 'var(--ui-fg-on-primary)',
+            }}
+          >
+            <Upload className="w-3.5 h-3.5" />
+            批量导入
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={skuFilter}
+            onChange={(e) => handleSkuFilterChange(e.target.value)}
+            className="ui-input h-[36px] px-3 text-[13px] min-w-[220px] max-w-full"
+            aria-label="按规格筛选"
+          >
+            <option value="">全部商品规格</option>
+            {skuOptions.map((opt) => (
+              <option key={opt.id} value={String(opt.id)}>
+                {opt.label}（可用 {opt.stock}）
+              </option>
+            ))}
+          </select>
+
+          <div
+            className="inline-flex items-center p-0.5 rounded-full overflow-x-auto no-scrollbar max-w-full"
+            style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+          >
+            {STATUS_TABS.map((tab) => {
+              const active = statusFilter === tab.value;
+              return (
+                <button
+                  key={tab.value || 'all'}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(tab.value);
+                    setPage(1);
+                  }}
+                  className="px-3 py-1 rounded-full text-[12.5px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: active ? 'var(--ui-surface)' : 'transparent',
+                    color: active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
+                    boxShadow: active ? 'var(--ui-shadow-xs)' : 'none',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="text-[12.5px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
+          共 {result.total} 条卡密
+        </div>
+      </div>
+
+      {/* Cards Table */}
+      <section
+        className="rounded-[18px] overflow-hidden"
+        style={{
+          backgroundColor: 'var(--ui-surface)',
+          border: '1px solid var(--ui-border)',
+        }}
+      >
+        {result.items.length === 0 ? (
+          <EmptyState
+            title={loading ? '正在加载卡密…' : '暂无匹配卡密'}
+            description={loading ? undefined : '点击右上角「批量导入」为指定规格添加加密卡密库存。'}
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left border-collapse">
+                <thead>
+                  <tr
+                    className="text-[12px] font-medium"
+                    style={{
+                      color: 'var(--ui-fg-muted)',
+                      borderBottom: '1px solid var(--ui-border)',
+                    }}
+                  >
+                    <th className="py-3 px-5 font-medium">商品与规格</th>
+                    <th className="py-3 px-4 font-medium">卡密内容</th>
+                    <th className="py-3 px-4 font-medium">状态</th>
+                    <th className="py-3 px-4 font-medium">批次备注 / 关联订单</th>
+                    <th className="py-3 px-4 font-medium text-right">入库时间</th>
+                    <th className="py-3 px-5 font-medium text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                  {result.items.map((card) => {
+                    const st = getCardStatusMeta(card.status);
+                    const plain = revealed[card.id];
+                    return (
+                      <tr key={card.id} className="text-[13px]" style={{ borderColor: 'var(--ui-border)' }}>
+                        <td className="py-3.5 px-5">
+                          <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
+                            {card.product_name}
+                          </div>
+                          <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                            {card.sku_name}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 max-w-[240px]">
+                          {plain ? (
+                            <CopyMonoText value={plain} />
+                          ) : (
+                            <span className="ui-mono text-[12.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                              {card.masked_key}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <StatusBadge tone={st.tone} label={st.label} dot={st.dot} />
+                        </td>
+                        <td className="py-3.5 px-4 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                          <div>{card.batch_note || '—'}</div>
+                          {card.order_no && (
+                            <div className="ui-mono text-[11.5px] mt-0.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                              {card.order_no}
+                            </div>
+                          )}
+                        </td>
+                        <td
+                          className="py-3.5 px-4 text-right text-[12.5px] ui-tabular whitespace-nowrap"
+                          style={{ color: 'var(--ui-fg-muted)' }}
+                        >
+                          {formatDateTime(card.created_at)}
+                        </td>
+                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={revealingId === card.id}
+                              onClick={() => handleReveal(card)}
+                              className="inline-flex items-center gap-1 h-[28px] px-2.5 rounded-full text-[12px] font-medium cursor-pointer disabled:opacity-50"
+                              style={{
+                                border: '1px solid var(--ui-border-strong)',
+                                color: 'var(--ui-fg)',
+                              }}
+                            >
+                              {plain ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                              {plain ? '隐藏' : '查看明文'}
+                            </button>
+                            {card.status === 'available' && (
+                              <ConfirmTextButton
+                                label="作废"
+                                confirmLabel="确认作废？"
+                                onConfirm={() => handleVoid(card)}
+                              />
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={result.total}
+              onPageChange={setPage}
+            />
+          </>
+        )}
+      </section>
+
+      {/* Batch Import Drawer */}
+      <Drawer
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="批量导入卡密"
+        subtitle="每行一条卡密，系统将自动去重、过滤空行并使用 AES-256-GCM 加密入库"
+        width={520}
+        footer={
+          <>
+            <span className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+              当前输入 {importRawText.split('\n').filter((l) => l.trim()).length} 行非空卡密
+            </span>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setImportOpen(false)}
+                className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
+                style={{ color: 'var(--ui-fg-secondary)' }}
+              >
+                关闭
+              </button>
+              <button
+                type="button"
+                disabled={importing || !importSkuId || !importRawText.trim()}
+                onClick={handleImport}
+                className="h-[38px] px-4 rounded-[10px] text-[13.5px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
+                style={{
+                  backgroundColor:
+                    importSkuId && importRawText.trim()
+                      ? 'var(--ui-primary)'
+                      : 'var(--ui-disabled-bg)',
+                  color:
+                    importSkuId && importRawText.trim()
+                      ? 'var(--ui-fg-on-primary)'
+                      : 'var(--ui-disabled-fg)',
+                }}
+              >
+                {importing ? '正在加密入库…' : '确认导入'}
+              </button>
+            </div>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+              目标商品规格 (SKU) *
+            </label>
+            <select
+              value={importSkuId}
+              onChange={(e) => setImportSkuId(e.target.value)}
+              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+            >
+              <option value="">请选择规格</option>
+              {skuOptions.map((opt) => (
+                <option key={opt.id} value={String(opt.id)}>
+                  {opt.label}（当前可用 {opt.stock}）
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+              批次备注（选填）
+            </label>
+            <input
+              type="text"
+              value={importBatchNote}
+              onChange={(e) => setImportBatchNote(e.target.value)}
+              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+              placeholder="如：2026年12月首批进货"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+              卡密列表（每行一条）*
+            </label>
+            <textarea
+              rows={9}
+              value={importRawText}
+              onChange={(e) => setImportRawText(e.target.value)}
+              className="ui-input ui-mono w-full px-3 py-2.5 text-[12.5px] leading-relaxed resize-y"
+              placeholder={'CARD-AAAA-BBBB-0001\nCARD-AAAA-BBBB-0002\nCARD-AAAA-BBBB-0003'}
+            />
+          </div>
+
+          {lastImportResult && (
+            <div
+              className="p-4 rounded-[12px] space-y-1.5 text-[13px]"
+              style={{
+                backgroundColor: 'var(--ui-success-subtle)',
+                color: 'var(--ui-fg)',
+              }}
+            >
+              <div className="font-semibold" style={{ color: 'var(--ui-success)' }}>
+                导入完成
+              </div>
+              <div className="ui-tabular flex flex-wrap gap-4 text-[12.5px]">
+                <span>成功入库：{lastImportResult.imported} 条</span>
+                <span>重复跳过：{lastImportResult.duplicates} 条</span>
+                <span>空行忽略：{lastImportResult.skipped_empty} 行</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </Drawer>
+    </div>
+  );
+};

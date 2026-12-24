@@ -1,0 +1,1117 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+var (
+	ErrNotFound          = errors.New("record not found")
+	ErrAmountMismatch    = errors.New("paid amount does not match order total")
+	ErrOrderNotPayable   = errors.New("order is not in a payable state")
+	ErrInsufficientStock = errors.New("insufficient available card stock")
+)
+
+type Repository struct {
+	db *sql.DB
+}
+
+func New(db *sql.DB) *Repository {
+	return &Repository{db: db}
+}
+
+func (r *Repository) DB() *sql.DB {
+	return r.db
+}
+
+// ---------- Admins ----------
+
+func (r *Repository) GetAdminByUsername(ctx context.Context, username string) (*Admin, error) {
+	var a Admin
+	var mustChange int
+	var lockedUntil sql.NullTime
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, username, password_hash, must_change_password, failed_attempts, locked_until, created_at, updated_at
+		 FROM admins WHERE username = ?`, username,
+	).Scan(&a.ID, &a.Username, &a.PasswordHash, &mustChange, &a.FailedAttempts, &lockedUntil, &a.CreatedAt, &a.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.MustChangePassword = mustChange == 1
+	if lockedUntil.Valid {
+		t := lockedUntil.Time
+		a.LockedUntil = &t
+	}
+	return &a, nil
+}
+
+func (r *Repository) UpdateAdminLoginFailure(ctx context.Context, id int64, failedAttempts int, lockedUntil *time.Time) error {
+	var lu any
+	if lockedUntil != nil {
+		lu = *lockedUntil
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE admins SET failed_attempts = ?, locked_until = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+		failedAttempts, lu, id,
+	)
+	return err
+}
+
+func (r *Repository) ResetAdminLoginFailures(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE admins SET failed_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, id,
+	)
+	return err
+}
+
+func (r *Repository) UpdateAdminPassword(ctx context.Context, username, newHash string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE admins SET password_hash = ?, must_change_password = 0, updated_at = CURRENT_TIMESTAMP WHERE username = ?`,
+		newHash, username,
+	)
+	return err
+}
+
+// ---------- Site Settings ----------
+
+func (r *Repository) GetAllSettings(ctx context.Context) (map[string]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT key, value FROM site_settings`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	res := make(map[string]string)
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		res[k] = v
+	}
+	return res, rows.Err()
+}
+
+func (r *Repository) SetSettings(ctx context.Context, kv map[string]string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	stmt, err := tx.PrepareContext(ctx,
+		`INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	for k, v := range kv {
+		if _, err := stmt.ExecContext(ctx, k, v); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// ---------- Categories ----------
+
+func (r *Repository) ListCategories(ctx context.Context, activeOnly bool) ([]Category, error) {
+	query := `
+		SELECT c.id, c.name, c.slug, c.description, c.sort_order, c.is_active,
+		       (SELECT COUNT(1) FROM products p WHERE p.category_id = c.id AND (? = 0 OR p.is_active = 1)) AS product_count,
+		       c.created_at, c.updated_at
+		FROM categories c`
+	activeFlag := 0
+	if activeOnly {
+		query += ` WHERE c.is_active = 1`
+		activeFlag = 1
+	}
+	query += ` ORDER BY c.sort_order ASC, c.id ASC`
+
+	rows, err := r.db.QueryContext(ctx, query, activeFlag)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]Category, 0)
+	for rows.Next() {
+		var c Category
+		var isActive int
+		if err := rows.Scan(&c.ID, &c.Name, &c.Slug, &c.Description, &c.SortOrder, &isActive, &c.ProductCount, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return nil, err
+		}
+		c.IsActive = isActive == 1
+		list = append(list, c)
+	}
+	return list, rows.Err()
+}
+
+func (r *Repository) CreateCategory(ctx context.Context, c *Category) error {
+	res, err := r.db.ExecContext(ctx,
+		`INSERT INTO categories (name, slug, description, sort_order, is_active) VALUES (?, ?, ?, ?, ?)`,
+		c.Name, c.Slug, c.Description, c.SortOrder, boolToInt(c.IsActive),
+	)
+	if err != nil {
+		return err
+	}
+	c.ID, _ = res.LastInsertId()
+	return nil
+}
+
+func (r *Repository) UpdateCategory(ctx context.Context, c *Category) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE categories SET name = ?, slug = ?, description = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+		c.Name, c.Slug, c.Description, c.SortOrder, boolToInt(c.IsActive), c.ID,
+	)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) DeleteCategory(ctx context.Context, id int64) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM categories WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ---------- Products & SKUs ----------
+
+func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, categoryID int64, search string) ([]Product, error) {
+	var where []string
+	var args []any
+	if activeOnly {
+		where = append(where, "p.is_active = 1 AND c.is_active = 1")
+	}
+	if categoryID > 0 {
+		where = append(where, "p.category_id = ?")
+		args = append(args, categoryID)
+	}
+	if s := strings.TrimSpace(search); s != "" {
+		like := "%" + s + "%"
+		where = append(where, "(p.name LIKE ? OR p.summary LIKE ?)")
+		args = append(args, like, like)
+	}
+
+	query := `
+		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md,
+		       p.cover_tone, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
+		FROM products p
+		JOIN categories c ON c.id = p.category_id`
+	if len(where) > 0 {
+		query += " WHERE " + strings.Join(where, " AND ")
+	}
+	query += " ORDER BY p.sort_order ASC, p.id ASC"
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	products := make([]Product, 0)
+	prodIdx := make(map[int64]int)
+	for rows.Next() {
+		var p Product
+		var isActive int
+		if err := rows.Scan(&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD,
+			&p.CoverTone, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
+			return nil, err
+		}
+		p.IsActive = isActive == 1
+		p.SKUs = make([]SKU, 0)
+		prodIdx[p.ID] = len(products)
+		products = append(products, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(products) == 0 {
+		return products, nil
+	}
+
+	skuQuery := `
+		SELECT s.id, s.product_id, s.name, s.price_fen, s.original_price_fen, s.max_per_order,
+		       s.low_stock_threshold, s.sort_order, s.is_active,
+		       (SELECT COUNT(1) FROM card_keys ck WHERE ck.sku_id = s.id AND ck.status = 'available') AS stock,
+		       s.created_at, s.updated_at
+		FROM skus s`
+	if activeOnly {
+		skuQuery += " WHERE s.is_active = 1"
+	}
+	skuQuery += " ORDER BY s.sort_order ASC, s.id ASC"
+
+	sRows, err := r.db.QueryContext(ctx, skuQuery)
+	if err != nil {
+		return nil, err
+	}
+	defer sRows.Close()
+
+	for sRows.Next() {
+		var s SKU
+		var isActive int
+		if err := sRows.Scan(&s.ID, &s.ProductID, &s.Name, &s.PriceFen, &s.OriginalPriceFen, &s.MaxPerOrder,
+			&s.LowStockThreshold, &s.SortOrder, &isActive, &s.Stock, &s.CreatedAt, &s.UpdatedAt); err != nil {
+			return nil, err
+		}
+		s.IsActive = isActive == 1
+		if idx, ok := prodIdx[s.ProductID]; ok {
+			products[idx].SKUs = append(products[idx].SKUs, s)
+		}
+	}
+	return products, sRows.Err()
+}
+
+func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOnly bool) (*Product, error) {
+	query := `
+		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md,
+		       p.cover_tone, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
+		FROM products p
+		JOIN categories c ON c.id = p.category_id
+		WHERE p.slug = ?`
+	if activeOnly {
+		query += " AND p.is_active = 1 AND c.is_active = 1"
+	}
+
+	var p Product
+	var isActive int
+	err := r.db.QueryRowContext(ctx, query, slug).Scan(
+		&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD,
+		&p.CoverTone, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	p.IsActive = isActive == 1
+	p.SKUs = make([]SKU, 0)
+
+	skuQuery := `
+		SELECT s.id, s.product_id, s.name, s.price_fen, s.original_price_fen, s.max_per_order,
+		       s.low_stock_threshold, s.sort_order, s.is_active,
+		       (SELECT COUNT(1) FROM card_keys ck WHERE ck.sku_id = s.id AND ck.status = 'available') AS stock,
+		       s.created_at, s.updated_at
+		FROM skus s
+		WHERE s.product_id = ?`
+	if activeOnly {
+		skuQuery += " AND s.is_active = 1"
+	}
+	skuQuery += " ORDER BY s.sort_order ASC, s.id ASC"
+
+	rows, err := r.db.QueryContext(ctx, skuQuery, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var s SKU
+		var active int
+		if err := rows.Scan(&s.ID, &s.ProductID, &s.Name, &s.PriceFen, &s.OriginalPriceFen, &s.MaxPerOrder,
+			&s.LowStockThreshold, &s.SortOrder, &active, &s.Stock, &s.CreatedAt, &s.UpdatedAt); err != nil {
+			return nil, err
+		}
+		s.IsActive = active == 1
+		p.SKUs = append(p.SKUs, s)
+	}
+	return &p, rows.Err()
+}
+
+func (r *Repository) GetSKUWithProduct(ctx context.Context, skuID int64) (*SKU, *Product, error) {
+	var s SKU
+	var p Product
+	var sActive, pActive int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT s.id, s.product_id, s.name, s.price_fen, s.original_price_fen, s.max_per_order,
+		       s.low_stock_threshold, s.sort_order, s.is_active,
+		       (SELECT COUNT(1) FROM card_keys ck WHERE ck.sku_id = s.id AND ck.status = 'available') AS stock,
+		       p.id, p.category_id, p.name, p.slug, p.is_active
+		FROM skus s
+		JOIN products p ON p.id = s.product_id
+		WHERE s.id = ?`, skuID,
+	).Scan(&s.ID, &s.ProductID, &s.Name, &s.PriceFen, &s.OriginalPriceFen, &s.MaxPerOrder,
+		&s.LowStockThreshold, &s.SortOrder, &sActive, &s.Stock,
+		&p.ID, &p.CategoryID, &p.Name, &p.Slug, &pActive)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	s.IsActive = sActive == 1
+	p.IsActive = pActive == 1
+	return &s, &p, nil
+}
+
+func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
+	res, err := r.db.ExecContext(ctx,
+		`INSERT INTO products (category_id, name, slug, summary, description_md, cover_tone, badge, sort_order, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.CoverTone, p.Badge, p.SortOrder, boolToInt(p.IsActive),
+	)
+	if err != nil {
+		return err
+	}
+	p.ID, _ = res.LastInsertId()
+	return nil
+}
+
+func (r *Repository) UpdateProduct(ctx context.Context, p *Product) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE products SET category_id = ?, name = ?, slug = ?, summary = ?, description_md = ?,
+		 cover_tone = ?, badge = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
+		 WHERE id = ?`,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.CoverTone, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
+	)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) DeleteProduct(ctx context.Context, id int64) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM products WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) CreateSKU(ctx context.Context, s *SKU) error {
+	res, err := r.db.ExecContext(ctx,
+		`INSERT INTO skus (product_id, name, price_fen, original_price_fen, max_per_order, low_stock_threshold, sort_order, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.ProductID, s.Name, s.PriceFen, s.OriginalPriceFen, s.MaxPerOrder, s.LowStockThreshold, s.SortOrder, boolToInt(s.IsActive),
+	)
+	if err != nil {
+		return err
+	}
+	s.ID, _ = res.LastInsertId()
+	return nil
+}
+
+func (r *Repository) UpdateSKU(ctx context.Context, s *SKU) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE skus SET name = ?, price_fen = ?, original_price_fen = ?, max_per_order = ?,
+		 low_stock_threshold = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
+		 WHERE id = ?`,
+		s.Name, s.PriceFen, s.OriginalPriceFen, s.MaxPerOrder, s.LowStockThreshold, s.SortOrder, boolToInt(s.IsActive), s.ID,
+	)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) DeleteSKU(ctx context.Context, id int64) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM skus WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ---------- Card Keys ----------
+
+func (r *Repository) ImportCards(ctx context.Context, skuID int64, items []struct{ Ciphertext, KeyHash string }, batchNote string) (imported int, duplicates int, err error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	stmt, err := tx.PrepareContext(ctx,
+		`INSERT OR IGNORE INTO card_keys (sku_id, ciphertext, key_hash, status, batch_note) VALUES (?, ?, ?, 'available', ?)`)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer stmt.Close()
+
+	for _, item := range items {
+		res, err := stmt.ExecContext(ctx, skuID, item.Ciphertext, item.KeyHash, batchNote)
+		if err != nil {
+			return 0, 0, err
+		}
+		n, _ := res.RowsAffected()
+		if n > 0 {
+			imported++
+		} else {
+			duplicates++
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, 0, err
+	}
+	return imported, duplicates, nil
+}
+
+func (r *Repository) ListCards(ctx context.Context, skuID int64, status string, page, pageSize int) ([]CardKey, int, error) {
+	var where []string
+	var args []any
+	if skuID > 0 {
+		where = append(where, "ck.sku_id = ?")
+		args = append(args, skuID)
+	}
+	if status != "" {
+		where = append(where, "ck.status = ?")
+		args = append(args, status)
+	}
+	whereClause := ""
+	if len(where) > 0 {
+		whereClause = " WHERE " + strings.Join(where, " AND ")
+	}
+
+	var total int
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(1) FROM card_keys ck"+whereClause, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	offset := (page - 1) * pageSize
+	query := `
+		SELECT ck.id, ck.sku_id, s.name, p.name, ck.ciphertext, ck.status, COALESCE(ck.order_no, ''),
+		       ck.batch_note, ck.sold_at, ck.created_at
+		FROM card_keys ck
+		JOIN skus s ON s.id = ck.sku_id
+		JOIN products p ON p.id = s.product_id` + whereClause + `
+		ORDER BY ck.id DESC LIMIT ? OFFSET ?`
+	args = append(args, pageSize, offset)
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	list := make([]CardKey, 0)
+	for rows.Next() {
+		var ck CardKey
+		var soldAt sql.NullTime
+		if err := rows.Scan(&ck.ID, &ck.SKUID, &ck.SKUName, &ck.ProductName, &ck.Ciphertext,
+			&ck.Status, &ck.OrderNo, &ck.BatchNote, &soldAt, &ck.CreatedAt); err != nil {
+			return nil, 0, err
+		}
+		if soldAt.Valid {
+			t := soldAt.Time
+			ck.SoldAt = &t
+		}
+		list = append(list, ck)
+	}
+	return list, total, rows.Err()
+}
+
+func (r *Repository) GetCardByID(ctx context.Context, id int64) (*CardKey, error) {
+	var ck CardKey
+	var soldAt sql.NullTime
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, sku_id, ciphertext, status, COALESCE(order_no, ''), batch_note, sold_at, created_at
+		 FROM card_keys WHERE id = ?`, id,
+	).Scan(&ck.ID, &ck.SKUID, &ck.Ciphertext, &ck.Status, &ck.OrderNo, &ck.BatchNote, &soldAt, &ck.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if soldAt.Valid {
+		t := soldAt.Time
+		ck.SoldAt = &t
+	}
+	return &ck, nil
+}
+
+func (r *Repository) GetCardsByOrderNo(ctx context.Context, orderNo string) ([]CardKey, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, sku_id, ciphertext, status, COALESCE(order_no, ''), batch_note, sold_at, created_at
+		 FROM card_keys WHERE order_no = ? AND status = 'sold' ORDER BY id ASC`, orderNo,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]CardKey, 0)
+	for rows.Next() {
+		var ck CardKey
+		var soldAt sql.NullTime
+		if err := rows.Scan(&ck.ID, &ck.SKUID, &ck.Ciphertext, &ck.Status, &ck.OrderNo, &ck.BatchNote, &soldAt, &ck.CreatedAt); err != nil {
+			return nil, err
+		}
+		if soldAt.Valid {
+			t := soldAt.Time
+			ck.SoldAt = &t
+		}
+		list = append(list, ck)
+	}
+	return list, rows.Err()
+}
+
+func (r *Repository) VoidCard(ctx context.Context, id int64) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE card_keys SET status = 'void' WHERE id = ? AND status = 'available'`, id,
+	)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repository) PurgeCards(ctx context.Context, skuID int64, status string) (int64, error) {
+	if status != "void" && status != "sold" {
+		return 0, errors.New("only void or sold cards can be purged")
+	}
+	query := `DELETE FROM card_keys WHERE status = ?`
+	args := []any{status}
+	if skuID > 0 {
+		query += ` AND sku_id = ?`
+		args = append(args, skuID)
+	}
+	res, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// ---------- Orders ----------
+
+func (r *Repository) CreateOrder(ctx context.Context, o *Order) error {
+	res, err := r.db.ExecContext(ctx, `
+		INSERT INTO orders (
+			order_no, product_id, sku_id, product_name, sku_name,
+			quantity, unit_price_fen, total_amount_fen,
+			buyer_email, query_pwd_hash, pay_channel, pay_provider,
+			trade_no, pay_url, qr_code, status, client_ip, expires_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		o.OrderNo, o.ProductID, o.SKUID, o.ProductName, o.SKUName,
+		o.Quantity, o.UnitPriceFen, o.TotalAmountFen,
+		o.BuyerEmail, o.QueryPwdHash, o.PayChannel, o.PayProvider,
+		o.TradeNo, o.PayURL, o.QRCode, o.Status, o.ClientIP, o.ExpiresAt,
+	)
+	if err != nil {
+		return err
+	}
+	o.ID, _ = res.LastInsertId()
+	return nil
+}
+
+func (r *Repository) UpdateOrderPaymentInfo(ctx context.Context, orderNo, tradeNo, payURL, qrCode string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE orders SET trade_no = CASE WHEN ? != '' THEN ? ELSE trade_no END,
+		 pay_url = ?, qr_code = ?, updated_at = CURRENT_TIMESTAMP
+		 WHERE order_no = ?`,
+		tradeNo, tradeNo, payURL, qrCode, orderNo,
+	)
+	return err
+}
+
+func (r *Repository) GetOrderByNo(ctx context.Context, orderNo string) (*Order, error) {
+	row := r.db.QueryRowContext(ctx, `
+		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
+		       quantity, unit_price_fen, total_amount_fen,
+		       buyer_email, query_pwd_hash, pay_channel, pay_provider,
+		       trade_no, pay_url, qr_code, status, client_ip,
+		       expires_at, paid_at, delivered_at, created_at, updated_at
+		FROM orders WHERE order_no = ?`, orderNo)
+	return scanOrder(row)
+}
+
+func (r *Repository) ListOrdersByEmail(ctx context.Context, email string) ([]Order, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
+		       quantity, unit_price_fen, total_amount_fen,
+		       buyer_email, query_pwd_hash, pay_channel, pay_provider,
+		       trade_no, pay_url, qr_code, status, client_ip,
+		       expires_at, paid_at, delivered_at, created_at, updated_at
+		FROM orders WHERE LOWER(buyer_email) = LOWER(?) ORDER BY created_at DESC LIMIT 50`, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]Order, 0)
+	for rows.Next() {
+		o, err := scanOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, *o)
+	}
+	return list, rows.Err()
+}
+
+func (r *Repository) ListOrdersAdmin(ctx context.Context, status, q string, page, pageSize int) ([]Order, int, error) {
+	var where []string
+	var args []any
+	if status != "" {
+		where = append(where, "status = ?")
+		args = append(args, status)
+	}
+	if s := strings.TrimSpace(q); s != "" {
+		like := "%" + s + "%"
+		where = append(where, "(order_no LIKE ? OR buyer_email LIKE ? OR trade_no LIKE ? OR product_name LIKE ?)")
+		args = append(args, like, like, like, like)
+	}
+	whereClause := ""
+	if len(where) > 0 {
+		whereClause = " WHERE " + strings.Join(where, " AND ")
+	}
+
+	var total int
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(1) FROM orders"+whereClause, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	offset := (page - 1) * pageSize
+	query := `
+		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
+		       quantity, unit_price_fen, total_amount_fen,
+		       buyer_email, query_pwd_hash, pay_channel, pay_provider,
+		       trade_no, pay_url, qr_code, status, client_ip,
+		       expires_at, paid_at, delivered_at, created_at, updated_at
+		FROM orders` + whereClause + ` ORDER BY created_at DESC LIMIT ? OFFSET ?`
+	args = append(args, pageSize, offset)
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	list := make([]Order, 0)
+	for rows.Next() {
+		o, err := scanOrder(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		list = append(list, *o)
+	}
+	return list, total, rows.Err()
+}
+
+func (r *Repository) ClosePendingOrder(ctx context.Context, orderNo string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE orders SET status = 'closed', updated_at = CURRENT_TIMESTAMP WHERE order_no = ? AND status = 'pending'`, orderNo,
+	)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrOrderNotPayable
+	}
+	return nil
+}
+
+func (r *Repository) ExpireStaleOrders(ctx context.Context) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE orders SET status = 'expired', updated_at = CURRENT_TIMESTAMP
+		 WHERE status = 'pending' AND expires_at < ?`, time.Now(),
+	)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// FulfillOrderAtomic atomically confirms payment and reserves/delivers cards inside a
+// BEGIN IMMEDIATE SQLite transaction. It enforces strict int64 fen equality (unless skipAmountCheck
+// is true for manual admin delivery) and strict idempotency on repeated callbacks.
+func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo string, paidAmountFen int64, skipAmountCheck bool) (*FulfillResult, error) {
+	conn, err := r.db.Conn(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("acquire db conn: %w", err)
+	}
+	defer conn.Close()
+
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return nil, fmt.Errorf("begin immediate: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+
+	row := conn.QueryRowContext(ctx, `
+		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
+		       quantity, unit_price_fen, total_amount_fen,
+		       buyer_email, query_pwd_hash, pay_channel, pay_provider,
+		       trade_no, pay_url, qr_code, status, client_ip,
+		       expires_at, paid_at, delivered_at, created_at, updated_at
+		FROM orders WHERE order_no = ?`, orderNo)
+	order, err := scanOrder(row)
+	if err != nil {
+		return nil, err
+	}
+
+	// Idempotent: already delivered
+	if order.Status == "delivered" {
+		if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+			return nil, err
+		}
+		committed = true
+		return &FulfillResult{Order: order, AlreadyDelivered: true}, nil
+	}
+
+	if !skipAmountCheck && paidAmountFen != order.TotalAmountFen {
+		return nil, fmt.Errorf("%w: expected %d fen, got %d fen", ErrAmountMismatch, order.TotalAmountFen, paidAmountFen)
+	}
+
+	if order.Status != "pending" && order.Status != "paid" && !(order.Status == "expired" && !skipAmountCheck) {
+		// Note: allow late payment callback on an expired order to still fulfill so buyer never loses money
+		if order.Status != "expired" {
+			return nil, fmt.Errorf("%w: status=%s", ErrOrderNotPayable, order.Status)
+		}
+	}
+
+	// Fetch low_stock_threshold for this SKU
+	var threshold int
+	_ = conn.QueryRowContext(ctx, `SELECT low_stock_threshold FROM skus WHERE id = ?`, order.SKUID).Scan(&threshold)
+
+	// Select available card IDs
+	cardRows, err := conn.QueryContext(ctx,
+		`SELECT id FROM card_keys WHERE sku_id = ? AND status = 'available' ORDER BY id ASC LIMIT ?`,
+		order.SKUID, order.Quantity,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("select available cards: %w", err)
+	}
+	cardIDs := make([]int64, 0, order.Quantity)
+	for cardRows.Next() {
+		var cid int64
+		if err := cardRows.Scan(&cid); err != nil {
+			_ = cardRows.Close()
+			return nil, err
+		}
+		cardIDs = append(cardIDs, cid)
+	}
+	_ = cardRows.Close()
+
+	now := time.Now()
+	if len(cardIDs) < order.Quantity {
+		// Mark order as paid (awaiting manual restock + admin deliver) without partial delivery
+		if _, err := conn.ExecContext(ctx, `
+			UPDATE orders
+			SET status = 'paid',
+			    trade_no = CASE WHEN ? != '' THEN ? ELSE trade_no END,
+			    paid_at = COALESCE(paid_at, ?),
+			    updated_at = CURRENT_TIMESTAMP
+			WHERE order_no = ?`,
+			tradeNo, tradeNo, now, orderNo,
+		); err != nil {
+			return nil, fmt.Errorf("mark order paid on low stock: %w", err)
+		}
+		if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+			return nil, err
+		}
+		committed = true
+		order.Status = "paid"
+		if tradeNo != "" {
+			order.TradeNo = tradeNo
+		}
+		if order.PaidAt == nil {
+			order.PaidAt = &now
+		}
+		return &FulfillResult{
+			Order:             order,
+			InsufficientStock: true,
+			RemainingStock:    len(cardIDs),
+			LowStockThreshold: threshold,
+		}, nil
+	}
+
+	// Atomically claim the selected card keys
+	placeholders := make([]string, len(cardIDs))
+	updateArgs := make([]any, 0, len(cardIDs)+2)
+	updateArgs = append(updateArgs, orderNo, now)
+	for i, cid := range cardIDs {
+		placeholders[i] = "?"
+		updateArgs = append(updateArgs, cid)
+	}
+	updateQuery := fmt.Sprintf(
+		`UPDATE card_keys SET status = 'sold', order_no = ?, sold_at = ? WHERE id IN (%s) AND status = 'available'`,
+		strings.Join(placeholders, ","),
+	)
+	updRes, err := conn.ExecContext(ctx, updateQuery, updateArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("claim card keys: %w", err)
+	}
+	affected, _ := updRes.RowsAffected()
+	if int(affected) != order.Quantity {
+		return nil, fmt.Errorf("atomic card claim mismatch: expected %d, got %d", order.Quantity, affected)
+	}
+
+	// Mark order delivered
+	if _, err := conn.ExecContext(ctx, `
+		UPDATE orders
+		SET status = 'delivered',
+		    trade_no = CASE WHEN ? != '' THEN ? ELSE trade_no END,
+		    paid_at = COALESCE(paid_at, ?),
+		    delivered_at = ?,
+		    updated_at = CURRENT_TIMESTAMP
+		WHERE order_no = ?`,
+		tradeNo, tradeNo, now, now, orderNo,
+	); err != nil {
+		return nil, fmt.Errorf("update order delivered: %w", err)
+	}
+
+	var remaining int
+	_ = conn.QueryRowContext(ctx,
+		`SELECT COUNT(1) FROM card_keys WHERE sku_id = ? AND status = 'available'`, order.SKUID,
+	).Scan(&remaining)
+
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return nil, fmt.Errorf("commit fulfill tx: %w", err)
+	}
+	committed = true
+
+	order.Status = "delivered"
+	if tradeNo != "" {
+		order.TradeNo = tradeNo
+	}
+	if order.PaidAt == nil {
+		order.PaidAt = &now
+	}
+	order.DeliveredAt = &now
+
+	return &FulfillResult{
+		Order:             order,
+		RemainingStock:    remaining,
+		LowStockThreshold: threshold,
+	}, nil
+}
+
+// ---------- Payment Configs ----------
+
+func (r *Repository) ListPaymentConfigs(ctx context.Context) ([]PaymentConfig, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT provider, display_name, enabled, config_json, secrets_ciphertext, updated_at FROM payment_configs ORDER BY provider ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]PaymentConfig, 0)
+	for rows.Next() {
+		var pc PaymentConfig
+		var enabled int
+		if err := rows.Scan(&pc.Provider, &pc.DisplayName, &enabled, &pc.ConfigJSON, &pc.SecretsCiphertext, &pc.UpdatedAt); err != nil {
+			return nil, err
+		}
+		pc.Enabled = enabled == 1
+		list = append(list, pc)
+	}
+	return list, rows.Err()
+}
+
+func (r *Repository) GetPaymentConfig(ctx context.Context, provider string) (*PaymentConfig, error) {
+	var pc PaymentConfig
+	var enabled int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT provider, display_name, enabled, config_json, secrets_ciphertext, updated_at FROM payment_configs WHERE provider = ?`,
+		provider,
+	).Scan(&pc.Provider, &pc.DisplayName, &enabled, &pc.ConfigJSON, &pc.SecretsCiphertext, &pc.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	pc.Enabled = enabled == 1
+	return &pc, nil
+}
+
+func (r *Repository) UpsertPaymentConfig(ctx context.Context, pc *PaymentConfig) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO payment_configs (provider, display_name, enabled, config_json, secrets_ciphertext, updated_at)
+		VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(provider) DO UPDATE SET
+			display_name = excluded.display_name,
+			enabled = excluded.enabled,
+			config_json = excluded.config_json,
+			secrets_ciphertext = excluded.secrets_ciphertext,
+			updated_at = CURRENT_TIMESTAMP`,
+		pc.Provider, pc.DisplayName, boolToInt(pc.Enabled), pc.ConfigJSON, pc.SecretsCiphertext,
+	)
+	return err
+}
+
+// ---------- Audit Logs ----------
+
+func (r *Repository) InsertAuditLog(ctx context.Context, actor, action, target, detail, ip string) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO audit_logs (actor, action, target, detail, ip) VALUES (?, ?, ?, ?, ?)`,
+		actor, action, target, detail, ip,
+	)
+	return err
+}
+
+func (r *Repository) ListAuditLogs(ctx context.Context, action string, page, pageSize int) ([]AuditLog, int, error) {
+	whereClause := ""
+	var args []any
+	if action != "" {
+		whereClause = " WHERE action = ?"
+		args = append(args, action)
+	}
+
+	var total int
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(1) FROM audit_logs"+whereClause, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	offset := (page - 1) * pageSize
+	args = append(args, pageSize, offset)
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, actor, action, target, detail, ip, created_at FROM audit_logs`+whereClause+` ORDER BY id DESC LIMIT ? OFFSET ?`,
+		args...,
+	)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	list := make([]AuditLog, 0)
+	for rows.Next() {
+		var a AuditLog
+		if err := rows.Scan(&a.ID, &a.Actor, &a.Action, &a.Target, &a.Detail, &a.IP, &a.CreatedAt); err != nil {
+			return nil, 0, err
+		}
+		list = append(list, a)
+	}
+	return list, total, rows.Err()
+}
+
+// ---------- Dashboard ----------
+
+func (r *Repository) GetDashboardStats(ctx context.Context) (*DashboardStats, error) {
+	stats := &DashboardStats{
+		LowStockSKUs: make([]LowStockSKU, 0),
+		RecentOrders: make([]Order, 0),
+	}
+
+	now := time.Now()
+	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+
+	_ = r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(total_amount_fen), 0), COUNT(1) FROM orders WHERE status IN ('paid', 'delivered') AND paid_at >= ?`,
+		startOfDay,
+	).Scan(&stats.TodayRevenueFen, &stats.TodayOrders)
+
+	_ = r.db.QueryRowContext(ctx,
+		`SELECT COALESCE(SUM(total_amount_fen), 0), COUNT(1) FROM orders WHERE status IN ('paid', 'delivered')`,
+	).Scan(&stats.TotalRevenueFen, &stats.TotalOrders)
+
+	_ = r.db.QueryRowContext(ctx,
+		`SELECT COUNT(1) FROM card_keys WHERE status = 'available'`,
+	).Scan(&stats.AvailableCards)
+
+	// Low stock SKUs
+	lowRows, err := r.db.QueryContext(ctx, `
+		SELECT s.id, p.id, p.name, s.name,
+		       (SELECT COUNT(1) FROM card_keys ck WHERE ck.sku_id = s.id AND ck.status = 'available') AS stock,
+		       s.low_stock_threshold
+		FROM skus s
+		JOIN products p ON p.id = s.product_id
+		WHERE s.is_active = 1 AND p.is_active = 1
+		  AND (SELECT COUNT(1) FROM card_keys ck WHERE ck.sku_id = s.id AND ck.status = 'available') <= s.low_stock_threshold
+		ORDER BY stock ASC, s.id ASC
+		LIMIT 20`)
+	if err == nil {
+		defer lowRows.Close()
+		for lowRows.Next() {
+			var ls LowStockSKU
+			if err := lowRows.Scan(&ls.SKUID, &ls.ProductID, &ls.ProductName, &ls.SKUName, &ls.Stock, &ls.Threshold); err == nil {
+				stats.LowStockSKUs = append(stats.LowStockSKUs, ls)
+			}
+		}
+	}
+
+	recent, _, err := r.ListOrdersAdmin(ctx, "", "", 1, 10)
+	if err == nil {
+		stats.RecentOrders = recent
+	}
+	return stats, nil
+}
+
+// ---------- Helpers ----------
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanOrder(s rowScanner) (*Order, error) {
+	var o Order
+	var paidAt, deliveredAt sql.NullTime
+	err := s.Scan(
+		&o.ID, &o.OrderNo, &o.ProductID, &o.SKUID, &o.ProductName, &o.SKUName,
+		&o.Quantity, &o.UnitPriceFen, &o.TotalAmountFen,
+		&o.BuyerEmail, &o.QueryPwdHash, &o.PayChannel, &o.PayProvider,
+		&o.TradeNo, &o.PayURL, &o.QRCode, &o.Status, &o.ClientIP,
+		&o.ExpiresAt, &paidAt, &deliveredAt, &o.CreatedAt, &o.UpdatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if paidAt.Valid {
+		t := paidAt.Time
+		o.PaidAt = &t
+	}
+	if deliveredAt.Valid {
+		t := deliveredAt.Time
+		o.DeliveredAt = &t
+	}
+	return &o, nil
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
