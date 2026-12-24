@@ -224,7 +224,7 @@ export const AdminLayout: React.FC = () => {
         </div>
 
         {/* Segment 2: Main business nav groups (STRICT <= 4 chars) */}
-        <nav className="px-3 pt-2 space-y-5 overflow-y-auto no-scrollbar" aria-label="后台导航">
+        <nav className="flex-1 px-3 pt-2 pb-4 space-y-5 overflow-y-auto no-scrollbar" aria-label="后台导航">
           {NAV_GROUPS.map((group) => (
             <div key={group.title}>
               {!isNarrow && (
@@ -264,12 +264,9 @@ export const AdminLayout: React.FC = () => {
           ))}
         </nav>
 
-        {/* Segment 3: Flexible spacer */}
-        <div className="flex-1 min-h-[20px]" />
-
         {/* Segment 4: Sole bottom divider + minimal account bar */}
         <div
-          className={`py-3 flex items-center ${
+          className={`shrink-0 py-3 flex items-center ${
             isNarrow ? 'px-2 justify-center' : 'px-3.5 justify-between gap-2'
           }`}
           style={{ borderTop: '1px solid var(--ui-border)' }}
@@ -308,13 +305,13 @@ export const AdminLayout: React.FC = () => {
   return (
     <AdminAuthContext.Provider value={{ profile, refreshProfile }}>
       <div
-        className="w-full min-h-screen flex"
+        className="w-full h-screen overflow-hidden flex"
         data-ui-density="compact"
         style={{ backgroundColor: 'var(--ui-bg)', color: 'var(--ui-fg)' }}
       >
         {/* Desktop Fixed Full-Height Left Sidebar */}
         <aside
-          className={`hidden md:flex flex-col sticky top-0 h-screen shrink-0 transition-[width] duration-200 ${
+          className={`hidden md:flex md:flex-col h-full shrink-0 transition-[width] duration-200 ${
             collapsed ? 'w-[68px]' : 'w-[236px]'
           }`}
           style={{
@@ -346,11 +343,11 @@ export const AdminLayout: React.FC = () => {
           </div>
         )}
 
-        {/* Right Full-Width Workspace with Sticky Top Navigation Bar */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-          {/* Sleek Sticky Topbar (Desktop & Mobile) */}
+        {/* Right Full-Width Workspace with Pinned Top Navigation Bar */}
+        <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+          {/* Sleek Pinned Topbar (Desktop & Mobile) */}
           <header
-            className="sticky top-0 z-30 h-[56px] w-full flex items-center justify-between gap-4 px-5 sm:px-8 backdrop-blur-sm"
+            className="shrink-0 z-30 h-[56px] w-full flex items-center justify-between gap-4 px-5 sm:px-8 backdrop-blur-sm"
             style={{
               backgroundColor: 'var(--ui-surface-overlay)',
               borderBottom: '1px solid var(--ui-border)',
@@ -416,8 +413,8 @@ export const AdminLayout: React.FC = () => {
             </div>
           </header>
 
-          {/* Full-Width Workspace Content */}
-          <main className="flex-1 w-full min-w-0">
+          {/* Independently Scrollable Full-Width Workspace Content */}
+          <main className="flex-1 w-full min-w-0 overflow-y-auto overflow-x-clip">
             <div key={refreshKey} className="w-full px-5 sm:px-8 py-6 sm:py-8">
               <Outlet />
             </div>

@@ -177,7 +177,7 @@ body {
   font-size: var(--ui-text-base);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .ui-serif {
