@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, KeyRound, Database } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import type { AdminThemeConfig, StoreThemeId } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
-import { SaveButton, Select, ToggleSwitch } from '../components/AdminUI';
+import { SaveButton, Select, TableCard, ToggleSwitch } from '../components/AdminUI';
 import { useAdminAuth } from '../components/AdminLayout';
+
+type SettingsTab = 'site' | 'theme' | 'security' | 'backup';
 
 interface SiteSettingsForm {
   site_name: string;
@@ -17,6 +19,13 @@ interface ThemeSettingsForm {
   theme: StoreThemeId;
   allow_buyer_dark_toggle: boolean;
 }
+
+const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
+  { id: 'site', label: '站点信息' },
+  { id: 'theme', label: '前台主题' },
+  { id: 'security', label: '安全密码' },
+  { id: 'backup', label: '数据备份' },
+];
 
 const THEME_OPTIONS: Array<{ value: StoreThemeId; label: string; description: string }> = [
   {
@@ -52,22 +61,21 @@ export const SettingsPage: React.FC = () => {
   const { showToast } = useToast();
   const { refreshProfile } = useAdminAuth();
 
+  const [activeTab, setActiveTab] = useState<SettingsTab>('site');
+
   const [settings, setSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
   const [initialSettings, setInitialSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  // Theme settings state
   const [themeForm, setThemeForm] = useState<ThemeSettingsForm>(EMPTY_THEME);
   const [initialThemeForm, setInitialThemeForm] = useState<ThemeSettingsForm>(EMPTY_THEME);
   const [savingTheme, setSavingTheme] = useState(false);
 
-  // Change password state
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPwd, setSavingPwd] = useState(false);
 
-  // Backup state
   const [downloadingBackup, setDownloadingBackup] = useState(false);
 
   const load = useCallback(async () => {
@@ -113,23 +121,6 @@ export const SettingsPage: React.FC = () => {
   const selectedThemeMeta =
     THEME_OPTIONS.find((t) => t.value === themeForm.theme) || THEME_OPTIONS[0];
 
-  const handleSaveTheme = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingTheme(true);
-    try {
-      await apiRequest('/api/v1/admin/theme', {
-        method: 'PUT',
-        body: JSON.stringify(themeForm),
-      });
-      setInitialThemeForm(themeForm);
-      showToast('前台主题配置已保存并立即生效', 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '保存主题配置失败', 'error');
-    } finally {
-      setSavingTheme(false);
-    }
-  };
-
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!settings.site_name.trim()) {
@@ -155,6 +146,23 @@ export const SettingsPage: React.FC = () => {
       showToast(err instanceof Error ? err.message : '保存站点设置失败', 'error');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleSaveTheme = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingTheme(true);
+    try {
+      await apiRequest('/api/v1/admin/theme', {
+        method: 'PUT',
+        body: JSON.stringify(themeForm),
+      });
+      setInitialThemeForm(themeForm);
+      showToast('前台主题配置已保存并立即生效', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存主题配置失败', 'error');
+    } finally {
+      setSavingTheme(false);
     }
   };
 
@@ -235,7 +243,7 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Unified Header Row */}
+      {/* Unified Editorial Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1
@@ -250,47 +258,79 @@ export const SettingsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Full-Width 7:5 Responsive Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-7 space-y-6 min-w-0">
-          {/* 1. Site Basic Settings Card */}
-        <form
-            onSubmit={handleSaveSettings}
-            className="rounded-[16px] overflow-hidden"
-            style={{
-              backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border)',
-              boxShadow: 'var(--ui-shadow-xs)',
-            }}
-          >
+      {/* Unified 36px 8px-radius Segmented Tab Bar */}
+      <div>
+        <div
+          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] overflow-x-auto max-w-full no-scrollbar"
+          style={{
+            backgroundColor: 'var(--ui-bg-subtle)',
+            border: '1px solid var(--ui-border-strong)',
+          }}
+        >
+          {SETTINGS_TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all cursor-pointer ${
+                  active
+                    ? 'font-medium'
+                    : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
+                }`}
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--ui-surface)',
+                        color: 'var(--ui-fg)',
+                        boxShadow: 'var(--ui-shadow-xs)',
+                      }
+                    : undefined
+                }
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Tab 1: Site Basic Info */}
+      {activeTab === 'site' && (
+        <TableCard>
+          <form onSubmit={handleSaveSettings}>
             <div
-              className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
-              style={{ borderBottom: '1px solid var(--ui-border)' }}
+              className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-4"
+              style={{
+                backgroundColor: 'var(--ui-bg-subtle)',
+                borderBottom: '1px solid var(--ui-border)',
+              }}
             >
               <div className="min-w-0">
-                <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                <h2 className="text-[14px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
                   站点基本信息
                 </h2>
-                <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                  同步至前台顶栏、公告条与页脚联系方式。
+                <p className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  修改后将立即同步至前台顶栏、公告条与页脚联系方式。
                 </p>
               </div>
               <SaveButton
                 type="submit"
                 dirty={settingsDirty}
                 saving={savingSettings}
-                className="h-[36px]"
+                label="保存更改"
               />
             </div>
 
             <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
                   htmlFor="setting-site-name"
-                  className="text-[13.5px] font-medium sm:pt-2"
+                  className="text-[13px] font-medium sm:pt-2"
                   style={{ color: 'var(--ui-fg)' }}
                 >
                   站点名称
@@ -301,7 +341,7 @@ export const SettingsPage: React.FC = () => {
                     type="text"
                     value={settings.site_name}
                     onChange={(e) => setSettings({ ...settings, site_name: e.target.value })}
-                    className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
                     placeholder="大灰发卡"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -311,12 +351,12 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
                   htmlFor="setting-site-subtitle"
-                  className="text-[13.5px] font-medium sm:pt-2"
+                  className="text-[13px] font-medium sm:pt-2"
                   style={{ color: 'var(--ui-fg)' }}
                 >
                   站点副标题
@@ -327,7 +367,7 @@ export const SettingsPage: React.FC = () => {
                     type="text"
                     value={settings.site_subtitle}
                     onChange={(e) => setSettings({ ...settings, site_subtitle: e.target.value })}
-                    className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
                     placeholder="轻量、高安全自动发卡平台"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -337,12 +377,12 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
                   htmlFor="setting-announcement"
-                  className="text-[13.5px] font-medium sm:pt-2"
+                  className="text-[13px] font-medium sm:pt-2"
                   style={{ color: 'var(--ui-fg)' }}
                 >
                   前台公告
@@ -353,7 +393,7 @@ export const SettingsPage: React.FC = () => {
                     rows={3}
                     value={settings.announcement}
                     onChange={(e) => setSettings({ ...settings, announcement: e.target.value })}
-                    className="ui-input w-full px-3 py-2 text-[13.5px] resize-y"
+                    className="ui-input w-full !rounded-[8px] px-3 py-2 text-[13px] resize-y"
                     placeholder="全天 24 小时自动发卡，支付成功后自动展示卡密。"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -363,12 +403,12 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
                   htmlFor="setting-contact"
-                  className="text-[13.5px] font-medium sm:pt-2"
+                  className="text-[13px] font-medium sm:pt-2"
                   style={{ color: 'var(--ui-fg)' }}
                 >
                   售后联系方式
@@ -379,7 +419,7 @@ export const SettingsPage: React.FC = () => {
                     type="text"
                     value={settings.contact_info}
                     onChange={(e) => setSettings({ ...settings, contact_info: e.target.value })}
-                    className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
                     placeholder="support@example.com / Telegram @..."
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -389,26 +429,25 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
           </form>
+        </TableCard>
+      )}
 
-        {/* 2. Storefront Theme Card */}
-        <form
-            onSubmit={handleSaveTheme}
-            className="rounded-[16px] overflow-hidden"
-            style={{
-              backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border)',
-              boxShadow: 'var(--ui-shadow-xs)',
-            }}
-          >
+      {/* Tab 2: Storefront Theme */}
+      {activeTab === 'theme' && (
+        <TableCard>
+          <form onSubmit={handleSaveTheme}>
             <div
-              className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
-              style={{ borderBottom: '1px solid var(--ui-border)' }}
+              className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-4"
+              style={{
+                backgroundColor: 'var(--ui-bg-subtle)',
+                borderBottom: '1px solid var(--ui-border)',
+              }}
             >
               <div className="min-w-0">
-                <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-                  前台主题
+                <h2 className="text-[14px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                  前台主题外观
                 </h2>
-                <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                <p className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
                   选择公开商城的默认视觉主题与深浅色切换权限。
                 </p>
               </div>
@@ -417,16 +456,15 @@ export const SettingsPage: React.FC = () => {
                 dirty={themeDirty}
                 saving={savingTheme}
                 label="保存主题"
-                className="h-[36px]"
               />
             </div>
 
             <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
-                <span className="text-[13.5px] font-medium sm:pt-2" style={{ color: 'var(--ui-fg)' }}>
+                <span className="text-[13px] font-medium sm:pt-2" style={{ color: 'var(--ui-fg)' }}>
                   商城默认主题
                 </span>
                 <div className="min-w-0">
@@ -437,7 +475,7 @@ export const SettingsPage: React.FC = () => {
                       setThemeForm({ ...themeForm, theme: val as StoreThemeId })
                     }
                     options={THEME_OPTIONS.map((t) => ({ value: t.value, label: t.label }))}
-                    className="w-full h-[38px]"
+                    className="w-full"
                   />
                   <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
                     {selectedThemeMeta.description}
@@ -446,10 +484,10 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
-                <span className="text-[13.5px] font-medium sm:pt-0.5" style={{ color: 'var(--ui-fg)' }}>
+                <span className="text-[13px] font-medium sm:pt-0.5" style={{ color: 'var(--ui-fg)' }}>
                   允许买家切换明暗
                 </span>
                 <div className="min-w-0">
@@ -470,34 +508,27 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
           </form>
+        </TableCard>
+      )}
 
-        </div>
-
-        <div className="xl:col-span-5 space-y-6 min-w-0">
-          {/* 3. Change Admin Password Card */}
-        <form
-            onSubmit={handleChangePassword}
-            className="rounded-[16px] overflow-hidden"
-            style={{
-              backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border)',
-              boxShadow: 'var(--ui-shadow-xs)',
-            }}
-          >
+      {/* Tab 3: Admin Password */}
+      {activeTab === 'security' && (
+        <TableCard>
+          <form onSubmit={handleChangePassword}>
             <div
-              className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
-              style={{ borderBottom: '1px solid var(--ui-border)' }}
+              className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-4"
+              style={{
+                backgroundColor: 'var(--ui-bg-subtle)',
+                borderBottom: '1px solid var(--ui-border)',
+              }}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <KeyRound className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent)' }} />
-                <div className="min-w-0">
-                  <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-                    修改管理员密码
-                  </h2>
-                  <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                    建议使用 12 位以上字母、数字与符号组合。
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h2 className="text-[14px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                  修改管理员密码
+                </h2>
+                <p className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  建议使用 12 位以上字母、数字与符号组合，修改操作将记入审计日志。
+                </p>
               </div>
               <SaveButton
                 type="submit"
@@ -505,18 +536,17 @@ export const SettingsPage: React.FC = () => {
                 saving={savingPwd}
                 label="更新密码"
                 savingLabel="更新中…"
-                className="h-[36px]"
               />
             </div>
 
             <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-center py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
                   htmlFor="pwd-old"
-                  className="text-[13.5px] font-medium"
+                  className="text-[13px] font-medium sm:pt-2"
                   style={{ color: 'var(--ui-fg)' }}
                 >
                   当前密码
@@ -527,40 +557,45 @@ export const SettingsPage: React.FC = () => {
                   autoComplete="current-password"
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
-                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
                   placeholder="输入当前密码"
                 />
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-center py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
                   htmlFor="pwd-new"
-                  className="text-[13.5px] font-medium"
+                  className="text-[13px] font-medium sm:pt-2"
                   style={{ color: 'var(--ui-fg)' }}
                 >
-                  新密码（至少 8 位）
+                  新密码
                 </label>
-                <input
-                  id="pwd-new"
-                  type="password"
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-                  placeholder="输入新密码"
-                />
+                <div className="min-w-0">
+                  <input
+                    id="pwd-new"
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    placeholder="输入新密码（至少 8 位）"
+                  />
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    密码以 bcrypt 加盐哈希存储，明文不会写入数据库或日志。
+                  </p>
+                </div>
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-center py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
                   htmlFor="pwd-confirm"
-                  className="text-[13.5px] font-medium"
+                  className="text-[13px] font-medium sm:pt-2"
                   style={{ color: 'var(--ui-fg)' }}
                 >
                   确认新密码
@@ -571,50 +606,76 @@ export const SettingsPage: React.FC = () => {
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
                   placeholder="再次输入新密码"
                 />
               </div>
             </div>
           </form>
+        </TableCard>
+      )}
 
-        {/* 4. One-Click SQLite Backup Card */}
-        <section
-            className="rounded-[16px] overflow-hidden"
+      {/* Tab 4: SQLite Backup */}
+      {activeTab === 'backup' && (
+        <TableCard>
+          <div
+            className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-4"
             style={{
-              backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border)',
-              boxShadow: 'var(--ui-shadow-xs)',
+              backgroundColor: 'var(--ui-bg-subtle)',
+              borderBottom: '1px solid var(--ui-border)',
             }}
           >
-            <div className="p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <Database className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-muted)' }} />
-                <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-                  数据库一键备份
-                </h2>
-              </div>
-              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
-                后端通过 SQLite <code className="ui-mono">VACUUM INTO</code> 生成一致性热备份文件，包含全部商品、订单、配置与加密卡密（不含主密钥环境变量，请另行妥善保管{' '}
-                <code className="ui-mono">FAKA_CARD_KEY</code>）。
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                数据库一致性热备份
+              </h2>
+              <p className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                一键导出完整 SQLite 快照文件，下载操作会自动记入安全审计日志。
               </p>
-              <button
-                type="button"
-                disabled={downloadingBackup}
-                onClick={handleDownloadBackup}
-                className="inline-flex items-center justify-center gap-2 h-[36px] px-4 rounded-[10px] text-[13px] font-medium shrink-0 transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--ui-primary)',
-                  color: 'var(--ui-fg-on-primary)',
-                }}
-              >
-                <Download className="w-4 h-4" />
-                {downloadingBackup ? '正在打包备份…' : '下载 SQLite 备份'}
-              </button>
             </div>
-          </section>
-        </div>
-      </div>
+            <button
+              type="button"
+              disabled={downloadingBackup}
+              onClick={handleDownloadBackup}
+              className="inline-flex items-center justify-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium shrink-0 transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--ui-primary)',
+                color: 'var(--ui-fg-on-primary)',
+              }}
+            >
+              <Download className="w-3.5 h-3.5" />
+              {downloadingBackup ? '正在打包备份…' : '下载 SQLite 备份'}
+            </button>
+          </div>
+
+          <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+            <div
+              className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+              style={{ borderColor: 'var(--ui-border)' }}
+            >
+              <span className="text-[13px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                备份方式
+              </span>
+              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ui-fg-secondary)' }}>
+                后端使用 SQLite <code className="ui-mono text-[12px]">VACUUM INTO</code> 生成一致性热备份文件，备份过程不阻塞前台下单与自动发卡。
+              </p>
+            </div>
+
+            <div
+              className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+              style={{ borderColor: 'var(--ui-border)' }}
+            >
+              <span className="text-[13px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                加密密钥提示
+              </span>
+              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ui-fg-secondary)' }}>
+                备份文件包含全部商品、订单、配置与 AES-256-GCM 加密卡密，但不包含环境变量主密钥。迁移或恢复数据时请确保同时妥善保管{' '}
+                <code className="ui-mono text-[12px]">FAKA_CARD_KEY</code>。
+              </p>
+            </div>
+          </div>
+        </TableCard>
+      )}
     </div>
   );
 };
