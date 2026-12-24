@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, RefreshCw, Shield, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Shield, ShieldCheck } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminPaymentsResponse, PaymentConfigItem } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
   CopyMonoText,
-  EmptyState,
   Modal,
   SaveButton,
   StatusBadge,
@@ -13,9 +12,6 @@ import {
 } from '../components/AdminUI';
 
 type ProviderKey = 'alipay_f2f' | 'epay' | 'mock';
-type ChannelTypeFilter = 'all' | 'official' | 'gateway' | 'test';
-type InteractionFilter = 'all' | 'qrcode' | 'redirect' | 'mock';
-type StatusFilter = 'all' | 'enabled' | 'disabled';
 
 interface AlipayForm {
   enabled: boolean;
@@ -70,14 +66,8 @@ function strArrVal(obj: Record<string, unknown> | undefined, key: string, fallba
 
 export const PaymentsPage: React.FC = () => {
   const { showToast } = useToast();
-  const [loading, setLoading] = useState(true);
   const [mockEnvEnabled, setMockEnvEnabled] = useState(false);
   const [providersMap, setProvidersMap] = useState<Record<string, PaymentConfigItem>>({});
-
-  // Filter state
-  const [typeFilter, setTypeFilter] = useState<ChannelTypeFilter>('all');
-  const [interactionFilter, setInteractionFilter] = useState<InteractionFilter>('all');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   // Active modal provider
   const [activeProvider, setActiveProvider] = useState<ProviderKey | null>(null);
@@ -108,7 +98,6 @@ export const PaymentsPage: React.FC = () => {
   const [initialMock, setInitialMock] = useState<MockForm>(mock);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await apiRequest<AdminPaymentsResponse>('/api/v1/admin/payments');
       setMockEnvEnabled(Boolean(res.mock_env_enabled));
@@ -149,8 +138,6 @@ export const PaymentsPage: React.FC = () => {
       setInitialMock(mkForm);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '加载支付配置失败', 'error');
-    } finally {
-      setLoading(false);
     }
   }, [showToast]);
 
@@ -258,15 +245,13 @@ export const PaymentsPage: React.FC = () => {
     const epChannels = strArrVal(epItem?.config, 'channels', ['alipay', 'wxpay']);
     const epMode = strVal(epItem?.config, 'mode') === 'mapi' ? 'mapi' : 'submit';
 
-    const list = [
+    return [
       {
         id: 1,
         key: 'alipay_f2f' as ProviderKey,
         name: aliItem?.display_name || '支付宝当面付',
-        channelType: 'official' as const,
         typePrimary: '官方直连',
         typeSecondary: '支付宝',
-        interactionKey: 'qrcode' as const,
         interactionLabel: '二维码',
         credentialTone: hasAlipayPrivateKey ? ('success' as const) : ('neutral' as const),
         credentialLabel: hasAlipayPrivateKey ? '已加密存储' : '待配置密钥',
@@ -276,13 +261,11 @@ export const PaymentsPage: React.FC = () => {
         id: 2,
         key: 'epay' as ProviderKey,
         name: epItem?.display_name || '易支付',
-        channelType: 'gateway' as const,
         typePrimary: '聚合网关',
         typeSecondary:
           epChannels.length > 0
             ? epChannels.map((c) => EPAY_CHANNEL_LABEL[c] || c).join(' · ')
             : '未选子渠道',
-        interactionKey: 'redirect' as const,
         interactionLabel: epMode === 'mapi' ? '接口直连' : '页面跳转',
         credentialTone: hasEpayKey ? ('success' as const) : ('neutral' as const),
         credentialLabel: hasEpayKey ? '已加密存储' : '待配置密钥',
@@ -292,25 +275,15 @@ export const PaymentsPage: React.FC = () => {
         id: 3,
         key: 'mock' as ProviderKey,
         name: mkItem?.display_name || '测试模拟支付',
-        channelType: 'test' as const,
         typePrimary: '测试通道',
         typeSecondary: '本地调试',
-        interactionKey: 'mock' as const,
         interactionLabel: '模拟支付',
         credentialTone: mockEnvEnabled ? ('success' as const) : ('warning' as const),
         credentialLabel: mockEnvEnabled ? '环境变量已开启' : '环境变量未开启',
         enabled: Boolean(mkItem?.enabled),
       },
     ];
-
-    return list.filter((r) => {
-      if (typeFilter !== 'all' && r.channelType !== typeFilter) return false;
-      if (interactionFilter !== 'all' && r.interactionKey !== interactionFilter) return false;
-      if (statusFilter === 'enabled' && !r.enabled) return false;
-      if (statusFilter === 'disabled' && r.enabled) return false;
-      return true;
-    });
-  }, [providersMap, hasAlipayPrivateKey, hasEpayKey, mockEnvEnabled, typeFilter, interactionFilter, statusFilter]);
+  }, [providersMap, hasAlipayPrivateKey, hasEpayKey, mockEnvEnabled]);
 
   const activeItem = activeProvider ? providersMap[activeProvider] : undefined;
   const activeTitle =
@@ -341,68 +314,6 @@ export const PaymentsPage: React.FC = () => {
         </span>
       </div>
 
-      {/* Filter Toolbar Card */}
-      <section
-        className="rounded-[14px] p-3.5 flex flex-wrap items-center justify-between gap-3"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
-        }}
-      >
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as ChannelTypeFilter)}
-            aria-label="按通道类型筛选"
-            className="ui-input h-[36px] px-3 text-[13px] min-w-[132px]"
-          >
-            <option value="all">全部通道类型</option>
-            <option value="official">官方直连</option>
-            <option value="gateway">聚合网关</option>
-            <option value="test">本地测试</option>
-          </select>
-
-          <select
-            value={interactionFilter}
-            onChange={(e) => setInteractionFilter(e.target.value as InteractionFilter)}
-            aria-label="按交互方式筛选"
-            className="ui-input h-[36px] px-3 text-[13px] min-w-[132px]"
-          >
-            <option value="all">全部交互方式</option>
-            <option value="qrcode">二维码</option>
-            <option value="redirect">页面跳转</option>
-            <option value="mock">模拟支付</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            aria-label="按状态筛选"
-            className="ui-input h-[36px] px-3 text-[13px] min-w-[116px]"
-          >
-            <option value="all">全部状态</option>
-            <option value="enabled">启用</option>
-            <option value="disabled">停用</option>
-          </select>
-        </div>
-
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer disabled:opacity-50"
-          style={{
-            border: '1px solid var(--ui-border-strong)',
-            backgroundColor: 'var(--ui-surface)',
-            color: 'var(--ui-fg)',
-          }}
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          刷新
-        </button>
-      </section>
-
       {/* Structured Payment Providers Table Card */}
       <section
         className="rounded-[16px] overflow-hidden"
@@ -412,31 +323,7 @@ export const PaymentsPage: React.FC = () => {
           boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
-        {rows.length === 0 ? (
-          <EmptyState
-            title="没有匹配的支付通道"
-            description="可重置上方筛选条件查看全部支付通道。"
-            action={
-              <button
-                type="button"
-                onClick={() => {
-                  setTypeFilter('all');
-                  setInteractionFilter('all');
-                  setStatusFilter('all');
-                }}
-                className="h-[34px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
-                style={{
-                  border: '1px solid var(--ui-border-strong)',
-                  color: 'var(--ui-fg)',
-                }}
-              >
-                重置筛选
-              </button>
-            }
-          />
-        ) : (
-          <>
-            <div className="overflow-x-auto">
+        <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left border-collapse">
                 <thead>
                   <tr
@@ -524,8 +411,6 @@ export const PaymentsPage: React.FC = () => {
             >
               共 {rows.length} 条记录，当前第 1/1 页
             </div>
-          </>
-        )}
       </section>
 
       {/* Centered Provider Configuration Modal (Explicit Close Only) */}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Layers, Search, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Layers, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product, SKU } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -83,11 +83,7 @@ export const ProductsPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Filter & pagination state
-  const [searchTerm, setSearchTerm] = useState('');
-  const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'sold_out'>('all');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  // Pagination state
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -151,45 +147,12 @@ export const ProductsPage: React.FC = () => {
     return m;
   }, [categories]);
 
-  const filteredProducts = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return products.filter((p) => {
-      if (q && !p.name.toLowerCase().includes(q) && !p.slug.toLowerCase().includes(q)) {
-        return false;
-      }
-      if (categoryFilter !== 'all' && String(p.category_id) !== categoryFilter) {
-        return false;
-      }
-      if (statusFilter === 'active' && !p.is_active) return false;
-      if (statusFilter === 'inactive' && p.is_active) return false;
-      if (stockFilter !== 'all') {
-        const st = getProductStockState(p).state;
-        if (st !== stockFilter) return false;
-      }
-      return true;
-    });
-  }, [products, searchTerm, categoryFilter, statusFilter, stockFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(products.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pagedProducts = useMemo(() => {
     const start = (safePage - 1) * pageSize;
-    return filteredProducts.slice(start, start + pageSize);
-  }, [filteredProducts, safePage, pageSize]);
-
-  const hasFilters =
-    Boolean(searchTerm.trim()) ||
-    stockFilter !== 'all' ||
-    categoryFilter !== 'all' ||
-    statusFilter !== 'all';
-
-  const resetFilters = () => {
-    setSearchTerm('');
-    setStockFilter('all');
-    setCategoryFilter('all');
-    setStatusFilter('all');
-    setPage(1);
-  };
+    return products.slice(start, start + pageSize);
+  }, [products, safePage, pageSize]);
 
   const editingProd = useMemo(
     () => (editingProdId ? products.find((p) => p.id === editingProdId) || null : null),
@@ -425,94 +388,6 @@ export const ProductsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Filter Toolbar Card */}
-      <section
-        className="rounded-[14px] p-3.5 flex flex-wrap items-center gap-2.5"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
-        }}
-      >
-        <div className="relative flex-1 min-w-[200px]">
-          <Search
-            className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: 'var(--ui-fg-muted)' }}
-          />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setPage(1);
-            }}
-            placeholder="搜索商品名称或 Slug..."
-            className="ui-input w-full h-[36px] pl-8 pr-3 text-[13px]"
-          />
-        </div>
-
-        <select
-          value={stockFilter}
-          onChange={(e) => {
-            setStockFilter(e.target.value as typeof stockFilter);
-            setPage(1);
-          }}
-          aria-label="库存状态筛选"
-          className="ui-input h-[36px] px-3 text-[13px] min-w-[136px]"
-        >
-          <option value="all">全部库存状态</option>
-          <option value="in_stock">有库存</option>
-          <option value="low_stock">低库存</option>
-          <option value="sold_out">已售罄</option>
-        </select>
-
-        <select
-          value={categoryFilter}
-          onChange={(e) => {
-            setCategoryFilter(e.target.value);
-            setPage(1);
-          }}
-          aria-label="分类筛选"
-          className="ui-input h-[36px] px-3 text-[13px] min-w-[128px]"
-        >
-          <option value="all">全部分类</option>
-          {categories.map((c) => (
-            <option key={c.id} value={String(c.id)}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as typeof statusFilter);
-            setPage(1);
-          }}
-          aria-label="上架状态筛选"
-          className="ui-input h-[36px] px-3 text-[13px] min-w-[116px]"
-        >
-          <option value="all">全部状态</option>
-          <option value="active">上架</option>
-          <option value="inactive">下架</option>
-        </select>
-
-        <button
-          type="button"
-          onClick={resetFilters}
-          disabled={!hasFilters}
-          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-opacity cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-          style={{
-            border: '1px solid var(--ui-border-strong)',
-            backgroundColor: 'var(--ui-surface)',
-            color: 'var(--ui-fg)',
-          }}
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          重置
-        </button>
-      </section>
-
       {/* Main Structured Table Card */}
       <section
         className="rounded-[16px] overflow-hidden"
@@ -524,35 +399,14 @@ export const ProductsPage: React.FC = () => {
       >
         {pagedProducts.length === 0 ? (
           <EmptyState
-            title={
-              loading
-                ? '正在加载商品…'
-                : hasFilters
-                  ? '没有匹配筛选条件的商品'
-                  : '暂无商品'
-            }
+            title={loading ? '正在加载商品…' : '暂无商品'}
             description={
               loading
                 ? undefined
-                : hasFilters
-                  ? '可尝试调整搜索词或点击「重置」查看全部商品。'
-                  : '创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。'
+                : '创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。'
             }
             action={
-              !loading &&
-              (hasFilters ? (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
-                  style={{
-                    border: '1px solid var(--ui-border-strong)',
-                    color: 'var(--ui-fg)',
-                  }}
-                >
-                  重置筛选
-                </button>
-              ) : (
+              !loading && (
                 <button
                   type="button"
                   onClick={openCreateProduct}
@@ -565,7 +419,7 @@ export const ProductsPage: React.FC = () => {
                   <Plus className="w-4 h-4" />
                   新增商品
                 </button>
-              ))
+              )
             }
           />
         ) : (
@@ -747,7 +601,7 @@ export const ProductsPage: React.FC = () => {
               }}
             >
               <span className="ui-tabular">
-                共 {filteredProducts.length} 条记录，当前第 {safePage}/{totalPages} 页
+                共 {products.length} 条记录，当前第 {safePage}/{totalPages} 页
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <select
