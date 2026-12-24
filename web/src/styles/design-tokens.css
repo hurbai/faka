@@ -1,0 +1,215 @@
+/* ==========================================================================
+   大灰UI (dahui-ui) v1.5 — Unified Full-Stack Semantic Design Tokens
+   Plus Storefront Theme Registry Presets: dahui-warm, dahui-dark, dahui-minimal
+   ========================================================================== */
+
+:root,
+[data-ui-preset="dahui-warm"] {
+  --ui-bg: #FAF9F5;
+  --ui-bg-subtle: #F4F2EC;
+  --ui-sunken: #F3F1EB;
+  --ui-sunken-strong: #EAE7DF;
+  --ui-surface: #FFFFFF;
+  --ui-surface-hover: #F7F5F0;
+  --ui-surface-muted: #E6E3DA;
+  --ui-surface-overlay: rgba(250, 249, 245, 0.90);
+  --ui-sidebar-bg: #F4F2EC;
+  --ui-sidebar-active: #E7E4DB;
+  --ui-sidebar-hover: rgba(20, 20, 19, 0.045);
+
+  --ui-fg: #141413;
+  --ui-fg-secondary: #4A4944;
+  --ui-fg-muted: #7C7A72;
+  --ui-fg-faint: #A3A198;
+  --ui-fg-on-primary: #FAF9F5;
+  --ui-fg-on-accent: #FFFFFF;
+  --ui-disabled-bg: #959595;
+  --ui-disabled-fg: #FFFFFF;
+
+  --ui-border: rgba(20, 20, 19, 0.075);
+  --ui-border-strong: rgba(20, 20, 19, 0.15);
+  --ui-focus-border: #D97757;
+  --ui-ring: #F6E7DF;
+
+  --ui-primary: #141413;
+  --ui-primary-hover: #2A2926;
+  --ui-accent: #D97757;
+  --ui-accent-strong: #B55538;
+  --ui-accent-wash: #F6E7DF;
+  --ui-accent-subtle: rgba(217, 119, 87, 0.13);
+  --ui-accent-fg: #B55538;
+
+  --ui-tone-oat: #ECE4D1;
+  --ui-tone-clay: #F3D9CC;
+  --ui-tone-sage: #DDE4D2;
+  --ui-tone-heather: #E0DDE8;
+  --ui-spot-clay: #D18160;
+
+  --ui-inverse: #1C1B18;
+  --ui-inverse-fg: #F4F2EC;
+  --ui-inverse-fg-muted: #B0AEA6;
+
+  --ui-success: #529E66;
+  --ui-olive: #528A5B;
+  --ui-success-subtle: rgba(82, 158, 102, 0.11);
+  --ui-warning: #A66315;
+  --ui-warning-subtle: rgba(173, 104, 24, 0.12);
+  --ui-danger: #C24135;
+  --ui-danger-subtle: rgba(184, 58, 46, 0.09);
+  --ui-danger-border: rgba(184, 58, 46, 0.24);
+  --ui-info: #35628F;
+  --ui-info-subtle: rgba(53, 98, 143, 0.10);
+
+  --ui-radius-xs: 6px;
+  --ui-radius-sm: 10px;
+  --ui-radius-md: 12px;
+  --ui-radius-lg: 18px;
+  --ui-radius-xl: 20px;
+  --ui-radius-2xl: 24px;
+  --ui-radius-3xl: 32px;
+  --ui-radius-pill: 9999px;
+
+  --ui-shadow-xs: 0 1px 2px rgba(26, 25, 21, 0.04);
+  --ui-shadow-sm: 0 2px 8px rgba(26, 25, 21, 0.05), 0 1px 2px rgba(26, 25, 21, 0.02);
+  --ui-shadow-md: 0 12px 32px rgba(26, 25, 21, 0.07), 0 2px 8px rgba(26, 25, 21, 0.03);
+  --ui-shadow-lg: 0 24px 56px rgba(26, 25, 21, 0.14), 0 4px 14px rgba(26, 25, 21, 0.05);
+
+  --ui-font-sans: "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --ui-font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "Georgia", serif;
+  --ui-font-mono: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
+
+  --ui-control-h: 36px;
+  --ui-card-p: 24px;
+  --ui-row-h: 52px;
+  --ui-gap: 20px;
+  --ui-text-base: 14px;
+}
+
+/* Storefront Preset 3: dahui-minimal (Oatmeal & Sage Ultra-Clean Direct Buy) */
+[data-ui-preset="dahui-minimal"] {
+  --ui-bg: #F6F5F0;
+  --ui-bg-subtle: #EDEBE3;
+  --ui-sunken: #E9E7DE;
+  --ui-sunken-strong: #E1DFD5;
+  --ui-surface: #FCFBF8;
+  --ui-surface-hover: #F3F1EA;
+  --ui-surface-muted: #E3E0D6;
+  --ui-surface-overlay: rgba(246, 245, 240, 0.92);
+  --ui-accent: #528A5B;
+  --ui-accent-strong: #3F6E47;
+  --ui-accent-wash: #E6EFE7;
+  --ui-accent-subtle: rgba(82, 138, 91, 0.13);
+  --ui-accent-fg: #3F6E47;
+  --ui-focus-border: #D97757;
+  --ui-ring: #F6E7DF;
+}
+
+/* Dark Mode — Authentic Warm Espresso Charcoal (#1C1B18 / #24231F) */
+.dark,
+[data-theme="dark"],
+[data-ui-preset="dahui-dark"] {
+  --ui-bg: #1C1B18;
+  --ui-bg-subtle: #272622;
+  --ui-sunken: #161513;
+  --ui-sunken-strong: #2A2924;
+  --ui-surface: #24231F;
+  --ui-surface-hover: #2C2B26;
+  --ui-surface-muted: #34322D;
+  --ui-surface-overlay: rgba(28, 27, 24, 0.90);
+  --ui-sidebar-bg: #151412;
+  --ui-sidebar-active: #272622;
+  --ui-sidebar-hover: rgba(244, 242, 236, 0.05);
+
+  --ui-fg: #F4F2EC;
+  --ui-fg-secondary: #C2C0B8;
+  --ui-fg-muted: #8E8C84;
+  --ui-fg-faint: #63615A;
+  --ui-fg-on-primary: #1C1B18;
+  --ui-fg-on-accent: #FFFFFF;
+  --ui-disabled-bg: #4A4944;
+  --ui-disabled-fg: #9E9C94;
+
+  --ui-border: rgba(245, 242, 232, 0.08);
+  --ui-border-strong: rgba(245, 242, 232, 0.16);
+  --ui-focus-border: #D97757;
+  --ui-ring: rgba(217, 119, 87, 0.24);
+
+  --ui-primary: #F4F2EC;
+  --ui-primary-hover: #E3E0D6;
+  --ui-accent: #D97757;
+  --ui-accent-strong: #E89578;
+  --ui-accent-wash: rgba(217, 119, 87, 0.17);
+  --ui-accent-subtle: rgba(217, 119, 87, 0.15);
+  --ui-accent-fg: #E89578;
+
+  --ui-tone-oat: #2C2820;
+  --ui-tone-clay: #302420;
+  --ui-tone-sage: #232922;
+  --ui-tone-heather: #27242E;
+  --ui-spot-clay: #C97556;
+
+  --ui-inverse: #2B2A25;
+  --ui-inverse-fg: #F4F2EC;
+  --ui-inverse-fg-muted: #B0AEA6;
+
+  --ui-success: #62B876;
+  --ui-olive: #68A872;
+  --ui-success-subtle: rgba(98, 184, 118, 0.15);
+  --ui-warning: #E09B3D;
+  --ui-warning-subtle: rgba(224, 155, 61, 0.16);
+  --ui-danger: #E86F63;
+  --ui-danger-subtle: rgba(232, 111, 99, 0.15);
+  --ui-danger-border: rgba(232, 111, 99, 0.30);
+  --ui-info: #689FD4;
+  --ui-info-subtle: rgba(104, 159, 212, 0.15);
+
+  --ui-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --ui-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --ui-shadow-md: 0 14px 36px rgba(0, 0, 0, 0.46);
+  --ui-shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.62);
+}
+
+html,
+body {
+  background-color: var(--ui-bg);
+  color: var(--ui-fg);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+.ui-serif {
+  font-family: var(--ui-font-serif);
+}
+
+.ui-mono {
+  font-family: var(--ui-font-mono);
+}
+
+.ui-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-input {
+  background-color: var(--ui-surface);
+  border: 1px solid var(--ui-border-strong);
+  color: var(--ui-fg);
+  border-radius: var(--ui-radius-sm);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ui-input:focus {
+  outline: none;
+  border-color: var(--ui-focus-border);
+  box-shadow: 0 0 0 3.5px var(--ui-ring);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
