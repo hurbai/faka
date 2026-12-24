@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@headlessui/react": "^2.2.10",
     "dompurify": "^3.2.4",
     "lucide-react": "^0.475.0",
     "marked": "^15.0.7",
