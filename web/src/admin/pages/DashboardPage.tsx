@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, AlertCircle, ArrowRight } from 'lucide-react';
+import { RefreshCw, AlertCircle, ArrowRight, PackagePlus, Eye } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import type { DashboardData } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -219,13 +219,14 @@ export const DashboardPage: React.FC = () => {
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <Link
                         to={`/admin/cards?sku_id=${sku.sku_id}`}
-                        className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors hover:bg-[var(--ui-surface-hover)]"
+                        className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors hover:bg-[var(--ui-surface-hover)]"
                         style={{
                           border: '1px solid var(--ui-border-strong)',
                           backgroundColor: 'var(--ui-surface)',
                           color: 'var(--ui-fg)',
                         }}
                       >
+                        <PackagePlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                         补货
                       </Link>
                     </td>
@@ -320,13 +321,14 @@ export const DashboardPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <Link
                           to="/admin/orders"
-                          className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors hover:bg-[var(--ui-surface-hover)]"
+                          className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors hover:bg-[var(--ui-surface-hover)]"
                           style={{
                             border: '1px solid var(--ui-border-strong)',
                             backgroundColor: 'var(--ui-surface)',
                             color: 'var(--ui-fg)',
                           }}
                         >
+                          <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                           查看
                         </Link>
                       </td>

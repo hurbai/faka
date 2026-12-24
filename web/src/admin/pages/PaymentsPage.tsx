@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Shield, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Pencil, Shield, ShieldCheck } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminPaymentsResponse, PaymentConfigItem } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -391,13 +391,14 @@ export const PaymentsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openModal(row.key)}
-                      className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                      className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                       style={{
                         border: '1px solid var(--ui-border-strong)',
                         backgroundColor: 'var(--ui-surface)',
                         color: 'var(--ui-fg)',
                       }}
                     >
+                      <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                       编辑
                     </button>
                   </td>

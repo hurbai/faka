@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, CheckCircle2, XCircle, Eye } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import type { AdminOrder, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -286,12 +286,13 @@ export const OrdersPage: React.FC = () => {
                                 type="button"
                                 disabled={deliveringNo === order.order_no}
                                 onClick={() => setDeliverTarget(order)}
-                                className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
                                 style={{
                                   backgroundColor: 'var(--ui-primary)',
                                   color: 'var(--ui-fg-on-primary)',
                                 }}
                               >
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                                 {deliveringNo === order.order_no ? '补单中…' : '手动补单'}
                               </button>
                             )}
@@ -299,26 +300,28 @@ export const OrdersPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setCloseTarget(order)}
-                                className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer"
                                 style={{
                                   color: 'var(--ui-danger)',
                                   backgroundColor: 'var(--ui-danger-subtle)',
                                   border: '1px solid var(--ui-danger-border)',
                                 }}
                               >
+                                <XCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                                 关闭
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => setSelectedOrder(order)}
-                              className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                              className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                               style={{
                                 border: '1px solid var(--ui-border-strong)',
                                 backgroundColor: 'var(--ui-surface)',
                                 color: 'var(--ui-fg)',
                               }}
                             >
+                              <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                               详情
                             </button>
                           </div>

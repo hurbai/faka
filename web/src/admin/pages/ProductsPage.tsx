@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Layers } from 'lucide-react';
+import { Plus, Layers, Pencil, Trash2 } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product, SKU } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -558,25 +558,27 @@ export const ProductsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openEditProduct(prod)}
-                              className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                              className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                               style={{
                                 border: '1px solid var(--ui-border-strong)',
                                 backgroundColor: 'var(--ui-surface)',
                                 color: 'var(--ui-fg)',
                               }}
                             >
+                              <Pencil className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                               编辑
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeleteTarget(prod)}
-                              className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer"
+                              className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer"
                               style={{
                                 color: 'var(--ui-danger)',
                                 backgroundColor: 'var(--ui-danger-subtle)',
                                 border: '1px solid var(--ui-danger-border)',
                               }}
                             >
+                              <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
                               删除
                             </button>
                           </div>
