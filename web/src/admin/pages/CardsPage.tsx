@@ -172,7 +172,6 @@ export const CardsPage: React.FC = () => {
         { method: 'POST' }
       );
       setRevealed((prev) => ({ ...prev, [card.id]: res.plaintext }));
-      showToast('已解密明文（该操作已记入审计日志）', 'info');
     } catch (err) {
       showToast(err instanceof Error ? err.message : '查看明文失败', 'error');
     } finally {
@@ -314,11 +313,11 @@ export const CardsPage: React.FC = () => {
                   >
                     <th className="px-4 font-medium w-[90px]">ID</th>
                     <th className="px-4 font-medium">商品与规格</th>
-                    <th className="px-4 font-medium">卡密内容</th>
+                    <th className="px-4 font-medium w-[280px] min-w-[280px]">卡密内容</th>
                     <th className="px-4 font-medium w-[96px]">状态</th>
                     <th className="px-4 font-medium">批次备注 / 关联订单</th>
-                    <th className="px-4 font-medium text-right">入库时间</th>
-                    <th className="px-4 font-medium text-right w-[176px]">操作</th>
+                    <th className="px-4 font-medium text-right w-[170px]">入库时间</th>
+                    <th className="px-4 font-medium text-right w-[164px]">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -342,11 +341,14 @@ export const CardsPage: React.FC = () => {
                             {card.sku_name}
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 max-w-[240px]">
+                        <td className="py-3.5 px-4 w-[280px] min-w-[280px] max-w-[280px]">
                           {plain ? (
-                            <CopyMonoText value={plain} />
+                            <CopyMonoText value={plain} className="max-w-[252px]" />
                           ) : (
-                            <span className="ui-mono text-[12.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                            <span
+                              className="inline-block ui-mono text-[12.5px] max-w-[252px] truncate align-middle"
+                              style={{ color: 'var(--ui-fg-secondary)' }}
+                            >
                               {card.masked_key}
                             </span>
                           )}
