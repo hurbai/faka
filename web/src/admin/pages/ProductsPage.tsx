@@ -371,13 +371,18 @@ export const ProductsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 min-h-[36px]">
-        <h1
-          className="ui-serif text-[22px] sm:text-[24px] font-semibold tracking-tight leading-tight"
-          style={{ color: 'var(--ui-fg)' }}
-        >
-          商品管理
-        </h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="ui-serif text-[24px] sm:text-[26px] font-medium tracking-tight leading-tight"
+            style={{ color: 'var(--ui-fg)' }}
+          >
+            商品管理
+          </h1>
+          <p className="text-[13px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+            管理在售数字商品、价格区间、上架状态与多规格 SKU 库存配置。
+          </p>
+        </div>
         <button
           type="button"
           onClick={openCreateProduct}
@@ -432,9 +437,8 @@ export const ProductsPage: React.FC = () => {
               <table className="w-full min-w-[860px] text-left border-collapse">
                 <thead>
                   <tr
-                    className="text-[12px] font-medium tracking-wide"
+                    className="text-[12px] font-medium tracking-wide bg-[var(--ui-bg-subtle)]/70"
                     style={{
-                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}

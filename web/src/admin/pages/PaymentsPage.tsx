@@ -298,13 +298,18 @@ export const PaymentsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 min-h-[36px]">
-        <h1
-          className="ui-serif text-[22px] sm:text-[24px] font-semibold tracking-tight leading-tight"
-          style={{ color: 'var(--ui-fg)' }}
-        >
-          支付配置
-        </h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="ui-serif text-[24px] sm:text-[26px] font-medium tracking-tight leading-tight"
+            style={{ color: 'var(--ui-fg)' }}
+          >
+            支付配置
+          </h1>
+          <p className="text-[13px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+            管理当面付、易支付与测试收款通道，商户私钥全程加密托管。
+          </p>
+        </div>
         <span
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-medium"
           style={{
@@ -330,9 +335,8 @@ export const PaymentsPage: React.FC = () => {
               <table className="w-full min-w-[780px] text-left border-collapse">
                 <thead>
                   <tr
-                    className="text-[12px] font-medium tracking-wide"
+                    className="text-[12px] font-medium tracking-wide bg-[var(--ui-bg-subtle)]/70"
                     style={{
-                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}

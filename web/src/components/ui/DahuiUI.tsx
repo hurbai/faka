@@ -89,7 +89,7 @@ export const TableCard: React.FC<TableCardProps> = ({ children, className = '' }
     className={`rounded-[16px] overflow-hidden ${className}`}
     style={{
       backgroundColor: 'var(--ui-surface)',
-      border: '1px solid var(--ui-border-strong)',
+      border: '1px solid var(--ui-border)',
       boxShadow: 'var(--ui-shadow-xs)',
     }}
   >

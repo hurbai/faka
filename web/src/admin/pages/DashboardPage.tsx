@@ -57,13 +57,18 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 min-h-[36px]">
-        <h1
-          className="ui-serif text-[22px] sm:text-[24px] font-semibold tracking-tight leading-tight"
-          style={{ color: 'var(--ui-fg)' }}
-        >
-          数据总览
-        </h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="ui-serif text-[24px] sm:text-[26px] font-medium tracking-tight leading-tight"
+            style={{ color: 'var(--ui-fg)' }}
+          >
+            数据总览
+          </h1>
+          <p className="text-[13px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+            实时掌握今日营收、成交订单、库存预警与最新交易动态。
+          </p>
+        </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -142,7 +147,7 @@ export const DashboardPage: React.FC = () => {
           className="rounded-[16px] overflow-hidden"
           style={{
             backgroundColor: 'var(--ui-surface)',
-            border: '1px solid var(--ui-border-strong)',
+            border: '1px solid var(--ui-border)',
             boxShadow: 'var(--ui-shadow-xs)',
           }}
         >
@@ -178,9 +183,8 @@ export const DashboardPage: React.FC = () => {
             <table className="w-full min-w-[600px] text-left border-collapse">
               <thead>
                 <tr
-                  className="text-[12px] font-medium"
+                  className="text-[12px] font-medium bg-[var(--ui-bg-subtle)]/70"
                   style={{
-                    backgroundColor: 'var(--ui-bg-subtle)',
                     color: 'var(--ui-fg-muted)',
                     borderBottom: '1px solid var(--ui-border)',
                   }}
@@ -246,7 +250,7 @@ export const DashboardPage: React.FC = () => {
         className="rounded-[16px] overflow-hidden"
         style={{
           backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border-strong)',
+          border: '1px solid var(--ui-border)',
           boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
@@ -278,9 +282,8 @@ export const DashboardPage: React.FC = () => {
               <table className="w-full min-w-[720px] text-left border-collapse">
                 <thead>
                   <tr
-                    className="text-[12px] font-medium"
+                    className="text-[12px] font-medium bg-[var(--ui-bg-subtle)]/70"
                     style={{
-                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}

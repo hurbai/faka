@@ -238,15 +238,20 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-[780px]">
       {/* Unified Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 min-h-[36px]">
-        <h1
-          className="ui-serif text-[22px] sm:text-[24px] font-semibold tracking-tight leading-tight"
-          style={{ color: 'var(--ui-fg)' }}
-        >
-          系统设置
-        </h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="ui-serif text-[24px] sm:text-[26px] font-medium tracking-tight leading-tight"
+            style={{ color: 'var(--ui-fg)' }}
+          >
+            系统设置
+          </h1>
+          <p className="text-[13px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+            配置站点基础信息、前台视觉主题、管理员密码与数据库一致性备份。
+          </p>
+        </div>
         <button
           type="button"
           onClick={load}
@@ -271,7 +276,7 @@ export const SettingsPage: React.FC = () => {
             className="rounded-[16px] overflow-hidden"
             style={{
               backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border-strong)',
+              border: '1px solid var(--ui-border)',
               boxShadow: 'var(--ui-shadow-xs)',
             }}
           >
@@ -408,7 +413,7 @@ export const SettingsPage: React.FC = () => {
             className="rounded-[16px] overflow-hidden"
             style={{
               backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border-strong)',
+              border: '1px solid var(--ui-border)',
               boxShadow: 'var(--ui-shadow-xs)',
             }}
           >
@@ -489,7 +494,7 @@ export const SettingsPage: React.FC = () => {
             className="rounded-[16px] overflow-hidden"
             style={{
               backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border-strong)',
+              border: '1px solid var(--ui-border)',
               boxShadow: 'var(--ui-shadow-xs)',
             }}
           >
@@ -592,7 +597,7 @@ export const SettingsPage: React.FC = () => {
             className="rounded-[16px] overflow-hidden"
             style={{
               backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border-strong)',
+              border: '1px solid var(--ui-border)',
               boxShadow: 'var(--ui-shadow-xs)',
             }}
           >

@@ -206,13 +206,13 @@ export const AdminLayout: React.FC = () => {
         </div>
 
         {/* Segment 2: Main business nav groups (STRICT <= 4 chars) */}
-        <nav className="px-3 pt-2 space-y-4 overflow-y-auto no-scrollbar" aria-label="后台导航">
+        <nav className="px-3 pt-2 space-y-5 overflow-y-auto no-scrollbar" aria-label="后台导航">
           {NAV_GROUPS.map((group) => (
             <div key={group.title}>
               {!isNarrow && (
                 <div
-                  className="px-2.5 mb-1.5 text-[12px] font-medium select-none"
-                  style={{ color: 'var(--ui-fg-muted)' }}
+                  className="px-2.5 mb-1.5 text-[11px] font-medium select-none tracking-wide"
+                  style={{ color: 'var(--ui-fg-faint)' }}
                 >
                   {group.title}
                 </div>
@@ -227,16 +227,16 @@ export const AdminLayout: React.FC = () => {
                       end={item.end}
                       title={isNarrow ? item.label : undefined}
                       className={({ isActive }) =>
-                        `flex items-center h-[38px] rounded-[10px] transition-colors ${
-                          isNarrow ? 'justify-center px-0' : 'px-2.5 gap-3'
-                        } ${isActive ? 'font-semibold' : 'font-normal'}`
+                        `flex items-center h-[34px] rounded-[8px] transition-colors hover:bg-[var(--ui-sidebar-hover)] ${
+                          isNarrow ? 'justify-center px-0' : 'px-2.5 gap-2.5'
+                        } ${isActive ? 'font-medium' : 'font-normal'}`
                       }
                       style={({ isActive }) => ({
-                        backgroundColor: isActive ? 'var(--ui-sidebar-active)' : 'transparent',
+                        backgroundColor: isActive ? 'var(--ui-sidebar-active)' : undefined,
                         color: isActive ? 'var(--ui-fg)' : 'var(--ui-fg-secondary)',
                       })}
                     >
-                      <Icon className="w-[17px] h-[17px] shrink-0" />
+                      <Icon className="w-[15px] h-[15px] shrink-0" />
                       {!isNarrow && <span className="text-[13.5px] whitespace-nowrap">{item.label}</span>}
                     </NavLink>
                   );
@@ -332,7 +332,7 @@ export const AdminLayout: React.FC = () => {
         {/* Desktop Fixed Full-Height Left Sidebar */}
         <aside
           className={`hidden md:flex flex-col sticky top-0 h-screen shrink-0 transition-[width] duration-200 ${
-            collapsed ? 'w-[68px]' : 'w-[232px]'
+            collapsed ? 'w-[68px]' : 'w-[236px]'
           }`}
           style={{
             backgroundColor: 'var(--ui-sidebar-bg)',
@@ -406,9 +406,9 @@ export const AdminLayout: React.FC = () => {
             </button>
           </header>
 
-          {/* Centered Comfortable Content Column (max-w-[980px]) */}
+          {/* Centered Golden-Width Content Column (max-w-[1120px]) */}
           <main className="flex-1 w-full min-w-0">
-            <div className="w-full max-w-[980px] mx-auto px-4 sm:px-8 py-6 sm:py-10">
+            <div className="w-full max-w-[1120px] mx-auto px-5 sm:px-10 py-7 sm:py-10">
               <Outlet />
             </div>
           </main>

@@ -62,13 +62,18 @@ export const AuditLogsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 min-h-[36px]">
-        <h1
-          className="ui-serif text-[22px] sm:text-[24px] font-semibold tracking-tight leading-tight"
-          style={{ color: 'var(--ui-fg)' }}
-        >
-          审计日志
-        </h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="ui-serif text-[24px] sm:text-[26px] font-medium tracking-tight leading-tight"
+            style={{ color: 'var(--ui-fg)' }}
+          >
+            审计日志
+          </h1>
+          <p className="text-[13px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+            只读安全审计台账，记录登录、明文查看、作废、补单与数据备份操作。
+          </p>
+        </div>
         <button
           type="button"
           onClick={load}
@@ -125,7 +130,7 @@ export const AuditLogsPage: React.FC = () => {
         className="rounded-[16px] overflow-hidden"
         style={{
           backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border-strong)',
+          border: '1px solid var(--ui-border)',
           boxShadow: 'var(--ui-shadow-xs)',
         }}
       >
@@ -140,9 +145,8 @@ export const AuditLogsPage: React.FC = () => {
               <table className="w-full min-w-[820px] text-left border-collapse">
                 <thead>
                   <tr
-                    className="text-[12px] font-medium"
+                    className="text-[12px] font-medium bg-[var(--ui-bg-subtle)]/70"
                     style={{
-                      backgroundColor: 'var(--ui-bg-subtle)',
                       color: 'var(--ui-fg-muted)',
                       borderBottom: '1px solid var(--ui-border)',
                     }}
