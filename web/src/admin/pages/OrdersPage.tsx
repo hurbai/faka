@@ -124,8 +124,11 @@ export const OrdersPage: React.FC = () => {
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex items-center p-0.5 rounded-full overflow-x-auto no-scrollbar max-w-full"
-          style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+          className="inline-flex items-center h-[36px] p-[3px] rounded-[10px] overflow-x-auto no-scrollbar max-w-full"
+          style={{
+            backgroundColor: 'var(--ui-bg-subtle)',
+            border: '1px solid var(--ui-border-strong)',
+          }}
         >
           {ORDER_STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
@@ -137,7 +140,7 @@ export const OrdersPage: React.FC = () => {
                   setStatusFilter(tab.value);
                   setPage(1);
                 }}
-                className="px-3 py-1 rounded-full text-[12.5px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+                className="inline-flex items-center h-full px-3 rounded-[7px] text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--ui-surface)' : 'transparent',
                   color: active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
