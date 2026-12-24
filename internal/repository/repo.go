@@ -551,6 +551,55 @@ func (r *Repository) ListCards(ctx context.Context, skuID int64, status, q strin
 	return list, total, rows.Err()
 }
 
+// ListAllCardsForFilter returns all cards matching skuID and status ordered by ID desc,
+// used for in-memory decrypted card-key substring search without storing plaintext in SQLite.
+func (r *Repository) ListAllCardsForFilter(ctx context.Context, skuID int64, status string) ([]CardKey, error) {
+	var where []string
+	var args []any
+	if skuID > 0 {
+		where = append(where, "ck.sku_id = ?")
+		args = append(args, skuID)
+	}
+	if status != "" {
+		where = append(where, "ck.status = ?")
+		args = append(args, status)
+	}
+	whereClause := ""
+	if len(where) > 0 {
+		whereClause = " WHERE " + strings.Join(where, " AND ")
+	}
+
+	query := `
+		SELECT ck.id, ck.sku_id, s.name, p.name, ck.ciphertext, ck.status, COALESCE(ck.order_no, ''),
+		       ck.batch_note, ck.sold_at, ck.created_at
+		FROM card_keys ck
+		JOIN skus s ON s.id = ck.sku_id
+		JOIN products p ON p.id = s.product_id` + whereClause + `
+		ORDER BY ck.id DESC`
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]CardKey, 0)
+	for rows.Next() {
+		var ck CardKey
+		var soldAt sql.NullTime
+		if err := rows.Scan(&ck.ID, &ck.SKUID, &ck.SKUName, &ck.ProductName, &ck.Ciphertext,
+			&ck.Status, &ck.OrderNo, &ck.BatchNote, &soldAt, &ck.CreatedAt); err != nil {
+			return nil, err
+		}
+		if soldAt.Valid {
+			t := soldAt.Time
+			ck.SoldAt = &t
+		}
+		list = append(list, ck)
+	}
+	return list, rows.Err()
+}
+
 func (r *Repository) GetCardByID(ctx context.Context, id int64) (*CardKey, error) {
 	var ck CardKey
 	var soldAt sql.NullTime

@@ -329,7 +329,7 @@ export const CardsPage: React.FC = () => {
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="搜索订单号、批次备注、商品或 #ID..."
+            placeholder="搜索卡密、订单号、备注或 #ID..."
             aria-label="搜索卡密"
             className="ui-input w-full h-[36px] !rounded-[8px] pl-8 pr-8 text-[13px]"
           />

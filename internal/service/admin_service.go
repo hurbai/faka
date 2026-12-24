@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -176,19 +177,69 @@ func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, ba
 }
 
 func (s *AdminService) ListCardsMasked(ctx context.Context, skuID int64, status, q string, page, pageSize int) ([]repository.CardKey, int, error) {
-	list, total, err := s.repo.ListCards(ctx, skuID, status, q, page, pageSize)
+	trimmedQ := strings.TrimSpace(q)
+	if trimmedQ == "" {
+		list, total, err := s.repo.ListCards(ctx, skuID, status, "", page, pageSize)
+		if err != nil {
+			return nil, 0, err
+		}
+		for i := range list {
+			plain, err := s.cipher.Decrypt(list[i].Ciphertext)
+			if err != nil {
+				list[i].MaskedKey = "****(解密失败)"
+			} else {
+				list[i].MaskedKey = security.MaskCard(plain)
+			}
+		}
+		return list, total, nil
+	}
+
+	// Non-empty search query: decrypt in memory only (never store/query plaintext in SQL)
+	all, err := s.repo.ListAllCardsForFilter(ctx, skuID, status)
 	if err != nil {
 		return nil, 0, err
 	}
-	for i := range list {
-		plain, err := s.cipher.Decrypt(list[i].Ciphertext)
-		if err != nil {
-			list[i].MaskedKey = "****(解密失败)"
+
+	lowerQ := strings.ToLower(trimmedQ)
+	var targetID int64
+	if parsed, err := strconv.ParseInt(strings.TrimPrefix(trimmedQ, "#"), 10, 64); err == nil && parsed > 0 {
+		targetID = parsed
+	}
+
+	matched := make([]repository.CardKey, 0)
+	for _, ck := range all {
+		plain, decErr := s.cipher.Decrypt(ck.Ciphertext)
+		if decErr != nil {
+			ck.MaskedKey = "****(解密失败)"
 		} else {
-			list[i].MaskedKey = security.MaskCard(plain)
+			ck.MaskedKey = security.MaskCard(plain)
+		}
+
+		isMatch := (targetID > 0 && ck.ID == targetID) ||
+			(decErr == nil && strings.Contains(strings.ToLower(plain), lowerQ)) ||
+			strings.Contains(strings.ToLower(ck.OrderNo), lowerQ) ||
+			strings.Contains(strings.ToLower(ck.BatchNote), lowerQ) ||
+			strings.Contains(strings.ToLower(ck.ProductName), lowerQ) ||
+			strings.Contains(strings.ToLower(ck.SKUName), lowerQ)
+
+		if isMatch {
+			matched = append(matched, ck)
 		}
 	}
-	return list, total, nil
+
+	total := len(matched)
+	offset := (page - 1) * pageSize
+	if offset < 0 {
+		offset = 0
+	}
+	if offset >= total {
+		return []repository.CardKey{}, total, nil
+	}
+	end := offset + pageSize
+	if end > total {
+		end = total
+	}
+	return matched[offset:end], total, nil
 }
 
 func (s *AdminService) RevealCard(ctx context.Context, id int64, actor, ip string) (string, error) {
