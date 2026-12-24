@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Check, Copy, Mail, Moon, Search, Sun, X } from 'lucide-react';
-import { BrandLogo } from '../../components/ui/BrandLogo';
-import { useToast } from '../../components/ui/Toast';
+import { Check, Copy, Mail, Moon, Search, Sun } from 'lucide-react';
+import { BrandLogo, Modal, useToast } from '../../components/ui';
 import { useStore } from '../StoreContext';
 
 interface StoreLayoutProps {
@@ -177,83 +176,46 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
         </div>
       </footer>
 
-      {/* Contact Support Modal */}
-      {contactOpen && (
+      {/* Contact Support Modal (Shared Dahui-UI Portal Modal) */}
+      <Modal
+        open={contactOpen}
+        onClose={() => setContactOpen(false)}
+        title="联系支持"
+        subtitle="如遇支付未到账或卡密使用问题，请附带订单号联系我们。"
+        width={420}
+      >
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(20, 20, 19, 0.45)' }}
-          onClick={() => setContactOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="contact-modal-title"
+          className="flex items-center justify-between gap-3 rounded-[14px] p-3.5"
+          style={{
+            backgroundColor: 'var(--ui-bg)',
+            border: '1px solid var(--ui-border-strong)',
+          }}
         >
-          <div
-            className="w-full max-w-[420px] rounded-[24px] p-6"
-            style={{
-              backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border-strong)',
-              boxShadow: 'var(--ui-shadow-lg)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="contact-modal-title"
-                  className="ui-serif text-[22px] font-semibold"
-                  style={{ color: 'var(--ui-fg)' }}
-                >
-                  联系支持
-                </h2>
-                <p className="mt-1 text-[13.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                  如遇支付未到账或卡密使用问题，请附带订单号联系我们。
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setContactOpen(false)}
-                className="p-1.5 rounded-[10px] transition-colors cursor-pointer"
-                style={{ color: 'var(--ui-fg-muted)', backgroundColor: 'var(--ui-bg-subtle)' }}
-                aria-label="关闭弹窗"
-              >
-                <X className="w-4 h-4" />
-              </button>
+          <div className="min-w-0">
+            <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+              官方联系方式
             </div>
-
             <div
-              className="mt-5 flex items-center justify-between gap-3 rounded-[14px] p-3.5"
-              style={{
-                backgroundColor: 'var(--ui-bg)',
-                border: '1px solid var(--ui-border-strong)',
-              }}
+              className="ui-mono text-[14px] mt-0.5 break-all"
+              style={{ color: 'var(--ui-fg)' }}
             >
-              <div className="min-w-0">
-                <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                  官方联系方式
-                </div>
-                <div
-                  className="ui-mono text-[14px] mt-0.5 break-all"
-                  style={{ color: 'var(--ui-fg)' }}
-                >
-                  {contactInfo}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyContact}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[13px] font-medium shrink-0 cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--ui-primary)',
-                  color: 'var(--ui-fg-on-primary)',
-                }}
-              >
-                {copiedContact ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedContact ? '已复制' : '复制'}</span>
-              </button>
+              {contactInfo}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={handleCopyContact}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[13px] font-medium shrink-0 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--ui-primary)',
+              color: 'var(--ui-fg-on-primary)',
+            }}
+          >
+            {copiedContact ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copiedContact ? '已复制' : '复制'}</span>
+          </button>
         </div>
-      )}
+      </Modal>
     </div>
   );
 };
