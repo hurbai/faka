@@ -5,7 +5,7 @@ import type { Category } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmTextButton,
-  Drawer,
+  Modal,
   EmptyState,
   SaveButton,
   StatusBadge,
@@ -280,11 +280,12 @@ export const CategoriesPage: React.FC = () => {
         )}
       </section>
 
-      <Drawer
+      <Modal
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         title={editing ? '编辑分类' : '新建分类'}
         subtitle="排序数字越小越靠前展示"
+        width={540}
         footer={
           <>
             <div>
@@ -380,7 +381,7 @@ export const CategoriesPage: React.FC = () => {
             />
           </div>
         </div>
-      </Drawer>
+      </Modal>
     </div>
   );
 };

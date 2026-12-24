@@ -207,8 +207,8 @@ export const CopyMonoText: React.FC<{ value: string; display?: string; className
   );
 };
 
-/* ---------- Right Slide-Over Drawer ---------- */
-interface DrawerProps {
+/* ---------- Centered Modal Dialog ---------- */
+interface ModalProps {
   open: boolean;
   onClose: () => void;
   title: string;
@@ -218,12 +218,12 @@ interface DrawerProps {
   children: React.ReactNode;
 }
 
-export const Drawer: React.FC<DrawerProps> = ({
+export const Modal: React.FC<ModalProps> = ({
   open,
   onClose,
   title,
   subtitle,
-  width = 480,
+  width = 560,
   footer,
   children,
 }) => {
@@ -232,40 +232,45 @@ export const Drawer: React.FC<DrawerProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="fixed inset-0 bg-black/35 backdrop-blur-[1px] transition-opacity"
+        className="fixed inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex flex-col h-full w-full"
+        className="relative z-10 flex flex-col w-full max-h-[85vh] rounded-[20px] overflow-hidden"
         style={{
-          maxWidth: `min(calc(100vw - 1.5rem), ${width}px)`,
+          maxWidth: `min(calc(100vw - 2rem), ${width}px)`,
           backgroundColor: 'var(--ui-surface)',
-          borderLeft: '1px solid var(--ui-border)',
+          border: '1px solid var(--ui-border-strong)',
           boxShadow: 'var(--ui-shadow-lg)',
         }}
       >
         <div
-          className="flex items-start justify-between gap-3 px-6 py-5 shrink-0"
+          className="flex items-start justify-between gap-3 px-6 py-4 shrink-0"
           style={{ borderBottom: '1px solid var(--ui-border)' }}
         >
           <div className="min-w-0">
-            <h2 className="ui-serif text-[21px] font-semibold leading-snug" style={{ color: 'var(--ui-fg)' }}>
+            <h2 className="ui-serif text-[20px] font-semibold leading-snug" style={{ color: 'var(--ui-fg)' }}>
               {title}
             </h2>
             {subtitle && (
-              <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+              <p className="text-[12.5px] mt-0.5 truncate" style={{ color: 'var(--ui-fg-muted)' }}>
                 {subtitle}
               </p>
             )}
@@ -275,7 +280,7 @@ export const Drawer: React.FC<DrawerProps> = ({
             onClick={onClose}
             className="w-8 h-8 rounded-[10px] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
             style={{ color: 'var(--ui-fg-muted)' }}
-            aria-label="关闭抽屉"
+            aria-label="关闭弹窗"
           >
             <X className="w-4 h-4" />
           </button>
@@ -283,7 +288,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && (
           <div
-            className="px-6 py-4 shrink-0 flex items-center justify-between gap-3"
+            className="px-6 py-4 shrink-0 flex flex-wrap items-center justify-between gap-3"
             style={{
               borderTop: '1px solid var(--ui-border)',
               backgroundColor: 'var(--ui-surface)',

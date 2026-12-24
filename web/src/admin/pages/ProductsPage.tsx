@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, RefreshCw, Layers, Pencil } from 'lucide-react';
+import { Plus, RefreshCw, Layers } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product, SKU } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmTextButton,
-  Drawer,
   EmptyState,
+  Modal,
   SaveButton,
   StatusBadge,
   ToggleSwitch,
@@ -58,9 +58,9 @@ export const ProductsPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Product drawer state
-  const [prodDrawerOpen, setProdDrawerOpen] = useState(false);
-  const [editingProd, setEditingProd] = useState<Product | null>(null);
+  // Product modal state (holds product details + full SKU management)
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingProdId, setEditingProdId] = useState<number | null>(null);
   const [prodForm, setProdForm] = useState<ProductForm>({
     category_id: 0,
     name: '',
@@ -75,9 +75,8 @@ export const ProductsPage: React.FC = () => {
   const [initialProdForm, setInitialProdForm] = useState<ProductForm>(prodForm);
   const [savingProd, setSavingProd] = useState(false);
 
-  // SKU drawer state
-  const [skuDrawerOpen, setSkuDrawerOpen] = useState(false);
-  const [skuProduct, setSkuProduct] = useState<Product | null>(null);
+  // Inline SKU editor inside the product modal
+  const [skuEditorOpen, setSkuEditorOpen] = useState(false);
   const [editingSku, setEditingSku] = useState<SKU | null>(null);
   const [skuForm, setSkuForm] = useState<SkuForm>({
     name: '',
@@ -100,8 +99,10 @@ export const ProductsPage: React.FC = () => {
       ]);
       setProducts(prods || []);
       setCategories(cats || []);
+      return prods || [];
     } catch (err) {
       showToast(err instanceof Error ? err.message : '加载商品失败', 'error');
+      return [];
     } finally {
       setLoading(false);
     }
@@ -110,6 +111,11 @@ export const ProductsPage: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  const editingProd = useMemo(
+    () => (editingProdId ? products.find((p) => p.id === editingProdId) || null : null),
+    [editingProdId, products]
+  );
 
   const openCreateProduct = () => {
     const defaultCatId = categories[0]?.id || 0;
@@ -124,10 +130,12 @@ export const ProductsPage: React.FC = () => {
       sort_order: 10,
       is_active: true,
     };
-    setEditingProd(null);
+    setEditingProdId(null);
     setProdForm(f);
     setInitialProdForm(f);
-    setProdDrawerOpen(true);
+    setSkuEditorOpen(false);
+    setEditingSku(null);
+    setModalOpen(true);
   };
 
   const openEditProduct = (p: Product) => {
@@ -142,10 +150,12 @@ export const ProductsPage: React.FC = () => {
       sort_order: p.sort_order ?? 0,
       is_active: p.is_active,
     };
-    setEditingProd(p);
+    setEditingProdId(p.id);
     setProdForm(f);
     setInitialProdForm(f);
-    setProdDrawerOpen(true);
+    setSkuEditorOpen(false);
+    setEditingSku(null);
+    setModalOpen(true);
   };
 
   const prodDirty = useMemo(
@@ -178,16 +188,25 @@ export const ProductsPage: React.FC = () => {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
-        showToast('商品已更新', 'success');
+        setInitialProdForm(payload);
+        setProdForm(payload);
+        showToast('商品信息已保存', 'success');
+        await load();
       } else {
-        await apiRequest('/api/v1/admin/products', {
+        const created = await apiRequest<Product>('/api/v1/admin/products', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        showToast('商品已创建', 'success');
+        showToast('商品已创建，可继续添加规格 SKU', 'success');
+        await load();
+        if (created?.id) {
+          setEditingProdId(created.id);
+          setInitialProdForm(payload);
+          setProdForm(payload);
+        } else {
+          setModalOpen(false);
+        }
       }
-      setProdDrawerOpen(false);
-      await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '保存商品失败', 'error');
     } finally {
@@ -199,32 +218,34 @@ export const ProductsPage: React.FC = () => {
     try {
       await apiRequest(`/api/v1/admin/products/${id}`, { method: 'DELETE' });
       showToast('商品已删除', 'success');
-      setProdDrawerOpen(false);
+      if (editingProdId === id) {
+        setModalOpen(false);
+        setEditingProdId(null);
+      }
       await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '删除商品失败', 'error');
     }
   };
 
-  // SKU Drawer handlers
-  const openCreateSku = (p: Product) => {
+  // Inline SKU editor handlers
+  const openCreateSku = () => {
     const f: SkuForm = {
       name: '',
       price_yuan: '9.90',
       original_price_yuan: '0.00',
       max_per_order: 5,
       low_stock_threshold: 5,
-      sort_order: (p.skus?.length || 0) * 10 + 10,
+      sort_order: (editingProd?.skus?.length || 0) * 10 + 10,
       is_active: true,
     };
-    setSkuProduct(p);
     setEditingSku(null);
     setSkuForm(f);
     setInitialSkuForm(f);
-    setSkuDrawerOpen(true);
+    setSkuEditorOpen(true);
   };
 
-  const openEditSku = (p: Product, sku: SKU) => {
+  const openEditSku = (sku: SKU) => {
     const f: SkuForm = {
       name: sku.name,
       price_yuan: fenToYuanInput(sku.price_fen),
@@ -234,11 +255,10 @@ export const ProductsPage: React.FC = () => {
       sort_order: sku.sort_order ?? 0,
       is_active: sku.is_active,
     };
-    setSkuProduct(p);
     setEditingSku(sku);
     setSkuForm(f);
     setInitialSkuForm(f);
-    setSkuDrawerOpen(true);
+    setSkuEditorOpen(true);
   };
 
   const skuDirty = useMemo(
@@ -247,7 +267,7 @@ export const ProductsPage: React.FC = () => {
   );
 
   const handleSaveSku = async () => {
-    if (!skuProduct) return;
+    if (!editingProd) return;
     if (!skuForm.name.trim()) {
       showToast('请填写规格名称', 'error');
       return;
@@ -275,13 +295,14 @@ export const ProductsPage: React.FC = () => {
         });
         showToast('规格已更新', 'success');
       } else {
-        await apiRequest(`/api/v1/admin/products/${skuProduct.id}/skus`, {
+        await apiRequest(`/api/v1/admin/products/${editingProd.id}/skus`, {
           method: 'POST',
           body: JSON.stringify(payload),
         });
         showToast('规格已添加', 'success');
       }
-      setSkuDrawerOpen(false);
+      setSkuEditorOpen(false);
+      setEditingSku(null);
       await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '保存规格失败', 'error');
@@ -294,18 +315,15 @@ export const ProductsPage: React.FC = () => {
     try {
       await apiRequest(`/api/v1/admin/skus/${skuId}`, { method: 'DELETE' });
       showToast('规格已删除', 'success');
-      setSkuDrawerOpen(false);
+      if (editingSku?.id === skuId) {
+        setSkuEditorOpen(false);
+        setEditingSku(null);
+      }
       await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '删除规格失败', 'error');
     }
   };
-
-  const categoryNameMap = useMemo(() => {
-    const m = new Map<number, string>();
-    categories.forEach((c) => m.set(c.id, c.name));
-    return m;
-  }, [categories]);
 
   return (
     <div className="space-y-6">
@@ -343,17 +361,18 @@ export const ProductsPage: React.FC = () => {
         </div>
       </div>
 
-      {products.length === 0 ? (
-        <section
-          className="rounded-[18px]"
-          style={{
-            backgroundColor: 'var(--ui-surface)',
-            border: '1px solid var(--ui-border)',
-          }}
-        >
+      {/* Simplified Product List: ONLY Product Name + Edit / Delete Actions */}
+      <section
+        className="rounded-[18px] overflow-hidden"
+        style={{
+          backgroundColor: 'var(--ui-surface)',
+          border: '1px solid var(--ui-border)',
+        }}
+      >
+        {products.length === 0 ? (
           <EmptyState
             title={loading ? '正在加载商品…' : '暂无商品'}
-            description={loading ? undefined : '创建商品并配置多规格 SKU，即可导入卡密对外售卖。'}
+            description={loading ? undefined : '创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。'}
             action={
               !loading && (
                 <button
@@ -371,207 +390,63 @@ export const ProductsPage: React.FC = () => {
               )
             }
           />
-        </section>
-      ) : (
-        <div className="space-y-4">
-          {products.map((prod) => {
-            const totalStock = (prod.skus || []).reduce((acc, s) => acc + (s.stock || 0), 0);
-            const toneObj = TONE_OPTIONS.find((t) => t.value === prod.cover_tone) || TONE_OPTIONS[0];
-            return (
-              <section
-                key={prod.id}
-                className="rounded-[18px] overflow-hidden"
-                style={{
-                  backgroundColor: 'var(--ui-surface)',
-                  border: '1px solid var(--ui-border)',
-                }}
-              >
-                {/* Product Header Row */}
-                <div
-                  className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
-                  style={{ borderBottom: '1px solid var(--ui-border)' }}
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr
+                  className="text-[12px] font-medium"
+                  style={{
+                    color: 'var(--ui-fg-muted)',
+                    borderBottom: '1px solid var(--ui-border)',
+                  }}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className="w-9 h-9 rounded-[10px] shrink-0 flex items-center justify-center text-[13px] font-semibold"
-                      style={{
-                        backgroundColor: toneObj.varName,
-                        color: 'var(--ui-fg)',
-                      }}
-                    >
-                      {prod.name.slice(0, 1)}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[15px]" style={{ color: 'var(--ui-fg)' }}>
-                          {prod.name}
-                        </span>
-                        {prod.badge && <StatusBadge tone="accent" label={prod.badge} />}
-                        <StatusBadge
-                          tone={prod.is_active ? 'success' : 'neutral'}
-                          label={prod.is_active ? '上架中' : '已下架'}
-                          dot
-                        />
-                      </div>
-                      <div className="text-[12.5px] mt-0.5 flex flex-wrap items-center gap-2" style={{ color: 'var(--ui-fg-muted)' }}>
-                        <span>{prod.category_name || categoryNameMap.get(prod.category_id) || '未分类'}</span>
-                        <span>·</span>
-                        <span className="ui-mono">{prod.slug}</span>
-                        <span>·</span>
-                        <span className="ui-tabular">总库存 {totalStock} 件</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openCreateSku(prod)}
-                      className="inline-flex items-center gap-1.5 h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
-                      style={{
-                        border: '1px solid var(--ui-border-strong)',
-                        backgroundColor: 'var(--ui-surface)',
-                        color: 'var(--ui-fg)',
-                      }}
-                    >
-                      <Layers className="w-3.5 h-3.5" />
-                      添加规格
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditProduct(prod)}
-                      className="inline-flex items-center gap-1.5 h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
-                      style={{
-                        border: '1px solid var(--ui-border-strong)',
-                        backgroundColor: 'var(--ui-surface)',
-                        color: 'var(--ui-fg)',
-                      }}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      编辑商品
-                    </button>
-                  </div>
-                </div>
-
-                {/* SKUs Table */}
-                {!prod.skus || prod.skus.length === 0 ? (
-                  <div className="px-5 py-6 text-[13px] flex items-center justify-between" style={{ color: 'var(--ui-fg-muted)' }}>
-                    <span>该商品暂无规格 SKU，请先添加规格后再导入卡密。</span>
-                    <button
-                      type="button"
-                      onClick={() => openCreateSku(prod)}
-                      className="text-[12.5px] font-medium cursor-pointer"
-                      style={{ color: 'var(--ui-accent-fg)' }}
-                    >
-                      + 立即添加
-                    </button>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[720px] text-left border-collapse">
-                      <thead>
-                        <tr
-                          className="text-[12px] font-medium"
+                  <th className="py-3 px-5 font-medium">商品名称</th>
+                  <th className="py-3 px-5 font-medium text-right w-[160px]">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                {products.map((prod) => (
+                  <tr key={prod.id} className="text-[14px]" style={{ borderColor: 'var(--ui-border)' }}>
+                    <td className="py-3.5 px-5 font-medium" style={{ color: 'var(--ui-fg)' }}>
+                      {prod.name}
+                    </td>
+                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditProduct(prod)}
+                          className="h-[32px] px-3.5 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
                           style={{
-                            color: 'var(--ui-fg-muted)',
-                            borderBottom: '1px solid var(--ui-border)',
+                            border: '1px solid var(--ui-border-strong)',
+                            backgroundColor: 'var(--ui-surface)',
+                            color: 'var(--ui-fg)',
                           }}
                         >
-                          <th className="py-2.5 px-5 font-medium">规格名称</th>
-                          <th className="py-2.5 px-4 font-medium text-right">售价</th>
-                          <th className="py-2.5 px-4 font-medium text-right">划线原价</th>
-                          <th className="py-2.5 px-4 font-medium text-right">单笔限购</th>
-                          <th className="py-2.5 px-4 font-medium text-right">实时库存</th>
-                          <th className="py-2.5 px-4 font-medium">状态</th>
-                          <th className="py-2.5 px-5 font-medium text-right">操作</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
-                        {prod.skus.map((sku) => {
-                          const low = sku.low_stock_threshold ?? 5;
-                          const isLow = sku.stock <= low;
-                          return (
-                            <tr key={sku.id} className="text-[13px]" style={{ borderColor: 'var(--ui-border)' }}>
-                              <td className="py-3 px-5 font-medium" style={{ color: 'var(--ui-fg)' }}>
-                                {sku.name}
-                              </td>
-                              <td className="py-3 px-4 text-right ui-tabular font-medium">
-                                {formatYuan(sku.price_fen)}
-                              </td>
-                              <td className="py-3 px-4 text-right ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
-                                {sku.original_price_fen > 0 ? formatYuan(sku.original_price_fen) : '—'}
-                              </td>
-                              <td className="py-3 px-4 text-right ui-tabular" style={{ color: 'var(--ui-fg-secondary)' }}>
-                                {sku.max_per_order} 件
-                              </td>
-                              <td className="py-3 px-4 text-right ui-tabular">
-                                <span
-                                  className="font-medium"
-                                  style={{
-                                    color:
-                                      sku.stock === 0
-                                        ? 'var(--ui-danger)'
-                                        : isLow
-                                          ? 'var(--ui-warning)'
-                                          : 'var(--ui-fg)',
-                                  }}
-                                >
-                                  {sku.stock}
-                                </span>
-                                <span className="text-[11.5px] ml-1" style={{ color: 'var(--ui-fg-faint)' }}>
-                                  (阈值 {low})
-                                </span>
-                              </td>
-                              <td className="py-3 px-4">
-                                <StatusBadge
-                                  tone={sku.is_active ? 'success' : 'neutral'}
-                                  label={sku.is_active ? '启用' : '停用'}
-                                  dot
-                                />
-                              </td>
-                              <td className="py-3 px-5 text-right whitespace-nowrap space-x-2">
-                                <Link
-                                  to={`/admin/cards?sku_id=${sku.id}`}
-                                  className="inline-flex items-center h-[28px] px-2.5 rounded-full text-[12px] font-medium"
-                                  style={{
-                                    border: '1px solid var(--ui-border-strong)',
-                                    color: 'var(--ui-fg-secondary)',
-                                  }}
-                                >
-                                  卡密
-                                </Link>
-                                <button
-                                  type="button"
-                                  onClick={() => openEditSku(prod, sku)}
-                                  className="inline-flex items-center h-[28px] px-2.5 rounded-full text-[12px] font-medium cursor-pointer"
-                                  style={{
-                                    border: '1px solid var(--ui-border-strong)',
-                                    color: 'var(--ui-fg)',
-                                  }}
-                                >
-                                  编辑
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-      )}
+                          编辑
+                        </button>
+                        <ConfirmTextButton
+                          label="删除"
+                          confirmLabel="确认删除？"
+                          onConfirm={() => handleDeleteProduct(prod.id)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
-      {/* Product Create / Edit Drawer */}
-      <Drawer
-        open={prodDrawerOpen}
-        onClose={() => setProdDrawerOpen(false)}
-        title={editingProd ? '编辑商品' : '新建商品'}
-        subtitle="商品基础信息与详情说明（支持 Markdown）"
-        width={520}
+      {/* Centered Product + SKU Management Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingProd ? `编辑商品 · ${editingProd.name}` : '新建商品'}
+        subtitle="商品基础信息、详情说明与多规格 SKU 库存配置"
+        width={760}
         footer={
           <>
             <div>
@@ -586,302 +461,477 @@ export const ProductsPage: React.FC = () => {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setProdDrawerOpen(false)}
+                onClick={() => setModalOpen(false)}
                 className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
                 style={{ color: 'var(--ui-fg-secondary)' }}
               >
-                取消
+                关闭
               </button>
-              <SaveButton dirty={prodDirty} saving={savingProd} onClick={handleSaveProduct} />
+              <SaveButton
+                dirty={prodDirty}
+                saving={savingProd}
+                onClick={handleSaveProduct}
+                label={editingProd ? '保存商品信息' : '创建商品'}
+              />
             </div>
           </>
         }
       >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              所属分类 *
-            </label>
-            <select
-              value={prodForm.category_id}
-              onChange={(e) => setProdForm({ ...prodForm, category_id: Number(e.target.value) })}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+        <div className="space-y-6">
+          {/* Section 1: Product Basic & Detail Fields */}
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  商品名称 *
+                </label>
+                <input
+                  type="text"
+                  value={prodForm.name}
+                  onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
+                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  placeholder="如：云端笔记专业版"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  URL 标识 (Slug) *
+                </label>
+                <input
+                  type="text"
+                  value={prodForm.slug}
+                  onChange={(e) => setProdForm({ ...prodForm, slug: e.target.value })}
+                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  placeholder="如：cloud-notes-pro"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  所属分类 *
+                </label>
+                <select
+                  value={prodForm.category_id}
+                  onChange={(e) => setProdForm({ ...prodForm, category_id: Number(e.target.value) })}
+                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                >
+                  <option value={0}>请选择分类</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  角标文字
+                </label>
+                <input
+                  type="text"
+                  value={prodForm.badge}
+                  onChange={(e) => setProdForm({ ...prodForm, badge: e.target.value })}
+                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  placeholder="如：热销（选填）"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  排序权重
+                </label>
+                <input
+                  type="number"
+                  value={prodForm.sort_order}
+                  onChange={(e) => setProdForm({ ...prodForm, sort_order: Number(e.target.value) })}
+                  className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                一句话摘要
+              </label>
+              <input
+                type="text"
+                value={prodForm.summary}
+                onChange={(e) => setProdForm({ ...prodForm, summary: e.target.value })}
+                className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                placeholder="展示在商品卡片上的简短卖点"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                卡片矿物色调
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {TONE_OPTIONS.map((t) => {
+                  const selected = prodForm.cover_tone === t.value;
+                  return (
+                    <button
+                      key={t.value}
+                      type="button"
+                      onClick={() => setProdForm({ ...prodForm, cover_tone: t.value })}
+                      className="h-[36px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                      style={{
+                        backgroundColor: t.varName,
+                        color: 'var(--ui-fg)',
+                        border: selected
+                          ? '2px solid var(--ui-focus-border)'
+                          : '1px solid var(--ui-border-strong)',
+                      }}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                商品详情 (Markdown)
+              </label>
+              <textarea
+                rows={4}
+                value={prodForm.description_md}
+                onChange={(e) => setProdForm({ ...prodForm, description_md: e.target.value })}
+                className="ui-input ui-mono w-full px-3 py-2.5 text-[12.5px] leading-relaxed resize-y"
+                placeholder={'## 使用说明\n- 支付完成后页面自动展示激活码\n- 支持邮箱+查询密码随时找回'}
+              />
+            </div>
+
+            <div
+              className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
             >
-              <option value={0}>请选择分类</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                商品名称 *
-              </label>
-              <input
-                type="text"
-                value={prodForm.name}
-                onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
-                className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-                placeholder="如：云端笔记专业版"
-              />
-            </div>
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                URL 标识 (Slug) *
-              </label>
-              <input
-                type="text"
-                value={prodForm.slug}
-                onChange={(e) => setProdForm({ ...prodForm, slug: e.target.value })}
-                className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
-                placeholder="如：cloud-notes-pro"
+              <div>
+                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                  上架对外销售
+                </div>
+                <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                  关闭后商品将从前台商城隐藏
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={prodForm.is_active}
+                onChange={(v) => setProdForm({ ...prodForm, is_active: v })}
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              一句话摘要
-            </label>
-            <input
-              type="text"
-              value={prodForm.summary}
-              onChange={(e) => setProdForm({ ...prodForm, summary: e.target.value })}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-              placeholder="展示在商品卡片上的简短卖点"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                角标文字
-              </label>
-              <input
-                type="text"
-                value={prodForm.badge}
-                onChange={(e) => setProdForm({ ...prodForm, badge: e.target.value })}
-                className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-                placeholder="如：热销 / 推荐（选填）"
-              />
-            </div>
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                排序权重
-              </label>
-              <input
-                type="number"
-                value={prodForm.sort_order}
-                onChange={(e) => setProdForm({ ...prodForm, sort_order: Number(e.target.value) })}
-                className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              卡片矿物色调
-            </label>
-            <div className="grid grid-cols-4 gap-2">
-              {TONE_OPTIONS.map((t) => {
-                const selected = prodForm.cover_tone === t.value;
-                return (
-                  <button
-                    key={t.value}
-                    type="button"
-                    onClick={() => setProdForm({ ...prodForm, cover_tone: t.value })}
-                    className="h-[38px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+          {/* Section 2: Full SKU Management inside the same centered modal */}
+          <div className="pt-5" style={{ borderTop: '1px solid var(--ui-border)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4" style={{ color: 'var(--ui-accent)' }} />
+                <h3 className="ui-serif text-[16px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                  商品规格 (SKU) 管理
+                </h3>
+                {editingProd && (
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[11.5px] ui-tabular"
                     style={{
-                      backgroundColor: t.varName,
-                      color: 'var(--ui-fg)',
-                      border: selected
-                        ? '2px solid var(--ui-focus-border)'
-                        : '1px solid var(--ui-border-strong)',
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      color: 'var(--ui-fg-muted)',
                     }}
                   >
-                    {t.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              商品详情 (Markdown)
-            </label>
-            <textarea
-              rows={6}
-              value={prodForm.description_md}
-              onChange={(e) => setProdForm({ ...prodForm, description_md: e.target.value })}
-              className="ui-input ui-mono w-full px-3 py-2.5 text-[12.5px] leading-relaxed resize-y"
-              placeholder={'## 使用说明\n- 支付完成后页面自动展示激活码\n- 支持邮箱+查询密码随时找回'}
-            />
-          </div>
-
-          <div
-            className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"
-            style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
-          >
-            <div>
-              <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-                上架对外销售
+                    {editingProd.skus?.length || 0} 个规格
+                  </span>
+                )}
               </div>
-              <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                关闭后商品将从前台商城隐藏
-              </div>
-            </div>
-            <ToggleSwitch
-              checked={prodForm.is_active}
-              onChange={(v) => setProdForm({ ...prodForm, is_active: v })}
-            />
-          </div>
-        </div>
-      </Drawer>
-
-      {/* SKU Create / Edit Drawer */}
-      <Drawer
-        open={skuDrawerOpen}
-        onClose={() => setSkuDrawerOpen(false)}
-        title={editingSku ? '编辑规格 SKU' : '添加规格 SKU'}
-        subtitle={skuProduct ? `所属商品：${skuProduct.name}` : undefined}
-        footer={
-          <>
-            <div>
-              {editingSku && (
-                <ConfirmTextButton
-                  label="删除规格"
-                  confirmLabel="确认删除？"
-                  onConfirm={() => handleDeleteSku(editingSku.id)}
-                />
+              {editingProd && !skuEditorOpen && (
+                <button
+                  type="button"
+                  onClick={openCreateSku}
+                  className="inline-flex items-center gap-1 h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+                  style={{
+                    border: '1px solid var(--ui-border-strong)',
+                    backgroundColor: 'var(--ui-surface)',
+                    color: 'var(--ui-fg)',
+                  }}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  添加规格
+                </button>
               )}
             </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setSkuDrawerOpen(false)}
-                className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
-                style={{ color: 'var(--ui-fg-secondary)' }}
+
+            {!editingProd ? (
+              <div
+                className="rounded-[12px] px-4 py-4 text-[13px]"
+                style={{
+                  backgroundColor: 'var(--ui-bg-subtle)',
+                  color: 'var(--ui-fg-muted)',
+                }}
               >
-                取消
-              </button>
-              <SaveButton dirty={skuDirty} saving={savingSku} onClick={handleSaveSku} />
-            </div>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              规格名称 *
-            </label>
-            <input
-              type="text"
-              value={skuForm.name}
-              onChange={(e) => setSkuForm({ ...skuForm, name: e.target.value })}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-              placeholder="如：月卡 30 天 / 年卡 365 天"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                售价 (元) *
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={skuForm.price_yuan}
-                onChange={(e) => setSkuForm({ ...skuForm, price_yuan: e.target.value })}
-                className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
-                placeholder="15.00"
-              />
-              <p className="text-[11.5px] mt-1 ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
-                存储为 {yuanInputToFen(skuForm.price_yuan)} 分
-              </p>
-            </div>
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                划线原价 (元)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={skuForm.original_price_yuan}
-                onChange={(e) => setSkuForm({ ...skuForm, original_price_yuan: e.target.value })}
-                className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
-                placeholder="0.00（留 0 不显示）"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                单笔限购数量
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={skuForm.max_per_order}
-                onChange={(e) => setSkuForm({ ...skuForm, max_per_order: Number(e.target.value) })}
-                className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
-              />
-            </div>
-            <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                低库存预警阈值
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={skuForm.low_stock_threshold}
-                onChange={(e) =>
-                  setSkuForm({ ...skuForm, low_stock_threshold: Number(e.target.value) })
-                }
-                className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              排序权重
-            </label>
-            <input
-              type="number"
-              value={skuForm.sort_order}
-              onChange={(e) => setSkuForm({ ...skuForm, sort_order: Number(e.target.value) })}
-              className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
-            />
-          </div>
-
-          <div
-            className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"
-            style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
-          >
-            <div>
-              <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-                启用此规格
+                请先点击下方「创建商品」保存基础信息，保存后即可在此处添加并管理该商品的多个规格 SKU。
               </div>
-              <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                停用后买家无法选择此规格下单
+            ) : (
+              <div className="space-y-3.5">
+                {/* Inline SKU Create/Edit Form */}
+                {skuEditorOpen && (
+                  <div
+                    className="rounded-[14px] p-4 space-y-3.5"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      border: '1px solid var(--ui-border-strong)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[13.5px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                        {editingSku ? `编辑规格 · ${editingSku.name}` : '添加新规格'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSkuEditorOpen(false);
+                          setEditingSku(null);
+                        }}
+                        className="text-[12.5px] cursor-pointer"
+                        style={{ color: 'var(--ui-fg-muted)' }}
+                      >
+                        取消
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-1">
+                        <label className="block text-[12px] font-medium mb-1" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          规格名称 *
+                        </label>
+                        <input
+                          type="text"
+                          value={skuForm.name}
+                          onChange={(e) => setSkuForm({ ...skuForm, name: e.target.value })}
+                          className="ui-input w-full h-[36px] px-3 text-[13px]"
+                          placeholder="如：月卡 30 天"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[12px] font-medium mb-1" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          售价 (元) *
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          value={skuForm.price_yuan}
+                          onChange={(e) => setSkuForm({ ...skuForm, price_yuan: e.target.value })}
+                          className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
+                          placeholder="15.00"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[12px] font-medium mb-1" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          划线原价 (元)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={skuForm.original_price_yuan}
+                          onChange={(e) =>
+                            setSkuForm({ ...skuForm, original_price_yuan: e.target.value })
+                          }
+                          className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
+                          placeholder="0.00"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[12px] font-medium mb-1" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          单笔限购
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={skuForm.max_per_order}
+                          onChange={(e) =>
+                            setSkuForm({ ...skuForm, max_per_order: Number(e.target.value) })
+                          }
+                          className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[12px] font-medium mb-1" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          低库存阈值
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={skuForm.low_stock_threshold}
+                          onChange={(e) =>
+                            setSkuForm({
+                              ...skuForm,
+                              low_stock_threshold: Number(e.target.value),
+                            })
+                          }
+                          className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[12px] font-medium mb-1" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          排序
+                        </label>
+                        <input
+                          type="number"
+                          value={skuForm.sort_order}
+                          onChange={(e) =>
+                            setSkuForm({ ...skuForm, sort_order: Number(e.target.value) })
+                          }
+                          className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="flex items-center gap-2.5">
+                        <ToggleSwitch
+                          checked={skuForm.is_active}
+                          onChange={(v) => setSkuForm({ ...skuForm, is_active: v })}
+                          label="启用规格"
+                        />
+                        <span className="text-[12.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                          启用此规格（存储为 {yuanInputToFen(skuForm.price_yuan)} 分）
+                        </span>
+                      </div>
+                      <SaveButton
+                        dirty={skuDirty}
+                        saving={savingSku}
+                        onClick={handleSaveSku}
+                        label={editingSku ? '保存规格' : '确认添加'}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* SKU Table */}
+                {!editingProd.skus || editingProd.skus.length === 0 ? (
+                  <div
+                    className="rounded-[12px] px-4 py-5 text-center text-[13px]"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      color: 'var(--ui-fg-muted)',
+                    }}
+                  >
+                    暂无规格 SKU，请点击右上角「添加规格」创建。
+                  </div>
+                ) : (
+                  <div
+                    className="rounded-[14px] overflow-hidden"
+                    style={{ border: '1px solid var(--ui-border)' }}
+                  >
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[540px] text-left border-collapse">
+                        <thead>
+                          <tr
+                            className="text-[12px] font-medium"
+                            style={{
+                              color: 'var(--ui-fg-muted)',
+                              borderBottom: '1px solid var(--ui-border)',
+                            }}
+                          >
+                            <th className="py-2.5 px-3.5 font-medium">规格名称</th>
+                            <th className="py-2.5 px-3 font-medium text-right">售价</th>
+                            <th className="py-2.5 px-3 font-medium text-right">库存</th>
+                            <th className="py-2.5 px-3 font-medium">状态</th>
+                            <th className="py-2.5 px-3.5 font-medium text-right">操作</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                          {editingProd.skus.map((sku) => {
+                            const low = sku.low_stock_threshold ?? 5;
+                            const isLow = sku.stock <= low;
+                            return (
+                              <tr key={sku.id} className="text-[13px]" style={{ borderColor: 'var(--ui-border)' }}>
+                                <td className="py-2.5 px-3.5 font-medium" style={{ color: 'var(--ui-fg)' }}>
+                                  <div>{sku.name}</div>
+                                  <div className="text-[11.5px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
+                                    限购 {sku.max_per_order} 件
+                                  </div>
+                                </td>
+                                <td className="py-2.5 px-3 text-right ui-tabular">
+                                  <div className="font-medium">{formatYuan(sku.price_fen)}</div>
+                                  {sku.original_price_fen > 0 && (
+                                    <div
+                                      className="text-[11.5px] line-through"
+                                      style={{ color: 'var(--ui-fg-faint)' }}
+                                    >
+                                      {formatYuan(sku.original_price_fen)}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 text-right ui-tabular font-medium">
+                                  <span
+                                    style={{
+                                      color:
+                                        sku.stock === 0
+                                          ? 'var(--ui-danger)'
+                                          : isLow
+                                            ? 'var(--ui-warning)'
+                                            : 'var(--ui-fg)',
+                                    }}
+                                  >
+                                    {sku.stock}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <StatusBadge
+                                    tone={sku.is_active ? 'success' : 'neutral'}
+                                    label={sku.is_active ? '启用' : '停用'}
+                                    dot
+                                  />
+                                </td>
+                                <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <Link
+                                      to={`/admin/cards?sku_id=${sku.id}`}
+                                      onClick={() => setModalOpen(false)}
+                                      className="inline-flex items-center h-[28px] px-2.5 rounded-[8px] text-[12px] font-medium"
+                                      style={{
+                                        border: '1px solid var(--ui-border-strong)',
+                                        color: 'var(--ui-fg-secondary)',
+                                      }}
+                                    >
+                                      卡密
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditSku(sku)}
+                                      className="inline-flex items-center h-[28px] px-2.5 rounded-[8px] text-[12px] font-medium cursor-pointer"
+                                      style={{
+                                        border: '1px solid var(--ui-border-strong)',
+                                        color: 'var(--ui-fg)',
+                                      }}
+                                    >
+                                      编辑
+                                    </button>
+                                    <ConfirmTextButton
+                                      label="删除"
+                                      confirmLabel="确认？"
+                                      onConfirm={() => handleDeleteSku(sku.id)}
+                                    />
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-            <ToggleSwitch
-              checked={skuForm.is_active}
-              onChange={(v) => setSkuForm({ ...skuForm, is_active: v })}
-            />
+            )}
           </div>
         </div>
-      </Drawer>
+      </Modal>
     </div>
   );
 };

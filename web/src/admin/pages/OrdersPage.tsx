@@ -6,7 +6,7 @@ import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmTextButton,
   CopyMonoText,
-  Drawer,
+  Modal,
   EmptyState,
   Pagination,
   StatusBadge,
@@ -322,12 +322,13 @@ export const OrdersPage: React.FC = () => {
         )}
       </section>
 
-      {/* Order Detail Drawer */}
-      <Drawer
+      {/* Order Detail Modal */}
+      <Modal
         open={Boolean(selectedOrder)}
         onClose={() => setSelectedOrder(null)}
         title="订单详情"
         subtitle={selectedOrder?.order_no}
+        width={560}
         footer={
           selectedOrder && (
             <>
@@ -406,7 +407,7 @@ export const OrdersPage: React.FC = () => {
             ))}
           </dl>
         )}
-      </Drawer>
+      </Modal>
     </div>
   );
 };

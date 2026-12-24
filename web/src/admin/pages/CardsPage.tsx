@@ -7,7 +7,7 @@ import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmTextButton,
   CopyMonoText,
-  Drawer,
+  Modal,
   EmptyState,
   Pagination,
   StatusBadge,
@@ -406,13 +406,13 @@ export const CardsPage: React.FC = () => {
         )}
       </section>
 
-      {/* Batch Import Drawer */}
-      <Drawer
+      {/* Batch Import Modal */}
+      <Modal
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title="批量导入卡密"
         subtitle="每行一条卡密，系统将自动去重、过滤空行并使用 AES-256-GCM 加密入库"
-        width={520}
+        width={580}
         footer={
           <>
             <span className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -513,7 +513,7 @@ export const CardsPage: React.FC = () => {
             </div>
           )}
         </div>
-      </Drawer>
+      </Modal>
     </div>
   );
 };
