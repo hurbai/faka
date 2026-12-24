@@ -1,9 +1,10 @@
 # Binaries & build artifacts
 bin/
 dist/
-faka
-faka-linux-amd64
+/faka
+/faka-linux-amd64
 *.exe
+*.tsbuildinfo
 
 # Databases
 *.db
