@@ -175,8 +175,8 @@ func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, ba
 	}, nil
 }
 
-func (s *AdminService) ListCardsMasked(ctx context.Context, skuID int64, status string, page, pageSize int) ([]repository.CardKey, int, error) {
-	list, total, err := s.repo.ListCards(ctx, skuID, status, page, pageSize)
+func (s *AdminService) ListCardsMasked(ctx context.Context, skuID int64, status, q string, page, pageSize int) ([]repository.CardKey, int, error) {
+	list, total, err := s.repo.ListCards(ctx, skuID, status, q, page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Upload, Eye, EyeOff, Ban } from 'lucide-react';
+import { Upload, Eye, EyeOff, Ban, Search, X } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -38,6 +38,8 @@ export const CardsPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [skuFilter, setSkuFilter] = useState<string>(() => searchParams.get('sku_id') || '');
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -81,12 +83,24 @@ export const CardsPage: React.FC = () => {
     }
   }, []);
 
+  // Debounced search (~300ms)
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === searchQuery) return;
+    const timer = window.setTimeout(() => {
+      setSearchQuery(trimmed);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, searchQuery]);
+
   const loadCards = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (skuFilter) params.set('sku_id', skuFilter);
       if (statusFilter) params.set('status', statusFilter);
+      if (searchQuery) params.set('q', searchQuery);
       params.set('page', String(page));
       params.set('page_size', String(pageSize));
       const res = await apiRequest<PaginatedResult<AdminCardItem>>(
@@ -98,7 +112,7 @@ export const CardsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [skuFilter, statusFilter, page, showToast]);
+  }, [skuFilter, statusFilter, searchQuery, page, showToast]);
 
   useEffect(() => {
     loadProducts();
@@ -299,9 +313,42 @@ export const CardsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="text-[12.5px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
-          共 {result.total} 条卡密
-        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setSearchQuery(searchInput.trim());
+            setPage(1);
+          }}
+          className="relative w-full sm:w-[270px]"
+        >
+          <Search
+            className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            style={{ color: 'var(--ui-fg-muted)' }}
+          />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="搜索订单号、批次备注、商品或 #ID..."
+            aria-label="搜索卡密"
+            className="ui-input w-full h-[36px] !rounded-[8px] pl-8 pr-8 text-[13px]"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                setSearchQuery('');
+                setPage(1);
+              }}
+              aria-label="清空搜索"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-[6px] inline-flex items-center justify-center cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+              style={{ color: 'var(--ui-fg-muted)' }}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </form>
       </div>
 
       {/* Cards Table */}

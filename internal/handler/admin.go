@@ -484,9 +484,10 @@ func (h *AdminHandler) ListCards(c *gin.Context) {
 		skuID, _ = strconv.ParseInt(raw, 10, 64)
 	}
 	status := strings.TrimSpace(c.Query("status"))
+	q := strings.TrimSpace(c.Query("q"))
 	page, pageSize := parsePagination(c, 20, 100)
 
-	items, total, err := h.adminSvc.ListCardsMasked(c.Request.Context(), skuID, status, page, pageSize)
+	items, total, err := h.adminSvc.ListCardsMasked(c.Request.Context(), skuID, status, q, page, pageSize)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "加载卡密列表失败")
 		return

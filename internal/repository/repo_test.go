@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -104,5 +105,23 @@ func TestFulfillOrderAtomicIdempotencyAndAmountCheck(t *testing.T) {
 	info, err := os.Stat(backupPath)
 	if err != nil || info.Size() == 0 {
 		t.Fatalf("backup file invalid: err=%v info=%v", err, info)
+	}
+
+	// 5. ListCards search by order_no, batch_note, product_name, sku_name, and #ID
+	byOrder, totalOrder, err := repo.ListCards(ctx, 0, "", "  "+orderNo+"  ", 1, 20)
+	if err != nil || totalOrder != 2 || len(byOrder) != 2 {
+		t.Fatalf("ListCards by order_no got total=%d len=%d err=%v, want 2", totalOrder, len(byOrder), err)
+	}
+	byID, totalID, err := repo.ListCards(ctx, 0, "", "#"+strconv.FormatInt(byOrder[0].ID, 10), 1, 20)
+	if err != nil || totalID != 1 || len(byID) != 1 || byID[0].ID != byOrder[0].ID {
+		t.Fatalf("ListCards by #ID got total=%d len=%d err=%v", totalID, len(byID), err)
+	}
+	byProd, totalProd, err := repo.ListCards(ctx, 0, "", prod.Name, 1, 20)
+	if err != nil || totalProd == 0 || len(byProd) == 0 {
+		t.Fatalf("ListCards by product_name got total=%d err=%v", totalProd, err)
+	}
+	byBatch, totalBatch, err := repo.ListCards(ctx, 0, "", "初始化示例库存", 1, 20)
+	if err != nil || totalBatch == 0 || len(byBatch) == 0 {
+		t.Fatalf("ListCards by batch_note got total=%d err=%v", totalBatch, err)
 	}
 }

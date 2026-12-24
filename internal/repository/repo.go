@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -483,7 +484,7 @@ func (r *Repository) ImportCards(ctx context.Context, skuID int64, items []struc
 	return imported, duplicates, nil
 }
 
-func (r *Repository) ListCards(ctx context.Context, skuID int64, status string, page, pageSize int) ([]CardKey, int, error) {
+func (r *Repository) ListCards(ctx context.Context, skuID int64, status, q string, page, pageSize int) ([]CardKey, int, error) {
 	var where []string
 	var args []any
 	if skuID > 0 {
@@ -494,23 +495,36 @@ func (r *Repository) ListCards(ctx context.Context, skuID int64, status string, 
 		where = append(where, "ck.status = ?")
 		args = append(args, status)
 	}
+	if trimmed := strings.TrimSpace(q); trimmed != "" {
+		like := "%" + trimmed + "%"
+		idStr := strings.TrimPrefix(trimmed, "#")
+		if id, err := strconv.ParseInt(idStr, 10, 64); err == nil && id > 0 {
+			where = append(where, "(COALESCE(ck.order_no, '') LIKE ? OR ck.batch_note LIKE ? OR p.name LIKE ? OR s.name LIKE ? OR ck.id = ?)")
+			args = append(args, like, like, like, like, id)
+		} else {
+			where = append(where, "(COALESCE(ck.order_no, '') LIKE ? OR ck.batch_note LIKE ? OR p.name LIKE ? OR s.name LIKE ?)")
+			args = append(args, like, like, like, like)
+		}
+	}
 	whereClause := ""
 	if len(where) > 0 {
 		whereClause = " WHERE " + strings.Join(where, " AND ")
 	}
 
+	const fromJoins = `
+		FROM card_keys ck
+		JOIN skus s ON s.id = ck.sku_id
+		JOIN products p ON p.id = s.product_id`
+
 	var total int
-	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(1) FROM card_keys ck"+whereClause, args...).Scan(&total); err != nil {
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(1)"+fromJoins+whereClause, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 
 	offset := (page - 1) * pageSize
 	query := `
 		SELECT ck.id, ck.sku_id, s.name, p.name, ck.ciphertext, ck.status, COALESCE(ck.order_no, ''),
-		       ck.batch_note, ck.sold_at, ck.created_at
-		FROM card_keys ck
-		JOIN skus s ON s.id = ck.sku_id
-		JOIN products p ON p.id = s.product_id` + whereClause + `
+		       ck.batch_note, ck.sold_at, ck.created_at` + fromJoins + whereClause + `
 		ORDER BY ck.id DESC LIMIT ? OFFSET ?`
 	args = append(args, pageSize, offset)
 
