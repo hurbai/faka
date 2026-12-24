@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, KeyRound, RefreshCw } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
+import type { AdminThemeConfig, StoreThemeId } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
-import { SaveButton } from '../components/AdminUI';
+import { SaveButton, Select, ToggleSwitch } from '../components/AdminUI';
 import { useAdminAuth } from '../components/AdminLayout';
 
 interface SiteSettingsForm {
@@ -12,11 +13,39 @@ interface SiteSettingsForm {
   contact_info: string;
 }
 
+interface ThemeSettingsForm {
+  theme: StoreThemeId;
+  allow_buyer_dark_toggle: boolean;
+}
+
+const THEME_OPTIONS: Array<{ value: StoreThemeId; label: string; description: string }> = [
+  {
+    value: 'dahui-warm',
+    label: '大灰暖羊皮纸 (dahui-warm)',
+    description: '暖羊皮纸画布 (#FAF9F5) 搭配纯白卡片、思源宋体标题与陶土微点缀，温润克制。',
+  },
+  {
+    value: 'dahui-dark',
+    label: '意式深炭夜色 (dahui-dark)',
+    description: '暖深炭画布 (#1C1B18) 搭配暖炭卡片 (#24231F) 与暖米白主按钮，夜间浏览护眼沉静。',
+  },
+  {
+    value: 'dahui-minimal',
+    label: '燕麦极简直购 (dahui-minimal)',
+    description: '柔和燕麦底色 (#F6F5F0) 搭配鼠尾草绿点缀 (#528A5B)，一屏清爽直购陈列。',
+  },
+];
+
 const EMPTY_SETTINGS: SiteSettingsForm = {
   site_name: '',
   site_subtitle: '',
   announcement: '',
   contact_info: '',
+};
+
+const EMPTY_THEME: ThemeSettingsForm = {
+  theme: 'dahui-warm',
+  allow_buyer_dark_toggle: true,
 };
 
 export const SettingsPage: React.FC = () => {
@@ -27,6 +56,11 @@ export const SettingsPage: React.FC = () => {
   const [settings, setSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
   const [initialSettings, setInitialSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Theme settings state
+  const [themeForm, setThemeForm] = useState<ThemeSettingsForm>(EMPTY_THEME);
+  const [initialThemeForm, setInitialThemeForm] = useState<ThemeSettingsForm>(EMPTY_THEME);
+  const [savingTheme, setSavingTheme] = useState(false);
 
   // Change password state
   const [oldPassword, setOldPassword] = useState('');
@@ -40,7 +74,10 @@ export const SettingsPage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiRequest<Record<string, unknown>>('/api/v1/admin/settings');
+      const [res, themeRes] = await Promise.all([
+        apiRequest<Record<string, unknown>>('/api/v1/admin/settings'),
+        apiRequest<AdminThemeConfig>('/api/v1/admin/theme'),
+      ]);
       const next: SiteSettingsForm = {
         site_name: typeof res?.site_name === 'string' ? res.site_name : '',
         site_subtitle: typeof res?.site_subtitle === 'string' ? res.site_subtitle : '',
@@ -49,8 +86,15 @@ export const SettingsPage: React.FC = () => {
       };
       setSettings(next);
       setInitialSettings(next);
+
+      const nextTheme: ThemeSettingsForm = {
+        theme: themeRes?.theme || 'dahui-warm',
+        allow_buyer_dark_toggle: Boolean(themeRes?.allow_buyer_dark_toggle),
+      };
+      setThemeForm(nextTheme);
+      setInitialThemeForm(nextTheme);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '加载站点设置失败', 'error');
+      showToast(err instanceof Error ? err.message : '加载系统设置失败', 'error');
     } finally {
       setLoading(false);
     }
@@ -64,6 +108,31 @@ export const SettingsPage: React.FC = () => {
     () => JSON.stringify(settings) !== JSON.stringify(initialSettings),
     [settings, initialSettings]
   );
+
+  const themeDirty = useMemo(
+    () => JSON.stringify(themeForm) !== JSON.stringify(initialThemeForm),
+    [themeForm, initialThemeForm]
+  );
+
+  const selectedThemeMeta =
+    THEME_OPTIONS.find((t) => t.value === themeForm.theme) || THEME_OPTIONS[0];
+
+  const handleSaveTheme = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingTheme(true);
+    try {
+      await apiRequest('/api/v1/admin/theme', {
+        method: 'PUT',
+        body: JSON.stringify(themeForm),
+      });
+      setInitialThemeForm(themeForm);
+      showToast('前台主题配置已保存并立即生效', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存主题配置失败', 'error');
+    } finally {
+      setSavingTheme(false);
+    }
+  };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -304,7 +373,82 @@ export const SettingsPage: React.FC = () => {
         </div>
       </form>
 
-      {/* 2. Change Admin Password */}
+      {/* 2. Storefront Theme Settings */}
+      <form
+        onSubmit={handleSaveTheme}
+        className="rounded-[18px] overflow-hidden"
+        style={{
+          backgroundColor: 'var(--ui-surface)',
+          border: '1px solid var(--ui-border)',
+        }}
+      >
+        <div
+          className="px-5 sm:px-6 py-4 flex items-center justify-between gap-3"
+          style={{ borderBottom: '1px solid var(--ui-border)' }}
+        >
+          <div>
+            <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+              前台主题
+            </h2>
+            <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+              选择公开商城的默认视觉主题与买家深浅色切换权限。
+            </p>
+          </div>
+          <SaveButton type="submit" dirty={themeDirty} saving={savingTheme} label="保存主题" />
+        </div>
+
+        <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+          <div
+            className="px-5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start"
+            style={{ borderColor: 'var(--ui-border)' }}
+          >
+            <label className="md:col-span-3 text-[13.5px] font-medium md:pt-2" style={{ color: 'var(--ui-fg)' }}>
+              商城默认主题
+            </label>
+            <div className="md:col-span-5 space-y-2">
+              <Select
+                ariaLabel="选择前台主题"
+                value={themeForm.theme}
+                onChange={(val) =>
+                  setThemeForm({ ...themeForm, theme: val as StoreThemeId })
+                }
+                options={THEME_OPTIONS.map((t) => ({ value: t.value, label: t.label }))}
+                className="w-full h-[38px]"
+              />
+              <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                {selectedThemeMeta.description}
+              </p>
+            </div>
+            <div className="md:col-span-4 text-[12.5px] md:pt-2" style={{ color: 'var(--ui-fg-muted)' }}>
+              所有主题均遵循大灰UI 人文克制视觉体系
+            </div>
+          </div>
+
+          <div
+            className="px-5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center"
+            style={{ borderColor: 'var(--ui-border)' }}
+          >
+            <span className="md:col-span-3 text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+              允许买家切换明暗
+            </span>
+            <div className="md:col-span-5 flex items-center gap-3">
+              <ToggleSwitch
+                checked={themeForm.allow_buyer_dark_toggle}
+                onChange={(v) => setThemeForm({ ...themeForm, allow_buyer_dark_toggle: v })}
+                label="允许买家切换明暗"
+              />
+              <span className="text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                {themeForm.allow_buyer_dark_toggle ? '已开启' : '已锁定默认主题'}
+              </span>
+            </div>
+            <div className="md:col-span-4 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+              开启后前台顶栏显示深浅色切换按钮，偏好保存在买家本地浏览器
+            </div>
+          </div>
+        </div>
+      </form>
+
+      {/* 3. Change Admin Password */}
       <form
         onSubmit={handleChangePassword}
         className="rounded-[18px] overflow-hidden"

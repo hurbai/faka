@@ -6,7 +6,6 @@ import {
   FolderTree,
   KeyRound,
   ReceiptText,
-  Palette,
   CreditCard,
   ShieldCheck,
   Settings,
@@ -64,13 +63,9 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: '交易流水',
-    items: [{ to: '/admin/orders', label: '订单流水', icon: ReceiptText }],
-  },
-  {
-    title: '外观支付',
+    title: '交易支付',
     items: [
-      { to: '/admin/theme', label: '主题外观', icon: Palette },
+      { to: '/admin/orders', label: '订单流水', icon: ReceiptText },
       { to: '/admin/payments', label: '支付配置', icon: CreditCard },
     ],
   },
