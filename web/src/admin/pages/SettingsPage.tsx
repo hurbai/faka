@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, KeyRound, RefreshCw } from 'lucide-react';
+import { Download, KeyRound, RefreshCw, Database } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import type { AdminThemeConfig, StoreThemeId } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -50,7 +50,7 @@ const EMPTY_THEME: ThemeSettingsForm = {
 
 export const SettingsPage: React.FC = () => {
   const { showToast } = useToast();
-  const { profile, refreshProfile } = useAdminAuth();
+  const { refreshProfile } = useAdminAuth();
 
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
@@ -142,21 +142,18 @@ export const SettingsPage: React.FC = () => {
     }
     setSavingSettings(true);
     try {
-      await apiRequest('/api/v1/admin/settings', {
-        method: 'PUT',
-        body: JSON.stringify({
-          site_name: settings.site_name.trim(),
-          site_subtitle: settings.site_subtitle.trim(),
-          announcement: settings.announcement.trim(),
-          contact_info: settings.contact_info.trim(),
-        }),
-      });
-      setInitialSettings({
+      const cleaned: SiteSettingsForm = {
         site_name: settings.site_name.trim(),
         site_subtitle: settings.site_subtitle.trim(),
         announcement: settings.announcement.trim(),
         contact_info: settings.contact_info.trim(),
+      };
+      await apiRequest('/api/v1/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify(cleaned),
       });
+      setSettings(cleaned);
+      setInitialSettings(cleaned);
       showToast('站点设置已保存', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : '保存站点设置失败', 'error');
@@ -242,6 +239,7 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Unified Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 min-h-[36px]">
         <h1
           className="ui-serif text-[22px] sm:text-[24px] font-semibold tracking-tight leading-tight"
@@ -253,7 +251,7 @@ export const SettingsPage: React.FC = () => {
           type="button"
           onClick={load}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer disabled:opacity-50"
           style={{
             border: '1px solid var(--ui-border-strong)',
             backgroundColor: 'var(--ui-surface)',
@@ -265,300 +263,367 @@ export const SettingsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 1. Site Settings (Three-Column Key-Value Card) */}
-      <form
-        onSubmit={handleSaveSettings}
-        className="rounded-[18px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-        }}
-      >
-        <div
-          className="px-5 sm:px-6 py-4 flex items-center justify-between gap-3"
-          style={{ borderBottom: '1px solid var(--ui-border)' }}
-        >
-          <div>
-            <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-              站点基本信息
-            </h2>
-            <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-              修改后将立即同步至前台商城顶栏、公告条与页脚联系方式。
-            </p>
-          </div>
-          <SaveButton type="submit" dirty={settingsDirty} saving={savingSettings} />
+      {/* Balanced 2-Column Responsive Layout */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Site Info + Storefront Theme */}
+        <div className="xl:col-span-7 space-y-6 min-w-0">
+          {/* 1. Site Basic Settings Card */}
+          <form
+            onSubmit={handleSaveSettings}
+            className="rounded-[16px] overflow-hidden"
+            style={{
+              backgroundColor: 'var(--ui-surface)',
+              border: '1px solid var(--ui-border-strong)',
+              boxShadow: 'var(--ui-shadow-xs)',
+            }}
+          >
+            <div
+              className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+              style={{ borderBottom: '1px solid var(--ui-border)' }}
+            >
+              <div className="min-w-0">
+                <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                  站点基本信息
+                </h2>
+                <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  同步至前台顶栏、公告条与页脚联系方式。
+                </p>
+              </div>
+              <SaveButton
+                type="submit"
+                dirty={settingsDirty}
+                saving={savingSettings}
+                className="h-[36px]"
+              />
+            </div>
+
+            <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="setting-site-name"
+                  className="text-[13.5px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  站点名称
+                </label>
+                <div className="min-w-0">
+                  <input
+                    id="setting-site-name"
+                    type="text"
+                    value={settings.site_name}
+                    onChange={(e) => setSettings({ ...settings, site_name: e.target.value })}
+                    className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                    placeholder="大灰发卡"
+                  />
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    显示在商城左上角品牌字标与浏览器标题中。
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="setting-site-subtitle"
+                  className="text-[13.5px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  站点副标题
+                </label>
+                <div className="min-w-0">
+                  <input
+                    id="setting-site-subtitle"
+                    type="text"
+                    value={settings.site_subtitle}
+                    onChange={(e) => setSettings({ ...settings, site_subtitle: e.target.value })}
+                    className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                    placeholder="轻量、高安全自动发卡平台"
+                  />
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    用于首页顶部简介与搜索引擎描述。
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="setting-announcement"
+                  className="text-[13.5px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  前台公告
+                </label>
+                <div className="min-w-0">
+                  <textarea
+                    id="setting-announcement"
+                    rows={3}
+                    value={settings.announcement}
+                    onChange={(e) => setSettings({ ...settings, announcement: e.target.value })}
+                    className="ui-input w-full px-3 py-2 text-[13.5px] resize-y"
+                    placeholder="全天 24 小时自动发卡，支付成功后自动展示卡密。"
+                  />
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    留空则自动隐藏前台顶部公告提示栏。
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="setting-contact"
+                  className="text-[13.5px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  售后联系方式
+                </label>
+                <div className="min-w-0">
+                  <input
+                    id="setting-contact"
+                    type="text"
+                    value={settings.contact_info}
+                    onChange={(e) => setSettings({ ...settings, contact_info: e.target.value })}
+                    className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                    placeholder="support@example.com / Telegram @..."
+                  />
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    展示在页脚与「联系支持」弹窗中，方便买家联系售后。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </form>
+
+          {/* 2. Storefront Theme Card */}
+          <form
+            onSubmit={handleSaveTheme}
+            className="rounded-[16px] overflow-hidden"
+            style={{
+              backgroundColor: 'var(--ui-surface)',
+              border: '1px solid var(--ui-border-strong)',
+              boxShadow: 'var(--ui-shadow-xs)',
+            }}
+          >
+            <div
+              className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+              style={{ borderBottom: '1px solid var(--ui-border)' }}
+            >
+              <div className="min-w-0">
+                <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                  前台主题
+                </h2>
+                <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  选择公开商城的默认视觉主题与深浅色切换权限。
+                </p>
+              </div>
+              <SaveButton
+                type="submit"
+                dirty={themeDirty}
+                saving={savingTheme}
+                label="保存主题"
+                className="h-[36px]"
+              />
+            </div>
+
+            <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <span className="text-[13.5px] font-medium sm:pt-2" style={{ color: 'var(--ui-fg)' }}>
+                  商城默认主题
+                </span>
+                <div className="min-w-0">
+                  <Select
+                    ariaLabel="选择前台主题"
+                    value={themeForm.theme}
+                    onChange={(val) =>
+                      setThemeForm({ ...themeForm, theme: val as StoreThemeId })
+                    }
+                    options={THEME_OPTIONS.map((t) => ({ value: t.value, label: t.label }))}
+                    className="w-full h-[38px]"
+                  />
+                  <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                    {selectedThemeMeta.description}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <span className="text-[13.5px] font-medium sm:pt-0.5" style={{ color: 'var(--ui-fg)' }}>
+                  允许买家切换明暗
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-3">
+                    <ToggleSwitch
+                      checked={themeForm.allow_buyer_dark_toggle}
+                      onChange={(v) => setThemeForm({ ...themeForm, allow_buyer_dark_toggle: v })}
+                      label="允许买家切换明暗"
+                    />
+                    <span className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                      {themeForm.allow_buyer_dark_toggle ? '已开启' : '已锁定默认主题'}
+                    </span>
+                  </div>
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    开启后前台顶栏显示深浅色切换按钮，偏好保存在买家本地浏览器。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </form>
         </div>
 
-        <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
-          <div
-            className="px-5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center"
-            style={{ borderColor: 'var(--ui-border)' }}
+        {/* Right Column: Change Password + SQLite Backup */}
+        <div className="xl:col-span-5 space-y-6 min-w-0">
+          {/* 3. Change Admin Password Card */}
+          <form
+            onSubmit={handleChangePassword}
+            className="rounded-[16px] overflow-hidden"
+            style={{
+              backgroundColor: 'var(--ui-surface)',
+              border: '1px solid var(--ui-border-strong)',
+              boxShadow: 'var(--ui-shadow-xs)',
+            }}
           >
-            <label className="md:col-span-3 text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-              站点名称
-            </label>
-            <div className="md:col-span-5">
-              <input
-                type="text"
-                value={settings.site_name}
-                onChange={(e) => setSettings({ ...settings, site_name: e.target.value })}
-                className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-                placeholder="大灰发卡"
+            <div
+              className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+              style={{ borderBottom: '1px solid var(--ui-border)' }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <KeyRound className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent)' }} />
+                <div className="min-w-0">
+                  <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                    修改管理员密码
+                  </h2>
+                  <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    建议使用 12 位以上字母、数字与符号组合。
+                  </p>
+                </div>
+              </div>
+              <SaveButton
+                type="submit"
+                dirty={pwdDirty}
+                saving={savingPwd}
+                label="更新密码"
+                savingLabel="更新中…"
+                className="h-[36px]"
               />
             </div>
-            <div className="md:col-span-4 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-              显示在商城左上角品牌字标与浏览器标题中
-            </div>
-          </div>
 
-          <div
-            className="px-5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center"
-            style={{ borderColor: 'var(--ui-border)' }}
+            <div className="p-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="pwd-old"
+                  className="block text-[13px] font-medium mb-1.5"
+                  style={{ color: 'var(--ui-fg-secondary)' }}
+                >
+                  当前密码
+                </label>
+                <input
+                  id="pwd-old"
+                  type="password"
+                  autoComplete="current-password"
+                  value={oldPassword}
+                  onChange={(e) => setOldPassword(e.target.value)}
+                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  placeholder="输入当前密码"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pwd-new"
+                  className="block text-[13px] font-medium mb-1.5"
+                  style={{ color: 'var(--ui-fg-secondary)' }}
+                >
+                  新密码（至少 8 位）
+                </label>
+                <input
+                  id="pwd-new"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  placeholder="输入新密码"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pwd-confirm"
+                  className="block text-[13px] font-medium mb-1.5"
+                  style={{ color: 'var(--ui-fg-secondary)' }}
+                >
+                  确认新密码
+                </label>
+                <input
+                  id="pwd-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  placeholder="再次输入新密码"
+                />
+              </div>
+            </div>
+          </form>
+
+          {/* 4. One-Click SQLite Backup Card */}
+          <section
+            className="rounded-[16px] overflow-hidden"
+            style={{
+              backgroundColor: 'var(--ui-surface)',
+              border: '1px solid var(--ui-border-strong)',
+              boxShadow: 'var(--ui-shadow-xs)',
+            }}
           >
-            <label className="md:col-span-3 text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-              站点副标题
-            </label>
-            <div className="md:col-span-5">
-              <input
-                type="text"
-                value={settings.site_subtitle}
-                onChange={(e) => setSettings({ ...settings, site_subtitle: e.target.value })}
-                className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-                placeholder="轻量、高安全自动发卡平台"
-              />
-            </div>
-            <div className="md:col-span-4 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-              用于首页顶部简介与 SEO 描述
-            </div>
-          </div>
-
-          <div
-            className="px-5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start"
-            style={{ borderColor: 'var(--ui-border)' }}
-          >
-            <label className="md:col-span-3 text-[13.5px] font-medium md:pt-2" style={{ color: 'var(--ui-fg)' }}>
-              前台公告
-            </label>
-            <div className="md:col-span-5">
-              <textarea
-                rows={3}
-                value={settings.announcement}
-                onChange={(e) => setSettings({ ...settings, announcement: e.target.value })}
-                className="ui-input w-full px-3 py-2 text-[13.5px] resize-y"
-                placeholder="全天 24 小时自动发卡，支付成功后自动展示卡密。"
-              />
-            </div>
-            <div className="md:col-span-4 text-[12.5px] md:pt-2" style={{ color: 'var(--ui-fg-muted)' }}>
-              留空则隐藏前台顶部公告提示栏
-            </div>
-          </div>
-
-          <div
-            className="px-5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center"
-            style={{ borderColor: 'var(--ui-border)' }}
-          >
-            <label className="md:col-span-3 text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-              售后联系方式
-            </label>
-            <div className="md:col-span-5">
-              <input
-                type="text"
-                value={settings.contact_info}
-                onChange={(e) => setSettings({ ...settings, contact_info: e.target.value })}
-                className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-                placeholder="support@example.com / Telegram @..."
-              />
-            </div>
-            <div className="md:col-span-4 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-              展示在页脚与订单详情页，方便买家联系售后
-            </div>
-          </div>
-        </div>
-      </form>
-
-      {/* 2. Storefront Theme Settings */}
-      <form
-        onSubmit={handleSaveTheme}
-        className="rounded-[18px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-        }}
-      >
-        <div
-          className="px-5 sm:px-6 py-4 flex items-center justify-between gap-3"
-          style={{ borderBottom: '1px solid var(--ui-border)' }}
-        >
-          <div>
-            <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-              前台主题
-            </h2>
-            <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-              选择公开商城的默认视觉主题与买家深浅色切换权限。
-            </p>
-          </div>
-          <SaveButton type="submit" dirty={themeDirty} saving={savingTheme} label="保存主题" />
-        </div>
-
-        <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
-          <div
-            className="px-5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-start"
-            style={{ borderColor: 'var(--ui-border)' }}
-          >
-            <label className="md:col-span-3 text-[13.5px] font-medium md:pt-2" style={{ color: 'var(--ui-fg)' }}>
-              商城默认主题
-            </label>
-            <div className="md:col-span-5 space-y-2">
-              <Select
-                ariaLabel="选择前台主题"
-                value={themeForm.theme}
-                onChange={(val) =>
-                  setThemeForm({ ...themeForm, theme: val as StoreThemeId })
-                }
-                options={THEME_OPTIONS.map((t) => ({ value: t.value, label: t.label }))}
-                className="w-full h-[38px]"
-              />
-              <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
-                {selectedThemeMeta.description}
-              </p>
-            </div>
-            <div className="md:col-span-4 text-[12.5px] md:pt-2" style={{ color: 'var(--ui-fg-muted)' }}>
-              所有主题均遵循大灰UI 人文克制视觉体系
-            </div>
-          </div>
-
-          <div
-            className="px-5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-6 items-center"
-            style={{ borderColor: 'var(--ui-border)' }}
-          >
-            <span className="md:col-span-3 text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-              允许买家切换明暗
-            </span>
-            <div className="md:col-span-5 flex items-center gap-3">
-              <ToggleSwitch
-                checked={themeForm.allow_buyer_dark_toggle}
-                onChange={(v) => setThemeForm({ ...themeForm, allow_buyer_dark_toggle: v })}
-                label="允许买家切换明暗"
-              />
-              <span className="text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
-                {themeForm.allow_buyer_dark_toggle ? '已开启' : '已锁定默认主题'}
-              </span>
-            </div>
-            <div className="md:col-span-4 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-              开启后前台顶栏显示深浅色切换按钮，偏好保存在买家本地浏览器
-            </div>
-          </div>
-        </div>
-      </form>
-
-      {/* 3. Change Admin Password */}
-      <form
-        onSubmit={handleChangePassword}
-        className="rounded-[18px] overflow-hidden"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: profile?.must_change_password
-            ? '1px solid var(--ui-warning)'
-            : '1px solid var(--ui-border)',
-        }}
-      >
-        <div
-          className="px-5 sm:px-6 py-4 flex items-center justify-between gap-3"
-          style={{ borderBottom: '1px solid var(--ui-border)' }}
-        >
-          <div className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4" style={{ color: 'var(--ui-accent)' }} />
-            <div>
+            <div
+              className="px-5 py-4 flex items-center gap-2"
+              style={{ borderBottom: '1px solid var(--ui-border)' }}
+            >
+              <Database className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-muted)' }} />
               <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-                修改管理员密码
+                数据库一键备份
               </h2>
-              <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                建议使用 12 位以上字母、数字与符号组合。
-              </p>
             </div>
-          </div>
-          <SaveButton
-            type="submit"
-            dirty={pwdDirty}
-            saving={savingPwd}
-            label="更新密码"
-            savingLabel="更新中…"
-          />
-        </div>
 
-        <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              当前密码
-            </label>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={oldPassword}
-              onChange={(e) => setOldPassword(e.target.value)}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-              placeholder="输入当前密码"
-            />
-          </div>
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              新密码（至少 8 位）
-            </label>
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-              placeholder="输入新密码"
-            />
-          </div>
-          <div>
-            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              确认新密码
-            </label>
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
-              placeholder="再次输入新密码"
-            />
-          </div>
+            <div className="p-5 space-y-4">
+              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                后端通过 SQLite <code className="ui-mono">VACUUM INTO</code> 生成一致性热备份文件，包含全部商品、订单、配置与加密卡密（不含主密钥环境变量，请另行妥善保管{' '}
+                <code className="ui-mono">FAKA_CARD_KEY</code>）。
+              </p>
+              <button
+                type="button"
+                disabled={downloadingBackup}
+                onClick={handleDownloadBackup}
+                className="inline-flex items-center justify-center gap-2 h-[36px] px-4 rounded-[10px] text-[13px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--ui-primary)',
+                  color: 'var(--ui-fg-on-primary)',
+                }}
+              >
+                <Download className="w-4 h-4" />
+                {downloadingBackup ? '正在打包备份…' : '下载 SQLite 备份'}
+              </button>
+            </div>
+          </section>
         </div>
-      </form>
-
-      {/* 3. One-Click SQLite Backup */}
-      <section
-        className="rounded-[18px] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-        }}
-      >
-        <div className="max-w-[620px]">
-          <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-            数据库一键备份
-          </h2>
-          <p className="text-[13px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
-            后端使用 SQLite <code className="ui-mono">VACUUM INTO</code> 生成一致性热备份文件，包含全部商品、订单、配置与加密卡密（不含主密钥环境变量，请另行妥善保管 <code className="ui-mono">FAKA_MASTER_KEY</code>）。
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={downloadingBackup}
-          onClick={handleDownloadBackup}
-          className="inline-flex items-center gap-2 h-[38px] px-4 rounded-[10px] text-[13.5px] font-medium cursor-pointer disabled:opacity-50"
-          style={{
-            backgroundColor: 'var(--ui-primary)',
-            color: 'var(--ui-fg-on-primary)',
-          }}
-        >
-          <Download className="w-4 h-4" />
-          {downloadingBackup ? '正在打包备份…' : '下载 SQLite 备份'}
-        </button>
-      </section>
+      </div>
     </div>
   );
 };
