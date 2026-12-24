@@ -263,12 +263,10 @@ export const SettingsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Balanced 2-Column Responsive Layout */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Site Info + Storefront Theme */}
-        <div className="xl:col-span-7 space-y-6 min-w-0">
-          {/* 1. Site Basic Settings Card */}
-          <form
+      {/* Single-Column Stacked Cards inside centered max-w-[980px] workspace */}
+      <div className="space-y-6">
+        {/* 1. Site Basic Settings Card */}
+        <form
             onSubmit={handleSaveSettings}
             className="rounded-[16px] overflow-hidden"
             style={{
@@ -299,7 +297,7 @@ export const SettingsPage: React.FC = () => {
 
             <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
               <div
-                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
@@ -325,7 +323,7 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
@@ -351,7 +349,7 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
@@ -377,7 +375,7 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <label
@@ -404,8 +402,8 @@ export const SettingsPage: React.FC = () => {
             </div>
           </form>
 
-          {/* 2. Storefront Theme Card */}
-          <form
+        {/* 2. Storefront Theme Card */}
+        <form
             onSubmit={handleSaveTheme}
             className="rounded-[16px] overflow-hidden"
             style={{
@@ -437,7 +435,7 @@ export const SettingsPage: React.FC = () => {
 
             <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
               <div
-                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <span className="text-[13.5px] font-medium sm:pt-2" style={{ color: 'var(--ui-fg)' }}>
@@ -460,7 +458,7 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               <div
-                className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-start py-4 px-5"
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <span className="text-[13.5px] font-medium sm:pt-0.5" style={{ color: 'var(--ui-fg)' }}>
@@ -484,12 +482,9 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
           </form>
-        </div>
 
-        {/* Right Column: Change Password + SQLite Backup */}
-        <div className="xl:col-span-5 space-y-6 min-w-0">
-          {/* 3. Change Admin Password Card */}
-          <form
+        {/* 3. Change Admin Password Card */}
+        <form
             onSubmit={handleChangePassword}
             className="rounded-[16px] overflow-hidden"
             style={{
@@ -523,12 +518,15 @@ export const SettingsPage: React.FC = () => {
               />
             </div>
 
-            <div className="p-5 space-y-4">
-              <div>
+            <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-center py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
                 <label
                   htmlFor="pwd-old"
-                  className="block text-[13px] font-medium mb-1.5"
-                  style={{ color: 'var(--ui-fg-secondary)' }}
+                  className="text-[13.5px] font-medium"
+                  style={{ color: 'var(--ui-fg)' }}
                 >
                   当前密码
                 </label>
@@ -543,11 +541,14 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
 
-              <div>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-center py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
                 <label
                   htmlFor="pwd-new"
-                  className="block text-[13px] font-medium mb-1.5"
-                  style={{ color: 'var(--ui-fg-secondary)' }}
+                  className="text-[13.5px] font-medium"
+                  style={{ color: 'var(--ui-fg)' }}
                 >
                   新密码（至少 8 位）
                 </label>
@@ -562,11 +563,14 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
 
-              <div>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-2 sm:gap-5 items-center py-4 px-5"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
                 <label
                   htmlFor="pwd-confirm"
-                  className="block text-[13px] font-medium mb-1.5"
-                  style={{ color: 'var(--ui-fg-secondary)' }}
+                  className="text-[13.5px] font-medium"
+                  style={{ color: 'var(--ui-fg)' }}
                 >
                   确认新密码
                 </label>
@@ -583,8 +587,8 @@ export const SettingsPage: React.FC = () => {
             </div>
           </form>
 
-          {/* 4. One-Click SQLite Backup Card */}
-          <section
+        {/* 4. One-Click SQLite Backup Card */}
+        <section
             className="rounded-[16px] overflow-hidden"
             style={{
               backgroundColor: 'var(--ui-surface)',
@@ -592,26 +596,24 @@ export const SettingsPage: React.FC = () => {
               boxShadow: 'var(--ui-shadow-xs)',
             }}
           >
-            <div
-              className="px-5 py-4 flex items-center gap-2"
-              style={{ borderBottom: '1px solid var(--ui-border)' }}
-            >
-              <Database className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-muted)' }} />
-              <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-                数据库一键备份
-              </h2>
-            </div>
-
-            <div className="p-5 space-y-4">
-              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
-                后端通过 SQLite <code className="ui-mono">VACUUM INTO</code> 生成一致性热备份文件，包含全部商品、订单、配置与加密卡密（不含主密钥环境变量，请另行妥善保管{' '}
-                <code className="ui-mono">FAKA_CARD_KEY</code>）。
-              </p>
+            <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <Database className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-muted)' }} />
+                  <h2 className="ui-serif text-[17px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                    数据库一键备份
+                  </h2>
+                </div>
+                <p className="text-[13px] leading-relaxed mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  后端通过 SQLite <code className="ui-mono">VACUUM INTO</code> 生成一致性热备份文件，包含全部商品、订单、配置与加密卡密（不含主密钥环境变量，请另行妥善保管{' '}
+                  <code className="ui-mono">FAKA_CARD_KEY</code>）。
+                </p>
+              </div>
               <button
                 type="button"
                 disabled={downloadingBackup}
                 onClick={handleDownloadBackup}
-                className="inline-flex items-center justify-center gap-2 h-[36px] px-4 rounded-[10px] text-[13px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 h-[36px] px-4 rounded-[10px] text-[13px] font-medium shrink-0 transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
                 style={{
                   backgroundColor: 'var(--ui-primary)',
                   color: 'var(--ui-fg-on-primary)',
@@ -622,7 +624,6 @@ export const SettingsPage: React.FC = () => {
               </button>
             </div>
           </section>
-        </div>
       </div>
     </div>
   );

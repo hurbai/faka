@@ -78,16 +78,8 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-function findBreadcrumb(pathname: string): { group: string; page: string } {
-  for (const g of NAV_GROUPS) {
-    for (const item of g.items) {
-      if (item.end ? pathname === item.to || pathname === `${item.to}/` : pathname.startsWith(item.to)) {
-        return { group: g.title, page: item.label };
-      }
-    }
-  }
-  return { group: '运营概览', page: '数据总览' };
-}
+function noop() {}
+void noop;
 
 export const AdminLayout: React.FC = () => {
   const navigate = useNavigate();
@@ -172,7 +164,6 @@ export const AdminLayout: React.FC = () => {
     return null;
   }
 
-  const crumb = findBreadcrumb(location.pathname);
   const avatarChar = (profile.username || 'A').slice(0, 1).toUpperCase();
 
   const renderSidebarContent = (isMobileDrawer: boolean) => {
@@ -281,10 +272,10 @@ export const AdminLayout: React.FC = () => {
           </a>
         </div>
 
-        {/* Segment 5: Sole bottom divider + minimal account bar */}
+        {/* Segment 5: Sole bottom divider + minimal account bar + theme toggle */}
         <div
           className={`py-3 flex items-center ${
-            isNarrow ? 'px-2 justify-center' : 'px-3.5 justify-between'
+            isNarrow ? 'px-2 flex-col gap-2 justify-center' : 'px-3.5 justify-between gap-2'
           }`}
           style={{ borderTop: '1px solid var(--ui-border)' }}
         >
@@ -304,16 +295,28 @@ export const AdminLayout: React.FC = () => {
               </span>
             </div>
           )}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-7 h-7 rounded-[8px] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-            style={{ color: 'var(--ui-fg-muted)' }}
-            title="退出登录"
-            aria-label="退出登录"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          <div className={`flex items-center ${isNarrow ? 'flex-col gap-1.5' : 'gap-1'} shrink-0`}>
+            <button
+              type="button"
+              onClick={() => setIsDark((d) => !d)}
+              className="w-7 h-7 rounded-[8px] flex items-center justify-center transition-colors shrink-0 cursor-pointer hover:bg-[var(--ui-sidebar-hover)]"
+              style={{ color: 'var(--ui-fg-muted)' }}
+              title={isDark ? '切换浅色模式' : '切换深色模式'}
+              aria-label={isDark ? '切换浅色模式' : '切换深色模式'}
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-7 h-7 rounded-[8px] flex items-center justify-center transition-colors shrink-0 cursor-pointer hover:bg-[var(--ui-sidebar-hover)]"
+              style={{ color: 'var(--ui-fg-muted)' }}
+              title="退出登录"
+              aria-label="退出登录"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -360,11 +363,11 @@ export const AdminLayout: React.FC = () => {
           </div>
         )}
 
-        {/* Right Full-Width Fluid Workspace */}
+        {/* Right Workspace with Centered Comfortable Column */}
         <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-          {/* Minimal Sticky Topbar */}
+          {/* Mobile-only Compact Topbar */}
           <header
-            className="h-[56px] sticky top-0 z-20 px-4 sm:px-6 lg:px-9 flex items-center justify-between gap-3 backdrop-blur-sm"
+            className="md:hidden h-[56px] sticky top-0 z-20 px-4 flex items-center justify-between gap-3 backdrop-blur-sm"
             style={{
               backgroundColor: 'var(--ui-surface-overlay)',
               borderBottom: '1px solid var(--ui-border)',
@@ -374,7 +377,7 @@ export const AdminLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="md:hidden w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 cursor-pointer"
                 style={{
                   border: '1px solid var(--ui-border-strong)',
                   backgroundColor: 'var(--ui-surface)',
@@ -384,36 +387,30 @@ export const AdminLayout: React.FC = () => {
               >
                 <Menu className="w-4 h-4" />
               </button>
-              <div className="flex items-center gap-2 text-[13px] truncate">
-                <span style={{ color: 'var(--ui-fg-muted)' }}>{crumb.group}</span>
-                <span style={{ color: 'var(--ui-fg-faint)' }}>/</span>
-                <span className="font-medium truncate" style={{ color: 'var(--ui-fg)' }}>
-                  {crumb.page}
-                </span>
-              </div>
+              <BrandLogo name="大灰发卡" size="sm" />
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsDark((d) => !d)}
-                className="w-8 h-8 rounded-[10px] flex items-center justify-center transition-colors cursor-pointer"
-                style={{
-                  border: '1px solid var(--ui-border-strong)',
-                  backgroundColor: 'var(--ui-surface)',
-                  color: 'var(--ui-fg-secondary)',
-                }}
-                title={isDark ? '切换浅色模式' : '切换深色模式'}
-                aria-label={isDark ? '切换浅色模式' : '切换深色模式'}
-              >
-                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsDark((d) => !d)}
+              className="w-8 h-8 rounded-[10px] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+              style={{
+                border: '1px solid var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-surface)',
+                color: 'var(--ui-fg-secondary)',
+              }}
+              title={isDark ? '切换浅色模式' : '切换深色模式'}
+              aria-label={isDark ? '切换浅色模式' : '切换深色模式'}
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
           </header>
 
-          {/* Main Workspace Content (100% fluid width, no 1160px cap) */}
-          <main className="flex-1 w-full px-4 sm:px-6 lg:px-9 py-6 sm:py-7 min-w-0">
-            <Outlet />
+          {/* Centered Comfortable Content Column (max-w-[980px]) */}
+          <main className="flex-1 w-full min-w-0">
+            <div className="w-full max-w-[980px] mx-auto px-4 sm:px-8 py-6 sm:py-10">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>
