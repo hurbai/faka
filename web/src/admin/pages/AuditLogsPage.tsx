@@ -62,15 +62,13 @@ export const AuditLogsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="ui-serif text-[24px] sm:text-[26px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-            审计日志
-          </h1>
-          <p className="text-[13px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
-            只读安全审计台账，完整记录登录、卡密明文查看、作废、补单及数据备份等敏感操作。
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 min-h-[36px]">
+        <h1
+          className="ui-serif text-[22px] sm:text-[24px] font-semibold tracking-tight leading-tight"
+          style={{ color: 'var(--ui-fg)' }}
+        >
+          审计日志
+        </h1>
         <button
           type="button"
           onClick={load}

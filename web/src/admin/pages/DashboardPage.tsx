@@ -57,8 +57,11 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="ui-serif text-[24px] sm:text-[26px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+      <div className="flex flex-wrap items-center justify-between gap-3 min-h-[36px]">
+        <h1
+          className="ui-serif text-[22px] sm:text-[24px] font-semibold tracking-tight leading-tight"
+          style={{ color: 'var(--ui-fg)' }}
+        >
           数据总览
         </h1>
         <div className="flex items-center gap-2">
