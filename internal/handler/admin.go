@@ -657,9 +657,9 @@ func (h *AdminHandler) UpdateTheme(c *gin.Context) {
 	theme := strings.TrimSpace(req.Theme)
 	mode := strings.ToLower(strings.TrimSpace(req.DefaultColorMode))
 
-	// Backward compatibility: legacy dahui-dark maps to dahui-warm + dark
-	if theme == "dahui-dark" {
-		theme = "dahui-warm"
+	// Backward compatibility: legacy faka-dark maps to faka-warm + dark
+	if theme == "faka-dark" {
+		theme = "faka-warm"
 		if mode == "" {
 			mode = "dark"
 		}

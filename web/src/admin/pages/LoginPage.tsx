@@ -70,7 +70,7 @@ export const LoginPage: React.FC = () => {
     >
       <div className="flex items-center justify-between max-w-full">
         <a href="/" className="inline-flex items-center">
-          <BrandLogo name="大灰发卡" size="md" />
+          <BrandLogo name="Faka" size="md" />
         </a>
         <button
           type="button"
@@ -172,7 +172,7 @@ export const LoginPage: React.FC = () => {
       </div>
 
       <div className="text-center text-[12px]" style={{ color: 'var(--ui-fg-faint)' }}>
-        大灰发卡 · 轻量化安全自动发卡系统
+        Faka · 轻量化安全自动发卡系统
       </div>
     </div>
   );

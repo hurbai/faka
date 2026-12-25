@@ -135,11 +135,11 @@ interface StoreContextValue {
 }
 
 const DEFAULT_CONFIG: SiteConfig = {
-  site_name: '大灰发卡',
+  site_name: 'Faka',
   site_subtitle: '轻量、高安全自动发卡平台',
   announcement: '',
   contact_info: '',
-  theme: 'dahui-warm',
+  theme: 'faka-warm',
   default_color_mode: 'light',
   allow_buyer_dark_toggle: true,
   payment_channels: [],
@@ -148,7 +148,7 @@ const DEFAULT_CONFIG: SiteConfig = {
 const StoreContext = createContext<StoreContextValue>({
   siteConfig: DEFAULT_CONFIG,
   loadingConfig: true,
-  themeId: 'dahui-warm',
+  themeId: 'faka-warm',
   colorMode: 'light',
   allowDarkToggle: true,
   toggleColorMode: () => {},

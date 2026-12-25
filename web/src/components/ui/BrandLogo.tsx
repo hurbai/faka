@@ -7,7 +7,7 @@ interface BrandLogoProps {
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
-  name = '大灰发卡',
+  name = 'Faka',
   size = 'md',
   showText = true,
 }) => {

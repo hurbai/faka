@@ -27,14 +27,14 @@ type ThemeOption struct {
 
 var AvailableThemes = []ThemeOption{
 	{
-		ID:          "dahui-warm",
+		ID:          "faka-warm",
 		Name:        "卡片网格",
 		Subtitle:    "经典卡片网格风",
 		Description: "三列暖羊皮纸商品卡片网格，支持封面图与矿物粉彩插画，兼顾深浅双色模式。",
 		DefaultMode: "light",
 	},
 	{
-		ID:          "dahui-minimal",
+		ID:          "faka-minimal",
 		Name:        "极简列表",
 		Subtitle:    "紧凑台账列表风",
 		Description: "单列清爽商品列表，点击直达详情选购，同样支持深浅双色模式。",
@@ -43,7 +43,7 @@ var AvailableThemes = []ThemeOption{
 }
 
 // ResolveThemeSettings returns normalized (theme, defaultColorMode) from site_settings.
-// Backward compatibility: legacy "dahui-dark" maps to ("dahui-warm", "dark") unless default_color_mode is explicitly set.
+// Backward compatibility: legacy "faka-dark" maps to ("faka-warm", "dark") unless default_color_mode is explicitly set.
 func ResolveThemeSettings(settings map[string]string) (string, string) {
 	rawTheme := strings.TrimSpace(settings["theme"])
 	if rawTheme == "" {
@@ -51,17 +51,17 @@ func ResolveThemeSettings(settings map[string]string) (string, string) {
 	}
 	rawMode := strings.ToLower(strings.TrimSpace(settings["default_color_mode"]))
 
-	theme := "dahui-warm"
+	theme := "faka-warm"
 	mode := "light"
 
 	switch rawTheme {
-	case "dahui-minimal":
-		theme = "dahui-minimal"
-	case "dahui-dark":
-		theme = "dahui-warm"
+	case "faka-minimal":
+		theme = "faka-minimal"
+	case "faka-dark":
+		theme = "faka-warm"
 		mode = "dark"
 	default:
-		theme = "dahui-warm"
+		theme = "faka-warm"
 	}
 
 	if rawMode == "light" || rawMode == "dark" {

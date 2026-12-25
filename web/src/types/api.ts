@@ -4,7 +4,7 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
-export type StoreThemeId = 'dahui-warm' | 'dahui-minimal';
+export type StoreThemeId = 'faka-warm' | 'faka-minimal';
 export type ColorMode = 'light' | 'dark';
 
 export interface PaymentChannelInfo {

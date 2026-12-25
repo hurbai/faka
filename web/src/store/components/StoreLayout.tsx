@@ -14,7 +14,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
   const [contactOpen, setContactOpen] = useState(false);
   const [copiedContact, setCopiedContact] = useState(false);
 
-  const siteName = siteConfig?.site_name || '大灰发卡';
+  const siteName = siteConfig?.site_name || 'Faka';
   const contactInfo = (siteConfig?.contact_info || '').trim();
 
   const handleCopyContact = async () => {
@@ -176,7 +176,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
         </div>
       </footer>
 
-      {/* Contact Support Modal (Shared Dahui-UI Portal Modal) */}
+      {/* Contact Support Modal (Shared Faka UI Portal Modal) */}
       <Modal
         open={contactOpen}
         onClose={() => setContactOpen(false)}

@@ -152,7 +152,7 @@ export const OrderPage: React.FC = () => {
 
   // Update document title & description
   useEffect(() => {
-    const siteName = siteConfig?.site_name || '大灰发卡';
+    const siteName = siteConfig?.site_name || 'Faka';
     setPageMeta(`订单详情 - ${siteName}`, `${siteName} 订单支付与卡密交付页面。`);
   }, [siteConfig?.site_name]);
 

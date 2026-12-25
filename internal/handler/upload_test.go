@@ -369,7 +369,7 @@ func TestAdminEmailConfigEncryptionAndPasswordPreservation(t *testing.T) {
 		"username":   "noreply@example.com",
 		"password":   secretPwd,
 		"from_email": "noreply@example.com",
-		"from_name":  "大灰发卡",
+		"from_name":  "Faka",
 		"tls_mode":   "ssl",
 	})
 	if putRec.Code != http.StatusOK {
@@ -419,7 +419,7 @@ func TestAdminEmailConfigEncryptionAndPasswordPreservation(t *testing.T) {
 		"username":   "noreply@example.com",
 		"password":   "",
 		"from_email": "noreply@example.com",
-		"from_name":  "大灰发卡",
+		"from_name":  "Faka",
 		"tls_mode":   "starttls",
 	})
 	if putRec2.Code != http.StatusOK {

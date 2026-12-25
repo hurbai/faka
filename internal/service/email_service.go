@@ -167,7 +167,7 @@ func (s *EmailService) loadMailerConfig(ctx context.Context) (mailer.Config, str
 
 	siteName := strings.TrimSpace(settings["site_name"])
 	if siteName == "" {
-		siteName = "大灰发卡"
+		siteName = "Faka"
 	}
 	if strings.TrimSpace(cfg.FromName) == "" {
 		cfg.FromName = siteName

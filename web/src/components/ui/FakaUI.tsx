@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './Toast';
 
-/* ---------- Unified Dahui-UI Button ---------- */
+/* ---------- Unified Faka UI Button ---------- */
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
@@ -326,7 +326,7 @@ export function SegmentedTabs<T extends string = string>({
   );
 }
 
-/* ---------- Custom Dahui-UI Select (Headless UI Listbox) ---------- */
+/* ---------- Custom Faka UI Select (Headless UI Listbox) ---------- */
 export interface SelectOption {
   value: string;
   label: string;

@@ -121,7 +121,7 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	baseURL := resolveBaseURL(h.cfg, c.Request)
 
 	settings, _ := h.repo.GetAllSettings(ctx)
-	siteName := defaultStr(settings["site_name"], "大灰发卡")
+	siteName := defaultStr(settings["site_name"], "Faka")
 	siteSubtitle := strings.TrimSpace(settings["site_subtitle"])
 	seoKeywords := strings.TrimSpace(settings["seo_keywords"])
 

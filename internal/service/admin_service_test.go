@@ -72,19 +72,19 @@ func TestAdminService_ListCardsMaskedSearchByCardKey(t *testing.T) {
 
 func TestResolveThemeSettings(t *testing.T) {
 	// Default empty
-	if th, mode := ResolveThemeSettings(map[string]string{}); th != "dahui-warm" || mode != "light" {
-		t.Fatalf("empty settings got (%q, %q), want (dahui-warm, light)", th, mode)
+	if th, mode := ResolveThemeSettings(map[string]string{}); th != "faka-warm" || mode != "light" {
+		t.Fatalf("empty settings got (%q, %q), want (faka-warm, light)", th, mode)
 	}
-	// Legacy dahui-dark without explicit default_color_mode -> dahui-warm + dark
-	if th, mode := ResolveThemeSettings(map[string]string{"theme": "dahui-dark"}); th != "dahui-warm" || mode != "dark" {
-		t.Fatalf("legacy dahui-dark got (%q, %q), want (dahui-warm, dark)", th, mode)
+	// Legacy faka-dark without explicit default_color_mode -> faka-warm + dark
+	if th, mode := ResolveThemeSettings(map[string]string{"theme": "faka-dark"}); th != "faka-warm" || mode != "dark" {
+		t.Fatalf("legacy faka-dark got (%q, %q), want (faka-warm, dark)", th, mode)
 	}
-	// Legacy dahui-dark with explicit light -> dahui-warm + light
-	if th, mode := ResolveThemeSettings(map[string]string{"theme": "dahui-dark", "default_color_mode": "light"}); th != "dahui-warm" || mode != "light" {
-		t.Fatalf("legacy dahui-dark + light got (%q, %q), want (dahui-warm, light)", th, mode)
+	// Legacy faka-dark with explicit light -> faka-warm + light
+	if th, mode := ResolveThemeSettings(map[string]string{"theme": "faka-dark", "default_color_mode": "light"}); th != "faka-warm" || mode != "light" {
+		t.Fatalf("legacy faka-dark + light got (%q, %q), want (faka-warm, light)", th, mode)
 	}
-	// dahui-minimal + dark
-	if th, mode := ResolveThemeSettings(map[string]string{"theme": "dahui-minimal", "default_color_mode": "dark"}); th != "dahui-minimal" || mode != "dark" {
-		t.Fatalf("dahui-minimal + dark got (%q, %q), want (dahui-minimal, dark)", th, mode)
+	// faka-minimal + dark
+	if th, mode := ResolveThemeSettings(map[string]string{"theme": "faka-minimal", "default_color_mode": "dark"}); th != "faka-minimal" || mode != "dark" {
+		t.Fatalf("faka-minimal + dark got (%q, %q), want (faka-minimal, dark)", th, mode)
 	}
 }

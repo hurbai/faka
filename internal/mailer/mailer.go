@@ -182,9 +182,9 @@ func SendHTML(ctx context.Context, cfg Config, to, subject, htmlBody string) err
 	return nil
 }
 
-// RenderCardDeliveryHTML renders a Dahui-UI warm parchment HTML email with strictly HTML-escaped fields.
+// RenderCardDeliveryHTML renders a Faka UI warm parchment HTML email with strictly HTML-escaped fields.
 func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
-	siteName := html.EscapeString(defaultStr(data.SiteName, "大灰发卡"))
+	siteName := html.EscapeString(defaultStr(data.SiteName, "Faka"))
 	orderNo := html.EscapeString(data.OrderNo)
 	prodTitle := html.EscapeString(data.ProductName)
 	if strings.TrimSpace(data.SKUName) != "" {
@@ -248,9 +248,9 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
 </html>`, siteName, orderNo, prodTitle, data.Quantity, amount, cardsBuf.String(), footerContact)
 }
 
-// RenderTestEmailHTML renders a Dahui-UI warm parchment test email.
+// RenderTestEmailHTML renders a Faka UI warm parchment test email.
 func RenderTestEmailHTML(siteName string) string {
-	safeSite := html.EscapeString(defaultStr(siteName, "大灰发卡"))
+	safeSite := html.EscapeString(defaultStr(siteName, "Faka"))
 	return fmt.Sprintf(`<!DOCTYPE html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"></head>

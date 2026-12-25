@@ -143,7 +143,7 @@ export const QueryPage: React.FC = () => {
   };
 
   useEffect(() => {
-    const siteName = siteConfig?.site_name || '大灰发卡';
+    const siteName = siteConfig?.site_name || 'Faka';
     setPageMeta(
       `订单查询 - ${siteName}`,
       `凭订单号或下单邮箱与查单密码，在 ${siteName} 安全查询订单状态并提取卡密。`

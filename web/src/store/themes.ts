@@ -8,14 +8,14 @@ export interface StoreThemeDefinition {
 }
 
 export const STORE_THEMES: Record<StoreThemeId, StoreThemeDefinition> = {
-  'dahui-warm': {
-    id: 'dahui-warm',
+  'faka-warm': {
+    id: 'faka-warm',
     name: '卡片网格',
     subtitle: '三列暖羊皮纸商品卡片网格，支持深浅双色模式',
     layoutMode: 'grid',
   },
-  'dahui-minimal': {
-    id: 'dahui-minimal',
+  'faka-minimal': {
+    id: 'faka-minimal',
     name: '极简列表',
     subtitle: '单列清爽商品列表，点击直达详情选购，支持深浅双色模式',
     layoutMode: 'compact-list',
@@ -25,23 +25,23 @@ export const STORE_THEMES: Record<StoreThemeId, StoreThemeDefinition> = {
 const BUYER_MODE_STORAGE_KEY = 'faka_buyer_color_mode';
 
 export function normalizeThemeId(theme?: string | null): StoreThemeId {
-  if (theme === 'dahui-minimal') {
-    return 'dahui-minimal';
+  if (theme === 'faka-minimal') {
+    return 'faka-minimal';
   }
-  return 'dahui-warm';
+  return 'faka-warm';
 }
 
 /**
  * Normalizes theme + default_color_mode, including backward compatibility
- * for legacy `'dahui-dark'` values (-> `'dahui-warm'` + `'dark'`).
+ * for legacy `'faka-dark'` values (-> `'faka-warm'` + `'dark'`).
  */
 export function normalizeThemeAndMode(
   theme?: string | null,
   defaultColorMode?: string | null
 ): { themeId: StoreThemeId; defaultColorMode: ColorMode } {
-  if (theme === 'dahui-dark') {
+  if (theme === 'faka-dark') {
     return {
-      themeId: 'dahui-warm',
+      themeId: 'faka-warm',
       defaultColorMode: defaultColorMode === 'light' ? 'light' : 'dark',
     };
   }
@@ -83,7 +83,7 @@ export function resolveColorMode(
 }
 
 /**
- * Applies the active layout theme preset (`dahui-warm` | `dahui-minimal`)
+ * Applies the active layout theme preset (`faka-warm` | `faka-minimal`)
  * and color mode (`light` | `dark`) to document.documentElement.
  */
 export function applyStoreTheme(

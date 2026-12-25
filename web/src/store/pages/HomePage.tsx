@@ -100,7 +100,7 @@ export const HomePage: React.FC = () => {
   }, [fetchProducts]);
 
   useEffect(() => {
-    const siteName = siteConfig?.site_name || '大灰发卡';
+    const siteName = siteConfig?.site_name || 'Faka';
     const siteSubtitle = siteConfig?.site_subtitle?.trim();
     setPageMeta(
       siteSubtitle ? `${siteName} · ${siteSubtitle}` : siteName,
@@ -108,7 +108,7 @@ export const HomePage: React.FC = () => {
     );
   }, [siteConfig?.site_name, siteConfig?.site_subtitle]);
 
-  const isMinimalTheme = themeId === 'dahui-minimal';
+  const isMinimalTheme = themeId === 'faka-minimal';
   const announcement = (siteConfig?.announcement || '').trim();
 
   return (
@@ -259,7 +259,7 @@ export const HomePage: React.FC = () => {
           )}
         </div>
       ) : isMinimalTheme ? (
-        /* Theme 3: dahui-minimal — Oatmeal & Sage Ultra-Clean Compact List */
+        /* Theme 2: faka-minimal — Oatmeal & Sage Ultra-Clean Compact List */
         <section
           className="rounded-[20px] overflow-hidden divide-y divide-[var(--ui-border)]"
           style={{
@@ -385,7 +385,7 @@ export const HomePage: React.FC = () => {
           })}
         </section>
       ) : (
-        /* Theme 1 & 2: dahui-warm / dahui-dark — Mineral Pastel Card Grid */
+        /* Theme 1: faka-warm — Mineral Pastel Card Grid */
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {products.map((product) => {
             const { minPrice, maxPrice, originalMin, totalStock } =

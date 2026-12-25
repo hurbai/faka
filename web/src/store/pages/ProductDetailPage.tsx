@@ -229,7 +229,7 @@ export const ProductDetailPage: React.FC = () => {
   }, [slug]);
 
   useEffect(() => {
-    const siteName = siteConfig?.site_name || '大灰发卡';
+    const siteName = siteConfig?.site_name || 'Faka';
     if (product?.name) {
       setPageMeta(
         `${product.name} - ${siteName}`,

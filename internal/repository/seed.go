@@ -32,12 +32,12 @@ func (r *Repository) Seed(ctx context.Context, cipher *security.Cipher) error {
 
 	// 2. Default site settings
 	defaultSettings := map[string]string{
-		"site_name":               "大灰发卡",
+		"site_name":               "Faka",
 		"site_subtitle":           "轻量、高安全自动发卡平台",
 		"announcement":            "全天 24 小时自动发卡，支付成功后自动展示卡密。请妥善保管订单号与查询密码。",
 		"contact_info":            "support@example.com",
 		"seo_keywords":            "自动发卡,数字商品,卡密商城",
-		"theme":                   "dahui-warm",
+		"theme":                   "faka-warm",
 		"default_color_mode":      "light",
 		"allow_buyer_dark_toggle": "true",
 	}

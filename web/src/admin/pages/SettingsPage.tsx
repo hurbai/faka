@@ -17,7 +17,7 @@ interface SiteSettingsForm {
 }
 
 interface ThemeSettingsForm {
-  theme: 'dahui-warm' | 'dahui-minimal';
+  theme: 'faka-warm' | 'faka-minimal';
   default_color_mode: 'light' | 'dark';
   allow_buyer_dark_toggle: boolean;
 }
@@ -48,17 +48,17 @@ const TLS_MODE_OPTIONS = [
 ];
 
 const THEME_OPTIONS: Array<{
-  value: 'dahui-warm' | 'dahui-minimal';
+  value: 'faka-warm' | 'faka-minimal';
   label: string;
   description: string;
 }> = [
   {
-    value: 'dahui-warm',
+    value: 'faka-warm',
     label: '卡片网格',
     description: '三列暖羊皮纸商品卡片网格，支持封面图与矿物粉彩插画，兼顾深浅双色模式。',
   },
   {
-    value: 'dahui-minimal',
+    value: 'faka-minimal',
     label: '极简列表',
     description: '单列清爽商品列表，点击直达详情选购，同样支持深浅双色模式。',
   },
@@ -78,7 +78,7 @@ const EMPTY_SETTINGS: SiteSettingsForm = {
 };
 
 const EMPTY_THEME: ThemeSettingsForm = {
-  theme: 'dahui-warm',
+  theme: 'faka-warm',
   default_color_mode: 'light',
   allow_buyer_dark_toggle: true,
 };
@@ -140,10 +140,10 @@ export const SettingsPage: React.FC = () => {
       setInitialSettings(next);
 
       const rawTheme = String(themeRes?.theme || '');
-      const normalizedTheme: 'dahui-warm' | 'dahui-minimal' =
-        rawTheme === 'dahui-minimal' ? 'dahui-minimal' : 'dahui-warm';
+      const normalizedTheme: 'faka-warm' | 'faka-minimal' =
+        rawTheme === 'faka-minimal' ? 'faka-minimal' : 'faka-warm';
       const normalizedMode: 'light' | 'dark' =
-        themeRes?.default_color_mode === 'dark' || rawTheme === 'dahui-dark' ? 'dark' : 'light';
+        themeRes?.default_color_mode === 'dark' || rawTheme === 'faka-dark' ? 'dark' : 'light';
 
       const nextTheme: ThemeSettingsForm = {
         theme: normalizedTheme,
@@ -455,7 +455,7 @@ export const SettingsPage: React.FC = () => {
                     value={settings.site_name}
                     onChange={(e) => setSettings({ ...settings, site_name: e.target.value })}
                     className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
-                    placeholder="大灰发卡"
+                    placeholder="Faka"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
                     显示在商城左上角品牌字标与浏览器标题中。
@@ -613,7 +613,7 @@ export const SettingsPage: React.FC = () => {
                     onChange={(val) =>
                       setThemeForm({
                         ...themeForm,
-                        theme: val === 'dahui-minimal' ? 'dahui-minimal' : 'dahui-warm',
+                        theme: val === 'faka-minimal' ? 'faka-minimal' : 'faka-warm',
                       })
                     }
                     options={THEME_OPTIONS.map((t) => ({ value: t.value, label: t.label }))}

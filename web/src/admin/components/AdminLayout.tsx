@@ -109,7 +109,7 @@ export const AdminLayout: React.FC = () => {
     }
   });
 
-  // Apply pure Dahui-UI light (#FAF9F5) or dark (#1C1B18) without storefront preset interference
+  // Apply pure Faka UI light (#FAF9F5) or dark (#1C1B18) without storefront preset interference
   useEffect(() => {
     const root = document.documentElement;
     const prevPreset = root.getAttribute('data-ui-preset');
@@ -194,7 +194,7 @@ export const AdminLayout: React.FC = () => {
             isNarrow ? 'px-3 justify-center' : 'px-4 justify-between'
           }`}
         >
-          {!isNarrow && <BrandLogo name="大灰发卡" size="sm" />}
+          {!isNarrow && <BrandLogo name="Faka" size="sm" />}
           {isMobileDrawer ? (
             <button
               type="button"

@@ -19,11 +19,11 @@ All monetary values are integer **fen (分)** (`int64`, e.g. `1990` = ¥19.90).
 Returns public site settings, theme configuration, announcement, and enabled payment channels.
 ```json
 {
-  "site_name": "大灰发卡",
+  "site_name": "Faka",
   "site_subtitle": "轻量、高安全自动发卡平台",
   "announcement": "全天 24 小时自动发卡，支付成功后自动展示卡密。",
   "contact_info": "support@example.com",
-  "theme": "dahui-warm",
+  "theme": "faka-warm",
   "allow_buyer_dark_toggle": true,
   "payment_channels": [
     { "code": "alipay_f2f", "provider": "alipay_f2f", "name": "支付宝当面付", "mode": "qrcode" },
@@ -220,9 +220,9 @@ Authentication:
 
 ### Theme Appearance
 - `GET /api/v1/admin/theme`
-  - Res: `{ "theme": "dahui-warm", "allow_buyer_dark_toggle": true, "available_themes": [...] }`
+  - Res: `{ "theme": "faka-warm", "default_color_mode": "light", "allow_buyer_dark_toggle": true, "available_themes": [...] }`
 - `PUT /api/v1/admin/theme`
-  - Req: `{ "theme": "dahui-dark", "allow_buyer_dark_toggle": true }`
+  - Req: `{ "theme": "faka-minimal", "default_color_mode": "dark", "allow_buyer_dark_toggle": true }`
 
 ### Payment Configuration
 - `GET /api/v1/admin/payments`

@@ -1,10 +1,10 @@
 /* ==========================================================================
-   大灰UI (dahui-ui) v1.5 — Unified Full-Stack Semantic Design Tokens
-   Plus Storefront Theme Registry Presets: dahui-warm, dahui-dark, dahui-minimal
+   Faka UI (faka-ui) — Unified Full-Stack Semantic Design Tokens
+   Storefront Theme Registry Presets: faka-warm, faka-dark, faka-minimal
    ========================================================================== */
 
 :root,
-[data-ui-preset="dahui-warm"] {
+[data-ui-preset="faka-warm"] {
   --ui-bg: #FAF9F5;
   --ui-bg-subtle: #F4F2EC;
   --ui-sunken: #F3F1EB;
@@ -88,8 +88,8 @@
   --ui-text-base: 14px;
 }
 
-/* Storefront Preset 3: dahui-minimal (Oatmeal & Sage Ultra-Clean Direct Buy) */
-[data-ui-preset="dahui-minimal"] {
+/* Storefront Preset: faka-minimal (Oatmeal & Sage Ultra-Clean List) */
+[data-ui-preset="faka-minimal"] {
   --ui-bg: #F6F5F0;
   --ui-bg-subtle: #EDEBE3;
   --ui-sunken: #E9E7DE;
@@ -110,7 +110,7 @@
 /* Dark Mode — Authentic Warm Espresso Charcoal (#1C1B18 / #24231F) */
 .dark,
 [data-theme="dark"],
-[data-ui-preset="dahui-dark"] {
+[data-ui-preset="faka-dark"] {
   --ui-bg: #1C1B18;
   --ui-bg-subtle: #272622;
   --ui-sunken: #161513;

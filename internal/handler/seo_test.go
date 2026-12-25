@@ -126,7 +126,7 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 
 	// Update seo_keywords via admin settings API
 	updBody, _ := json.Marshal(map[string]string{
-		"site_name":     "大灰发卡",
+		"site_name":     "Faka",
 		"site_subtitle": "轻量自动发卡",
 		"announcement":  "公告",
 		"contact_info":  "hi@example.com",
@@ -152,7 +152,7 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 	}
 	hHTML := hRec.Body.String()
 	for _, want := range []string{
-		"<h1>大灰发卡</h1>",
+		"<h1>Faka</h1>",
 		`<a href="/query">订单查询</a>`,
 		`<a href="/product/cloud-notes-pro">云端笔记专业版</a>`,
 		"¥15.00",
@@ -170,7 +170,7 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 	}
 	pHTML := pRec.Body.String()
 	for _, want := range []string{
-		"<title>云端笔记专业版 - 大灰发卡</title>",
+		"<title>云端笔记专业版 - Faka</title>",
 		`name="keywords" content="自动发卡,云端笔记,数字卡密"`,
 		`rel="canonical" href="https://shop.example.com/product/cloud-notes-pro"`,
 		`property="og:type" content="product"`,
