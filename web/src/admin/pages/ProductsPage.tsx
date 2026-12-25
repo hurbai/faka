@@ -52,6 +52,14 @@ const TONE_OPTIONS: Array<{ value: ProductForm['cover_tone']; label: string; var
   { value: 'heather', label: '灰薰衣草', varName: 'var(--ui-tone-heather)' },
 ];
 
+const BADGE_PRESETS = ['热销', '新品', '推荐', '限时', '特惠'] as const;
+
+const BADGE_SELECT_OPTIONS = [
+  { value: '', label: '无角标' },
+  ...BADGE_PRESETS.map((b) => ({ value: b, label: b })),
+  { value: '__custom__', label: '自定义' },
+];
+
 function fenToYuanInput(fen: number): string {
   return ((fen || 0) / 100).toFixed(2);
 }
@@ -114,6 +122,7 @@ export const ProductsPage: React.FC = () => {
   });
   const [initialProdForm, setInitialProdForm] = useState<ProductForm>(prodForm);
   const [savingProd, setSavingProd] = useState(false);
+  const [badgeCustomMode, setBadgeCustomMode] = useState(false);
   const [defaultPriceYuan, setDefaultPriceYuan] = useState('');
   const [defaultOrigPriceYuan, setDefaultOrigPriceYuan] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -198,6 +207,7 @@ export const ProductsPage: React.FC = () => {
     setEditingProdId(null);
     setProdForm(f);
     setInitialProdForm(f);
+    setBadgeCustomMode(false);
     setDefaultPriceYuan('');
     setDefaultOrigPriceYuan('');
     setSkuEditorOpen(false);
@@ -207,6 +217,10 @@ export const ProductsPage: React.FC = () => {
   };
 
   const openEditProduct = (p: Product) => {
+    const existingBadge = (p.badge || '').trim();
+    const isCustom =
+      Boolean(existingBadge) &&
+      !(BADGE_PRESETS as readonly string[]).includes(existingBadge);
     const f: ProductForm = {
       category_id: p.category_id,
       name: p.name,
@@ -215,13 +229,14 @@ export const ProductsPage: React.FC = () => {
       description_md: p.description_md || '',
       cover_tone: p.cover_tone || 'oat',
       cover_image: p.cover_image || '',
-      badge: p.badge || '',
+      badge: existingBadge,
       sort_order: p.sort_order ?? 0,
       is_active: p.is_active,
     };
     setEditingProdId(p.id);
     setProdForm(f);
     setInitialProdForm(f);
+    setBadgeCustomMode(isCustom);
     setSkuEditorOpen(false);
     setEditingSku(null);
     setMdMode('edit');
@@ -856,13 +871,35 @@ export const ProductsPage: React.FC = () => {
                 <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
                   角标文字
                 </label>
-                <input
-                  type="text"
-                  value={prodForm.badge}
-                  onChange={(e) => setProdForm({ ...prodForm, badge: e.target.value })}
-                  className="ui-input w-full h-[36px] px-3 text-[13px]"
-                  placeholder="如：热销（选填）"
-                />
+                <div className="space-y-2">
+                  <Select
+                    ariaLabel="选择角标文字"
+                    value={badgeCustomMode ? '__custom__' : prodForm.badge}
+                    onChange={(val) => {
+                      if (val === '__custom__') {
+                        setBadgeCustomMode(true);
+                        if ((BADGE_PRESETS as readonly string[]).includes(prodForm.badge)) {
+                          setProdForm({ ...prodForm, badge: '' });
+                        }
+                      } else {
+                        setBadgeCustomMode(false);
+                        setProdForm({ ...prodForm, badge: val });
+                      }
+                    }}
+                    options={BADGE_SELECT_OPTIONS}
+                    className="w-full"
+                  />
+                  {badgeCustomMode && (
+                    <input
+                      type="text"
+                      maxLength={12}
+                      value={prodForm.badge}
+                      onChange={(e) => setProdForm({ ...prodForm, badge: e.target.value })}
+                      className="ui-input w-full h-[36px] px-3 text-[13px]"
+                      placeholder="输入自定义角标，如 限量、独家…"
+                    />
+                  )}
+                </div>
               </div>
               <div>
                 <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
