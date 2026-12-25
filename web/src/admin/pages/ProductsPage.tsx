@@ -28,7 +28,7 @@ interface ProductForm {
   slug: string;
   summary: string;
   description_md: string;
-  cover_tone: 'oat' | 'clay' | 'sage' | 'heather';
+  cover_tone: string;
   cover_image: string;
   badge: string;
   sort_order: number;
@@ -45,12 +45,34 @@ interface SkuForm {
   is_active: boolean;
 }
 
-const TONE_OPTIONS: Array<{ value: ProductForm['cover_tone']; label: string; varName: string }> = [
-  { value: 'oat', label: '暖燕麦', varName: 'var(--ui-tone-oat)' },
-  { value: 'clay', label: '浅陶土', varName: 'var(--ui-tone-clay)' },
+const TONE_OPTIONS: Array<{ value: 'oat' | 'clay' | 'sage' | 'heather'; label: string; varName: string }> = [
+  { value: 'oat', label: '燕麦', varName: 'var(--ui-tone-oat)' },
+  { value: 'clay', label: '浅陶', varName: 'var(--ui-tone-clay)' },
   { value: 'sage', label: '鼠尾草', varName: 'var(--ui-tone-sage)' },
   { value: 'heather', label: '灰薰衣草', varName: 'var(--ui-tone-heather)' },
 ];
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function resolveCoverBg(tone?: string): string {
+  switch (tone) {
+    case 'oat':
+      return 'var(--ui-tone-oat)';
+    case 'clay':
+      return 'var(--ui-tone-clay)';
+    case 'sage':
+      return 'var(--ui-tone-sage)';
+    case 'heather':
+      return 'var(--ui-tone-heather)';
+    default:
+      if (tone && HEX_COLOR_RE.test(tone)) return tone;
+      return 'var(--ui-tone-oat)';
+  }
+}
+
+function isPresetTone(tone?: string): boolean {
+  return tone === 'oat' || tone === 'clay' || tone === 'sage' || tone === 'heather';
+}
 
 const BADGE_PRESETS = ['热销', '新品', '推荐', '限时', '特惠'] as const;
 
@@ -125,6 +147,7 @@ export const ProductsPage: React.FC = () => {
   const [initialProdForm, setInitialProdForm] = useState<ProductForm>(prodForm);
   const [savingProd, setSavingProd] = useState(false);
   const [badgeCustomMode, setBadgeCustomMode] = useState(false);
+  const [customHexDraft, setCustomHexDraft] = useState('#E8F4FD');
   const [defaultPriceYuan, setDefaultPriceYuan] = useState('');
   const [defaultOrigPriceYuan, setDefaultOrigPriceYuan] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -210,6 +233,7 @@ export const ProductsPage: React.FC = () => {
     setProdForm(f);
     setInitialProdForm(f);
     setBadgeCustomMode(false);
+    setCustomHexDraft('#E8F4FD');
     setDefaultPriceYuan('');
     setDefaultOrigPriceYuan('');
     setSkuEditorOpen(false);
@@ -223,13 +247,14 @@ export const ProductsPage: React.FC = () => {
     const isCustom =
       Boolean(existingBadge) &&
       !(BADGE_PRESETS as readonly string[]).includes(existingBadge);
+    const existingTone = (p.cover_tone || 'oat').trim() || 'oat';
     const f: ProductForm = {
       category_id: p.category_id,
       name: p.name,
       slug: p.slug,
       summary: p.summary || '',
       description_md: p.description_md || '',
-      cover_tone: p.cover_tone || 'oat',
+      cover_tone: existingTone,
       cover_image: p.cover_image || '',
       badge: existingBadge,
       sort_order: p.sort_order ?? 0,
@@ -239,6 +264,7 @@ export const ProductsPage: React.FC = () => {
     setProdForm(f);
     setInitialProdForm(f);
     setBadgeCustomMode(isCustom);
+    setCustomHexDraft(HEX_COLOR_RE.test(existingTone) ? existingTone.toUpperCase() : '#E8F4FD');
     setSkuEditorOpen(false);
     setEditingSku(null);
     setMdMode('edit');
@@ -675,8 +701,7 @@ export const ProductsPage: React.FC = () => {
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
                   {pagedProducts.map((prod) => {
-                    const toneObj =
-                      TONE_OPTIONS.find((t) => t.value === prod.cover_tone) || TONE_OPTIONS[0];
+                    const coverBg = resolveCoverBg(prod.cover_tone);
                     const stockInfo = getProductStockState(prod);
                     const skuCount = prod.skus?.length || 0;
                     const catName =
@@ -693,24 +718,26 @@ export const ProductsPage: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 align-middle">
                           <div className="flex items-center gap-3 min-w-0">
-                            {prod.cover_image ? (
-                              <img
-                                src={prod.cover_image}
-                                alt={prod.name}
-                                className="w-[38px] h-[38px] rounded-[8px] object-cover border border-[var(--ui-border)] shrink-0"
-                              />
-                            ) : (
-                              <span
-                                className="w-[38px] h-[38px] rounded-[8px] shrink-0 flex items-center justify-center ui-serif text-[14px] font-semibold select-none"
-                                style={{
-                                  backgroundColor: toneObj.varName,
-                                  color: 'var(--ui-fg)',
-                                  border: '1px solid var(--ui-border)',
-                                }}
-                              >
-                                {prod.name.slice(0, 1)}
-                              </span>
-                            )}
+                            <span
+                              className="w-[38px] h-[38px] rounded-[8px] shrink-0 flex items-center justify-center overflow-hidden select-none"
+                              style={{
+                                backgroundColor: coverBg,
+                                color: 'var(--ui-fg)',
+                                border: '1px solid var(--ui-border)',
+                              }}
+                            >
+                              {prod.cover_image ? (
+                                <img
+                                  src={prod.cover_image}
+                                  alt={prod.name}
+                                  className="w-7 h-7 rounded-[6px] object-contain"
+                                />
+                              ) : (
+                                <span className="ui-serif text-[14px] font-semibold">
+                                  {prod.name.slice(0, 1)}
+                                </span>
+                              )}
+                            </span>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span
@@ -1000,24 +1027,26 @@ export const ProductsPage: React.FC = () => {
                 商品封面图
               </label>
               <div className="flex items-center gap-4">
-                {prodForm.cover_image ? (
-                  <img
-                    src={prodForm.cover_image}
-                    alt={prodForm.name || '商品封面'}
-                    className="w-[72px] h-[72px] rounded-[10px] object-cover border border-[var(--ui-border-strong)] shrink-0"
-                  />
-                ) : (
-                  <div
-                    className="w-[72px] h-[72px] rounded-[10px] shrink-0 flex items-center justify-center"
-                    style={{
-                      backgroundColor: 'var(--ui-bg-subtle)',
-                      border: '1px dashed var(--ui-border-strong)',
-                      color: 'var(--ui-fg-faint)',
-                    }}
-                  >
+                <div
+                  className="w-[72px] h-[72px] rounded-[10px] shrink-0 flex items-center justify-center overflow-hidden"
+                  style={{
+                    backgroundColor: resolveCoverBg(prodForm.cover_tone),
+                    border: prodForm.cover_image
+                      ? '1px solid var(--ui-border-strong)'
+                      : '1px dashed var(--ui-border-strong)',
+                    color: 'var(--ui-fg-muted)',
+                  }}
+                >
+                  {prodForm.cover_image ? (
+                    <img
+                      src={prodForm.cover_image}
+                      alt={prodForm.name || '商品封面'}
+                      className="w-12 h-12 rounded-[10px] object-contain"
+                    />
+                  ) : (
                     <ImagePlus className="w-5 h-5" />
-                  </div>
-                )}
+                  )}
+                </div>
 
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1077,9 +1106,9 @@ export const ProductsPage: React.FC = () => {
 
             <div>
               <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                卡片矿物色调
+                封面背景色
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {TONE_OPTIONS.map((t) => {
                   const selected = prodForm.cover_tone === t.value;
                   return (
@@ -1087,7 +1116,7 @@ export const ProductsPage: React.FC = () => {
                       key={t.value}
                       type="button"
                       onClick={() => setProdForm({ ...prodForm, cover_tone: t.value })}
-                      className="h-[36px] rounded-[8px] text-[12.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                      className="h-[36px] px-3.5 rounded-[8px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                       style={{
                         backgroundColor: t.varName,
                         color: 'var(--ui-fg)',
@@ -1100,6 +1129,52 @@ export const ProductsPage: React.FC = () => {
                     </button>
                   );
                 })}
+
+                <div
+                  className="inline-flex items-center gap-1.5 h-[36px] pl-2 pr-2.5 rounded-[8px] transition-all"
+                  style={{
+                    backgroundColor: 'var(--ui-surface)',
+                    border: !isPresetTone(prodForm.cover_tone)
+                      ? '2px solid var(--ui-focus-border)'
+                      : '1px solid var(--ui-border-strong)',
+                  }}
+                >
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-[12.5px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                    <input
+                      type="color"
+                      aria-label="选择自定义背景色"
+                      value={HEX_COLOR_RE.test(customHexDraft) ? customHexDraft : '#E8F4FD'}
+                      onChange={(e) => {
+                        const hex = e.target.value.toUpperCase();
+                        setCustomHexDraft(hex);
+                        setProdForm({ ...prodForm, cover_tone: hex });
+                      }}
+                      className="w-5 h-5 rounded-[4px] border-0 p-0 bg-transparent cursor-pointer shrink-0"
+                    />
+                    <span>自定义</span>
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={7}
+                    aria-label="自定义十六进制背景色"
+                    value={customHexDraft}
+                    onFocus={() => {
+                      if (isPresetTone(prodForm.cover_tone) && HEX_COLOR_RE.test(customHexDraft)) {
+                        setProdForm({ ...prodForm, cover_tone: customHexDraft });
+                      }
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value.toUpperCase();
+                      setCustomHexDraft(val);
+                      if (HEX_COLOR_RE.test(val)) {
+                        setProdForm({ ...prodForm, cover_tone: val });
+                      }
+                    }}
+                    placeholder="#E8F4FD"
+                    className="ui-mono w-[70px] bg-transparent text-[12px] focus:outline-none"
+                    style={{ color: 'var(--ui-fg)' }}
+                  />
+                </div>
               </div>
             </div>
 

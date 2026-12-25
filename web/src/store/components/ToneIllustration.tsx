@@ -1,27 +1,41 @@
 import React from 'react';
-import type { Product } from '../../types/api';
 
-type CoverTone = Product['cover_tone'];
+type PresetTone = 'oat' | 'clay' | 'sage' | 'heather';
 
 interface ToneIllustrationProps {
-  tone?: CoverTone;
+  tone?: string;
   compact?: boolean;
   className?: string;
 }
 
-const TONE_BG_VAR: Record<CoverTone, string> = {
+const TONE_BG_VAR: Record<PresetTone, string> = {
   oat: 'var(--ui-tone-oat)',
   clay: 'var(--ui-tone-clay)',
   sage: 'var(--ui-tone-sage)',
   heather: 'var(--ui-tone-heather)',
 };
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export function resolveCoverBg(tone?: string): string {
+  const trimmed = (tone || '').trim();
+  if (trimmed === 'oat' || trimmed === 'clay' || trimmed === 'sage' || trimmed === 'heather') {
+    return TONE_BG_VAR[trimmed];
+  }
+  if (HEX_COLOR_RE.test(trimmed)) {
+    return trimmed;
+  }
+  return TONE_BG_VAR.oat;
+}
+
 export const ToneIllustration: React.FC<ToneIllustrationProps> = ({
   tone = 'oat',
   compact = false,
   className = '',
 }) => {
-  const bg = TONE_BG_VAR[tone] || TONE_BG_VAR.oat;
+  const bg = resolveCoverBg(tone);
+  const svgTone: PresetTone =
+    tone === 'clay' || tone === 'sage' || tone === 'heather' ? tone : 'oat';
 
   return (
     <div
@@ -34,7 +48,7 @@ export const ToneIllustration: React.FC<ToneIllustrationProps> = ({
         className={compact ? 'w-11 h-9' : 'w-[62%] max-w-[164px] h-auto'}
         fill="none"
       >
-        {tone === 'oat' && (
+        {svgTone === 'oat' && (
           <>
             <path
               d="M39 77C33 56 46 37 68 35C92 33 113 47 110 69C107 88 86 96 63 92C49 90 42 86 39 77Z"
@@ -74,7 +88,7 @@ export const ToneIllustration: React.FC<ToneIllustrationProps> = ({
           </>
         )}
 
-        {tone === 'clay' && (
+        {svgTone === 'clay' && (
           <>
             <path
               d="M48 80C38 64 46 42 66 36C89 29 116 42 117 64C118 84 95 95 72 92C59 90 52 87 48 80Z"
@@ -104,7 +118,7 @@ export const ToneIllustration: React.FC<ToneIllustrationProps> = ({
           </>
         )}
 
-        {tone === 'sage' && (
+        {svgTone === 'sage' && (
           <>
             <path
               d="M43 72C40 50 56 34 79 34C102 34 118 49 114 70C110 89 88 96 66 91C51 88 44 82 43 72Z"
@@ -134,7 +148,7 @@ export const ToneIllustration: React.FC<ToneIllustrationProps> = ({
           </>
         )}
 
-        {tone === 'heather' && (
+        {svgTone === 'heather' && (
           <>
             <path
               d="M44 76C36 58 49 36 73 35C97 34 117 48 114 70C111 89 91 95 69 91C55 89 48 84 44 76Z"

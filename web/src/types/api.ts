@@ -58,7 +58,7 @@ export interface Product {
   summary: string;
   description_md: string;
   cover_image?: string;
-  cover_tone: 'oat' | 'clay' | 'sage' | 'heather';
+  cover_tone: string;
   badge: string;
   sort_order: number;
   is_active: boolean;

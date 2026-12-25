@@ -12,7 +12,7 @@ import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product } from '../../types/api';
 import { useStore } from '../StoreContext';
 import { setPageMeta } from '../seo';
-import { ToneIllustration } from '../components/ToneIllustration';
+import { ToneIllustration, resolveCoverBg } from '../components/ToneIllustration';
 
 function getProductPriceRange(product: Product): {
   minPrice: number;
@@ -344,12 +344,17 @@ export const HomePage: React.FC = () => {
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
                   <Link to={detailUrl} className="shrink-0">
                     {product.cover_image?.trim() ? (
-                      <img
-                        src={product.cover_image}
-                        alt={product.name}
-                        loading="lazy"
-                        className="w-12 h-12 rounded-[10px] object-cover border border-[var(--ui-border)] shrink-0"
-                      />
+                      <div
+                        className="w-12 h-12 rounded-[10px] border border-[var(--ui-border)] flex items-center justify-center p-1.5 shrink-0 overflow-hidden"
+                        style={{ backgroundColor: resolveCoverBg(product.cover_tone) }}
+                      >
+                        <img
+                          src={product.cover_image}
+                          alt={product.name}
+                          loading="lazy"
+                          className="max-w-full max-h-full rounded-[6px] object-contain"
+                        />
+                      </div>
                     ) : (
                       <ToneIllustration
                         tone={product.cover_tone}
@@ -460,17 +465,17 @@ export const HomePage: React.FC = () => {
                   boxShadow: 'var(--ui-shadow-xs)',
                 }}
               >
-                {/* Cover Image or Mineral Pastel Illustration */}
+                {/* Cover Image (centered on background tone) or Mineral Pastel Illustration */}
                 <div
-                  className="relative aspect-[16/10] w-full overflow-hidden"
-                  style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                  className="relative aspect-[16/10] w-full overflow-hidden flex items-center justify-center"
+                  style={{ backgroundColor: resolveCoverBg(product.cover_tone) }}
                 >
                   {product.cover_image?.trim() ? (
                     <img
                       src={product.cover_image}
                       alt={product.name}
                       loading="lazy"
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                      className="max-h-[58%] max-w-[58%] w-auto h-auto rounded-[16px] object-contain drop-shadow-[0_4px_12px_rgba(20,20,19,0.08)] transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (
                     <ToneIllustration
