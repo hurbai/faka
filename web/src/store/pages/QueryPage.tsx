@@ -468,7 +468,7 @@ export const QueryPage: React.FC = () => {
                         {loadingOrderNo === rec.order_no && (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         )}
-                        <span>{loadingOrderNo === rec.order_no ? '加载中…' : '免密查看'}</span>
+                        <span>{loadingOrderNo === rec.order_no ? '加载中…' : '查看详情'}</span>
                       </button>
                     ) : (
                       <button
