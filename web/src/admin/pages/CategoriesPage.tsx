@@ -43,6 +43,8 @@ export const CategoriesPage: React.FC = () => {
   const [initialForm, setInitialForm] = useState<CategoryForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+  const [sortDrafts, setSortDrafts] = useState<Record<number, string>>({});
+  const [savingSortId, setSavingSortId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -119,6 +121,45 @@ export const CategoriesPage: React.FC = () => {
       showToast(err instanceof Error ? err.message : '保存分类失败', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleInlineSortSave = async (cat: Category) => {
+    const raw = sortDrafts[cat.id];
+    if (raw === undefined) return;
+    const parsed = Number.parseInt(raw.trim(), 10);
+    if (Number.isNaN(parsed) || parsed === cat.sort_order) {
+      setSortDrafts((prev) => {
+        const next = { ...prev };
+        delete next[cat.id];
+        return next;
+      });
+      return;
+    }
+    if (savingSortId === cat.id) return;
+    setSavingSortId(cat.id);
+    try {
+      await apiRequest(`/api/v1/admin/categories/${cat.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: cat.name,
+          slug: cat.slug,
+          description: cat.description || '',
+          sort_order: parsed,
+          is_active: cat.is_active,
+        }),
+      });
+      setSortDrafts((prev) => {
+        const next = { ...prev };
+        delete next[cat.id];
+        return next;
+      });
+      showToast('排序已更新', 'success');
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '更新排序失败', 'error');
+    } finally {
+      setSavingSortId(null);
     }
   };
 
@@ -202,7 +243,12 @@ export const CategoriesPage: React.FC = () => {
                   <th className="px-4 font-medium w-[10%]">ID</th>
                   <th className="px-4 font-medium w-[28%]">名称</th>
                   <th className="px-4 font-medium w-[24%]">SLUG</th>
-                  <th className="px-4 font-medium w-[10%]">排序</th>
+                  <th
+                    className="px-4 font-medium w-[10%]"
+                    title="数字越小越靠前，前台同步按此顺序展示"
+                  >
+                    排序
+                  </th>
                   <th className="px-4 font-medium w-[12%]">状态</th>
                   <th className="px-4 font-medium text-right w-[16%]">操作</th>
                 </tr>
@@ -234,8 +280,35 @@ export const CategoriesPage: React.FC = () => {
                     <td className="py-3.5 px-4 ui-mono text-[12.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
                       {cat.slug}
                     </td>
-                    <td className="py-3.5 px-4 ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
-                      {cat.sort_order}
+                    <td className="py-3.5 px-4">
+                      <input
+                        type="number"
+                        aria-label={`${cat.name} 排序`}
+                        title="数字越小越靠前，回车或失焦自动保存"
+                        disabled={savingSortId === cat.id}
+                        value={
+                          sortDrafts[cat.id] !== undefined
+                            ? sortDrafts[cat.id]
+                            : String(cat.sort_order)
+                        }
+                        onChange={(e) =>
+                          setSortDrafts((prev) => ({ ...prev, [cat.id]: e.target.value }))
+                        }
+                        onBlur={() => handleInlineSortSave(cat)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            (e.currentTarget as HTMLInputElement).blur();
+                          } else if (e.key === 'Escape') {
+                            setSortDrafts((prev) => {
+                              const next = { ...prev };
+                              delete next[cat.id];
+                              return next;
+                            });
+                            (e.currentTarget as HTMLInputElement).blur();
+                          }
+                        }}
+                        className="w-[64px] h-[30px] px-2 rounded-[8px] ui-input ui-mono ui-tabular text-[13px] text-center disabled:opacity-50"
+                      />
                     </td>
                     <td className="py-3.5 px-4">
                       <StatusBadge
@@ -367,6 +440,9 @@ export const CategoriesPage: React.FC = () => {
               onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })}
               className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
             />
+            <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+              数字越小越靠前，前台同步按此顺序展示
+            </p>
           </div>
 
           <div

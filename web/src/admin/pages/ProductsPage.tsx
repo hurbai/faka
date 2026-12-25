@@ -100,10 +100,12 @@ export const ProductsPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Pagination state
+  // Pagination & inline sort state
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [sortDrafts, setSortDrafts] = useState<Record<number, string>>({});
+  const [savingSortId, setSavingSortId] = useState<number | null>(null);
 
   // Product modal state (holds product details + full SKU management)
   const [modalOpen, setModalOpen] = useState(false);
@@ -440,6 +442,50 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
+  const handleInlineSortSave = async (prod: Product) => {
+    const raw = sortDrafts[prod.id];
+    if (raw === undefined) return;
+    const parsed = Number.parseInt(raw.trim(), 10);
+    if (Number.isNaN(parsed) || parsed === prod.sort_order) {
+      setSortDrafts((prev) => {
+        const next = { ...prev };
+        delete next[prod.id];
+        return next;
+      });
+      return;
+    }
+    if (savingSortId === prod.id) return;
+    setSavingSortId(prod.id);
+    try {
+      await apiRequest(`/api/v1/admin/products/${prod.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          category_id: prod.category_id,
+          name: prod.name,
+          slug: prod.slug,
+          summary: prod.summary || '',
+          description_md: prod.description_md || '',
+          cover_tone: prod.cover_tone || 'oat',
+          cover_image: prod.cover_image || '',
+          badge: prod.badge || '',
+          sort_order: parsed,
+          is_active: prod.is_active,
+        }),
+      });
+      setSortDrafts((prev) => {
+        const next = { ...prev };
+        delete next[prod.id];
+        return next;
+      });
+      showToast('排序已更新', 'success');
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '更新排序失败', 'error');
+    } finally {
+      setSavingSortId(null);
+    }
+  };
+
   const handleDeleteProduct = async (id: number) => {
     try {
       await apiRequest(`/api/v1/admin/products/${id}`, { method: 'DELETE' });
@@ -617,8 +663,13 @@ export const ProductsPage: React.FC = () => {
                     <th className="px-4 font-medium w-[15%]">价格</th>
                     <th className="px-4 font-medium w-[14%]">库存</th>
                     <th className="px-4 font-medium w-[12%]">分类</th>
-                    <th className="px-4 font-medium w-[7%]">排序</th>
-                    <th className="px-4 font-medium w-[7%]">状态</th>
+                    <th
+                      className="px-4 font-medium w-[8%]"
+                      title="数字越小越靠前，前台同步按此顺序展示"
+                    >
+                      排序
+                    </th>
+                    <th className="px-4 font-medium w-[6%]">状态</th>
                     <th className="px-4 font-medium text-right w-[10%]">操作</th>
                   </tr>
                 </thead>
@@ -710,8 +761,35 @@ export const ProductsPage: React.FC = () => {
                         <td className="py-3 px-4 align-middle">
                           <TagChip label={catName} />
                         </td>
-                        <td className="py-3 px-4 align-middle ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
-                          {prod.sort_order}
+                        <td className="py-3 px-4 align-middle">
+                          <input
+                            type="number"
+                            aria-label={`${prod.name} 排序`}
+                            title="数字越小越靠前，回车或失焦自动保存"
+                            disabled={savingSortId === prod.id}
+                            value={
+                              sortDrafts[prod.id] !== undefined
+                                ? sortDrafts[prod.id]
+                                : String(prod.sort_order)
+                            }
+                            onChange={(e) =>
+                              setSortDrafts((prev) => ({ ...prev, [prod.id]: e.target.value }))
+                            }
+                            onBlur={() => handleInlineSortSave(prod)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                (e.currentTarget as HTMLInputElement).blur();
+                              } else if (e.key === 'Escape') {
+                                setSortDrafts((prev) => {
+                                  const next = { ...prev };
+                                  delete next[prod.id];
+                                  return next;
+                                });
+                                (e.currentTarget as HTMLInputElement).blur();
+                              }
+                            }}
+                            className="w-[64px] h-[30px] px-2 rounded-[8px] ui-input ui-mono ui-tabular text-[13px] text-center disabled:opacity-50"
+                          />
                         </td>
                         <td className="py-3 px-4 align-middle">
                           <StatusBadge
@@ -898,6 +976,9 @@ export const ProductsPage: React.FC = () => {
                   onChange={(e) => setProdForm({ ...prodForm, sort_order: Number(e.target.value) })}
                   className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
                 />
+                <p className="text-[11.5px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+                  数字越小越靠前，前台同步按此顺序展示
+                </p>
               </div>
             </div>
 
