@@ -9,6 +9,7 @@ import {
   EmptyState,
   StatusBadge,
   TableCard,
+  TableLoading,
   getOrderStatusMeta,
 } from '../components/AdminUI';
 
@@ -92,11 +93,10 @@ export const DashboardPage: React.FC = () => {
 
       {/* Unified 1px-Divided KPI Strip */}
       <section
-        className="rounded-[18px] overflow-hidden grid grid-cols-2 lg:grid-cols-4"
+        className="rounded-[10px] overflow-hidden grid grid-cols-2 lg:grid-cols-4"
         style={{
           backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-          boxShadow: 'var(--ui-shadow-xs)',
+          border: '1px solid var(--ui-border-strong)',
         }}
       >
         {kpis.map((item, idx) => (
@@ -248,10 +248,12 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
 
-        {!data || data.recent_orders.length === 0 ? (
+        {loading && !data ? (
+          <TableLoading label="正在加载订单…" />
+        ) : !data || data.recent_orders.length === 0 ? (
           <EmptyState
-            title={loading ? '正在加载订单…' : '暂无订单记录'}
-            description={loading ? undefined : '买家下单后，最新成交流水将实时显示在这里。'}
+            title="暂无订单记录"
+            description="买家下单后，最新成交流水将实时显示在这里。"
           />
         ) : (
           <div className="overflow-x-auto">

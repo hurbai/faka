@@ -477,7 +477,7 @@ export const PaymentsPage: React.FC = () => {
                   type="text"
                   value={alipay.app_id}
                   onChange={(e) => setAlipay({ ...alipay, app_id: e.target.value })}
-                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
                   placeholder="202100..."
                 />
               </div>
@@ -489,7 +489,7 @@ export const PaymentsPage: React.FC = () => {
                   type="url"
                   value={alipay.notify_base_url}
                   onChange={(e) => setAlipay({ ...alipay, notify_base_url: e.target.value })}
-                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
                   placeholder="https://shop.example.com"
                 />
               </div>
@@ -582,7 +582,7 @@ export const PaymentsPage: React.FC = () => {
                   type="url"
                   value={epay.gateway_url}
                   onChange={(e) => setEpay({ ...epay, gateway_url: e.target.value })}
-                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
                   placeholder="https://pay.example.com"
                 />
               </div>
@@ -594,7 +594,7 @@ export const PaymentsPage: React.FC = () => {
                   type="text"
                   value={epay.pid}
                   onChange={(e) => setEpay({ ...epay, pid: e.target.value })}
-                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
                   placeholder="1001"
                 />
               </div>
@@ -616,7 +616,7 @@ export const PaymentsPage: React.FC = () => {
                 type="password"
                 value={epay.key}
                 onChange={(e) => setEpay({ ...epay, key: e.target.value })}
-                className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
                 placeholder={hasEpayKey ? '••••••••（留空保留原密钥）' : '输入易支付商户密钥'}
               />
             </div>

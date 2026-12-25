@@ -23,6 +23,7 @@ import {
   AlertTriangle,
   Info,
   MoreVertical,
+  Loader2,
 } from 'lucide-react';
 import { useToast } from './Toast';
 
@@ -76,7 +77,7 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] font-medium transition-all duration-150 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${className}`}
       style={{ ...variantStyle, ...style }}
       {...rest}
     />
@@ -344,12 +345,13 @@ export const SaveButton: React.FC<SaveButtonProps> = ({
     type={type}
     onClick={onClick}
     disabled={!dirty || saving}
-    className={`inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${className}`}
+    className={`inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed ${className}`}
     style={{
       backgroundColor: dirty ? 'var(--ui-primary)' : 'var(--ui-disabled-bg)',
       color: dirty ? 'var(--ui-fg-on-primary)' : 'var(--ui-disabled-fg)',
     }}
   >
+    {saving && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
     {saving ? savingLabel : label}
   </button>
 );
@@ -385,12 +387,13 @@ export const Modal: React.FC<ModalProps> = ({
       className={`relative ${zIndexClass} whitespace-normal text-left`}
     >
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity"
+        className="fixed inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity duration-150"
         aria-hidden="true"
       />
       <div className="fixed inset-0 flex items-center justify-center p-4 whitespace-normal text-left">
         <DialogPanel
-          className="relative z-10 flex flex-col w-full max-h-[85vh] rounded-[20px] overflow-hidden whitespace-normal text-left"
+          transition
+          className="relative z-10 flex flex-col w-full max-h-[85vh] rounded-[14px] overflow-hidden whitespace-normal text-left transition duration-150 ease-out data-[closed]:opacity-0 data-[closed]:scale-95"
           style={{
             maxWidth: `min(calc(100vw - 2rem), ${width}px)`,
             backgroundColor: 'var(--ui-surface)',
@@ -399,13 +402,13 @@ export const Modal: React.FC<ModalProps> = ({
           }}
         >
           <div
-            className="flex items-start justify-between gap-3 px-6 py-4 shrink-0"
+            className="flex items-start justify-between gap-3 px-5 py-4 shrink-0"
             style={{ borderBottom: '1px solid var(--ui-border)' }}
           >
             <div className="min-w-0">
               <DialogTitle
                 as="h2"
-                className="ui-serif text-[20px] font-semibold leading-snug break-words"
+                className="ui-serif text-[19px] font-semibold leading-snug break-words"
                 style={{ color: 'var(--ui-fg)' }}
               >
                 {title}
@@ -429,12 +432,12 @@ export const Modal: React.FC<ModalProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto overflow-x-hidden px-6 py-5 whitespace-normal text-left">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 py-4 whitespace-normal text-left">
             {children}
           </div>
           {footer && (
             <div
-              className="px-6 py-4 shrink-0 flex flex-wrap items-center justify-between gap-3"
+              className="px-5 py-3.5 shrink-0 flex flex-wrap items-center justify-between gap-3"
               style={{
                 borderTop: '1px solid var(--ui-border)',
                 backgroundColor: 'var(--ui-surface)',
@@ -505,6 +508,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             disabled={busy}
             onClick={handleConfirm}
           >
+            {busy && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
             {busy ? '处理中…' : cleanConfirmText}
           </Button>
         </div>
@@ -714,6 +718,17 @@ export const CopyMonoText: React.FC<{ value: string; display?: string; className
     </span>
   );
 };
+
+/* ---------- Table Loading State ---------- */
+export const TableLoading: React.FC<{ label?: string }> = ({ label = '正在加载数据…' }) => (
+  <div
+    className="py-12 px-6 flex items-center justify-center gap-2 text-[13px]"
+    style={{ color: 'var(--ui-fg-muted)' }}
+  >
+    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+    <span>{label}</span>
+  </div>
+);
 
 /* ---------- Empty State ---------- */
 export interface EmptyStateProps {

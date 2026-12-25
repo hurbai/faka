@@ -17,6 +17,7 @@ import {
   Select,
   StatusBadge,
   TableCard,
+  TableLoading,
   TagChip,
   ToggleSwitch,
 } from '../components/AdminUI';
@@ -563,29 +564,25 @@ export const ProductsPage: React.FC = () => {
       {/* Main Structured Table Card */}
       <div>
         <TableCard>
-          {pagedProducts.length === 0 ? (
+          {loading && pagedProducts.length === 0 ? (
+            <TableLoading label="正在加载商品…" />
+          ) : pagedProducts.length === 0 ? (
             <EmptyState
-              title={loading ? '正在加载商品…' : '暂无商品'}
-              description={
-                loading
-                  ? undefined
-                  : '创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。'
-              }
+              title="暂无商品"
+              description="创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。"
               action={
-                !loading && (
-                  <button
-                    type="button"
-                    onClick={openCreateProduct}
-                    className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--ui-primary)',
-                      color: 'var(--ui-fg-on-primary)',
-                    }}
-                  >
-                    <Plus className="w-4 h-4" />
-                    新增商品
-                  </button>
-                )
+                <button
+                  type="button"
+                  onClick={openCreateProduct}
+                  className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--ui-primary)',
+                    color: 'var(--ui-fg-on-primary)',
+                  }}
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  新增商品
+                </button>
               }
             />
           ) : (
@@ -827,25 +824,25 @@ export const ProductsPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                  商品名称 *
+                  商品名称 <span className="text-[var(--ui-danger)]">*</span>
                 </label>
                 <input
                   type="text"
                   value={prodForm.name}
                   onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
-                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  className="ui-input w-full h-[36px] px-3 text-[13px]"
                   placeholder="如：云端笔记专业版"
                 />
               </div>
               <div>
                 <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                  URL 标识 (Slug) *
+                  URL 标识 (Slug) <span className="text-[var(--ui-danger)]">*</span>
                 </label>
                 <input
                   type="text"
                   value={prodForm.slug}
                   onChange={(e) => setProdForm({ ...prodForm, slug: e.target.value })}
-                  className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
                   placeholder="如：cloud-notes-pro"
                 />
               </div>
@@ -854,7 +851,7 @@ export const ProductsPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                  所属分类 *
+                  所属分类 <span className="text-[var(--ui-danger)]">*</span>
                 </label>
                 <Select
                   ariaLabel="所属分类"
@@ -864,7 +861,7 @@ export const ProductsPage: React.FC = () => {
                     { value: '0', label: '请选择分类' },
                     ...categories.map((c) => ({ value: String(c.id), label: c.name })),
                   ]}
-                  className="w-full h-[38px]"
+                  className="w-full"
                 />
               </div>
               <div>
@@ -875,7 +872,7 @@ export const ProductsPage: React.FC = () => {
                   type="text"
                   value={prodForm.badge}
                   onChange={(e) => setProdForm({ ...prodForm, badge: e.target.value })}
-                  className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                  className="ui-input w-full h-[36px] px-3 text-[13px]"
                   placeholder="如：热销（选填）"
                 />
               </div>
@@ -887,7 +884,7 @@ export const ProductsPage: React.FC = () => {
                   type="number"
                   value={prodForm.sort_order}
                   onChange={(e) => setProdForm({ ...prodForm, sort_order: Number(e.target.value) })}
-                  className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
+                  className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
                 />
               </div>
             </div>
@@ -900,7 +897,7 @@ export const ProductsPage: React.FC = () => {
                 type="text"
                 value={prodForm.summary}
                 onChange={(e) => setProdForm({ ...prodForm, summary: e.target.value })}
-                className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+                className="ui-input w-full h-[36px] px-3 text-[13px]"
                 placeholder="展示在商品卡片上的简短卖点"
               />
             </div>
@@ -1153,7 +1150,7 @@ export const ProductsPage: React.FC = () => {
                       min="0"
                       value={defaultPriceYuan}
                       onChange={(e) => setDefaultPriceYuan(e.target.value)}
-                      className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
+                      className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
                       placeholder="如：19.90（选填）"
                     />
                   </div>
@@ -1170,7 +1167,7 @@ export const ProductsPage: React.FC = () => {
                       min="0"
                       value={defaultOrigPriceYuan}
                       onChange={(e) => setDefaultOrigPriceYuan(e.target.value)}
-                      className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
+                      className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
                       placeholder="0.00（选填）"
                     />
                   </div>
@@ -1290,7 +1287,7 @@ export const ProductsPage: React.FC = () => {
                       </div>
                       <div>
                         <label className="block text-[12px] font-medium mb-1" style={{ color: 'var(--ui-fg-secondary)' }}>
-                          售价 (元) *
+                          售价 (元) <span className="text-[var(--ui-danger)]">*</span>
                         </label>
                         <input
                           type="number"

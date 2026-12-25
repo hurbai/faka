@@ -12,6 +12,7 @@ import {
   Pagination,
   StatusBadge,
   TableCard,
+  TableLoading,
   getOrderStatusMeta,
 } from '../components/AdminUI';
 
@@ -189,9 +190,11 @@ export const OrdersPage: React.FC = () => {
       {/* Orders Table */}
       <div>
         <TableCard>
-          {result.items.length === 0 ? (
+          {loading && result.items.length === 0 ? (
+            <TableLoading label="正在加载订单…" />
+          ) : result.items.length === 0 ? (
             <EmptyState
-              title={loading ? '正在加载订单…' : '暂无匹配订单'}
+              title="暂无匹配订单"
               description={
                 query || statusFilter ? '可尝试清空筛选条件查看全部订单流水。' : undefined
               }

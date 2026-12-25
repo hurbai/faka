@@ -14,6 +14,7 @@ import {
   Select,
   StatusBadge,
   TableCard,
+  TableLoading,
   getCardStatusMeta,
 } from '../components/AdminUI';
 
@@ -369,10 +370,12 @@ export const CardsPage: React.FC = () => {
       {/* Cards Table */}
       <div>
         <TableCard>
-          {result.items.length === 0 ? (
+          {loading && result.items.length === 0 ? (
+            <TableLoading label="正在加载卡密…" />
+          ) : result.items.length === 0 ? (
             <EmptyState
-              title={loading ? '正在加载卡密…' : '暂无匹配卡密'}
-              description={loading ? undefined : '点击右上角「批量导入」为指定规格添加加密卡密库存。'}
+              title="暂无匹配卡密"
+              description="点击右上角「批量导入」为指定规格添加加密卡密库存。"
             />
           ) : (
             <div className="overflow-x-auto">
@@ -565,7 +568,7 @@ export const CardsPage: React.FC = () => {
         <div className="space-y-4">
           <div>
             <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              目标商品规格 (SKU) *
+              目标商品规格 (SKU) <span className="text-[var(--ui-danger)]">*</span>
             </label>
             <Select
               ariaLabel="目标商品规格"
@@ -578,7 +581,7 @@ export const CardsPage: React.FC = () => {
                   label: `${opt.label}（当前可用 ${opt.stock}）`,
                 })),
               ]}
-              className="w-full h-[38px]"
+              className="w-full"
             />
             {productsWithoutSku.length > 0 && (
               <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -604,14 +607,14 @@ export const CardsPage: React.FC = () => {
               type="text"
               value={importBatchNote}
               onChange={(e) => setImportBatchNote(e.target.value)}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+              className="ui-input w-full h-[36px] px-3 text-[13px]"
               placeholder="如：2026年12月首批进货"
             />
           </div>
 
           <div>
             <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              卡密列表（每行一条）*
+              卡密列表（每行一条）<span className="text-[var(--ui-danger)]">*</span>
             </label>
             <textarea
               rows={9}

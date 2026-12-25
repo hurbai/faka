@@ -196,8 +196,12 @@ body {
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-border-strong);
   color: var(--ui-fg);
-  border-radius: var(--ui-radius-sm);
+  border-radius: 8px;
   transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ui-input::placeholder {
+  color: var(--ui-fg-faint);
 }
 
 .ui-input:focus {

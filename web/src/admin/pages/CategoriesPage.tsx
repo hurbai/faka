@@ -12,6 +12,7 @@ import {
   SaveButton,
   StatusBadge,
   TableCard,
+  TableLoading,
   TagChip,
   ToggleSwitch,
 } from '../components/AdminUI';
@@ -166,25 +167,25 @@ export const CategoriesPage: React.FC = () => {
 
       {/* Structured Single-Card Table */}
       <TableCard>
-        {items.length === 0 ? (
+        {loading && items.length === 0 ? (
+          <TableLoading label="正在加载分类…" />
+        ) : items.length === 0 ? (
           <EmptyState
-            title={loading ? '正在加载分类…' : '暂无商品分类'}
-            description={loading ? undefined : '创建分类后，商品即可按分类在前台展示与筛选。'}
+            title="暂无商品分类"
+            description="创建分类后，商品即可按分类在前台展示与筛选。"
             action={
-              !loading && (
-                <button
-                  type="button"
-                  onClick={openCreate}
-                  className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--ui-primary)',
-                    color: 'var(--ui-fg-on-primary)',
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                  新增分类
-                </button>
-              )
+              <button
+                type="button"
+                onClick={openCreate}
+                className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--ui-primary)',
+                  color: 'var(--ui-fg-on-primary)',
+                }}
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                新增分类
+              </button>
             }
           />
         ) : (
@@ -333,26 +334,26 @@ export const CategoriesPage: React.FC = () => {
         <div className="space-y-4">
           <div>
             <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              分类名称 *
+              分类名称 <span className="text-[var(--ui-danger)]">*</span>
             </label>
             <input
               type="text"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="ui-input w-full h-[38px] px-3 text-[13.5px]"
+              className="ui-input w-full h-[36px] px-3 text-[13px]"
               placeholder="如：效率工具"
             />
           </div>
 
           <div>
             <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-              URL 标识 (Slug) *
+              URL 标识 (Slug) <span className="text-[var(--ui-danger)]">*</span>
             </label>
             <input
               type="text"
               value={form.slug}
               onChange={(e) => setForm({ ...form, slug: e.target.value })}
-              className="ui-input ui-mono w-full h-[38px] px-3 text-[13px]"
+              className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
               placeholder="如：tools"
             />
           </div>
@@ -365,7 +366,7 @@ export const CategoriesPage: React.FC = () => {
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="ui-input w-full px-3 py-2 text-[13.5px] resize-y"
+              className="ui-input w-full px-3 py-2 text-[13px] resize-y"
               placeholder="简短介绍该分类下的数字商品"
             />
           </div>
@@ -378,7 +379,7 @@ export const CategoriesPage: React.FC = () => {
               type="number"
               value={form.sort_order}
               onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })}
-              className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
+              className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
             />
           </div>
 

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AuditLogItem, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
-import { CopyMonoText, EmptyState, Pagination, StatusBadge, TableCard } from '../components/AdminUI';
+import { CopyMonoText, EmptyState, Pagination, StatusBadge, TableCard, TableLoading } from '../components/AdminUI';
 
 const ACTION_FILTERS = [
   { value: '', label: '全部操作' },
@@ -121,9 +121,11 @@ export const AuditLogsPage: React.FC = () => {
 
       <div>
         <TableCard>
-          {result.items.length === 0 ? (
+          {loading && result.items.length === 0 ? (
+            <TableLoading label="正在加载审计日志…" />
+          ) : result.items.length === 0 ? (
             <EmptyState
-              title={loading ? '正在加载审计日志…' : '暂无匹配审计记录'}
+              title="暂无匹配审计记录"
               description={actionFilter ? '可切换为「全部操作」查看完整安全记录。' : undefined}
             />
           ) : (
