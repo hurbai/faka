@@ -1,8 +1,9 @@
-# Stage 1: Build Vue 3 Frontend
+# syntax=docker/dockerfile:1.7
+# Stage 1: Build React Frontend
 FROM node:22-alpine AS frontend-builder
 WORKDIR /app/web
 COPY web/package*.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY web/ ./
 RUN npm run build
 
@@ -10,12 +11,14 @@ RUN npm run build
 FROM golang:1.26-alpine AS backend-builder
 WORKDIR /app
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 COPY web/embed_*.go ./web/
 COPY --from=frontend-builder /app/web/dist ./web/dist
-RUN CGO_ENABLED=0 GOOS=linux go build -tags embed -trimpath -ldflags="-s -w" -o /out/faka ./cmd/faka
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -tags embed -trimpath -ldflags="-s -w" -o /out/faka ./cmd/faka
 
 # Stage 3: Minimal Runtime Image (~25MB)
 FROM alpine:3.21
