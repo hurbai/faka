@@ -1270,7 +1270,7 @@ export const PaymentsPage: React.FC = () => {
             ? `${activeProvider} · 上次更新于 ${formatDateTime(activeItem.updated_at)}`
             : activeProvider || undefined
         }
-        width={620}
+        width={780}
         footer={
           <>
             <span className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
