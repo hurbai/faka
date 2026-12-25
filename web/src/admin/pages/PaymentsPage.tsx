@@ -22,6 +22,8 @@ interface AlipayForm {
   icon_url: string;
   fee_rate_percent: string;
   fee_fixed_yuan: string;
+  min_amount_yuan: string;
+  max_amount_yuan: string;
   app_id: string;
   private_key: string;
   alipay_public_key: string;
@@ -35,6 +37,8 @@ interface EpayForm {
   icon_url: string;
   fee_rate_percent: string;
   fee_fixed_yuan: string;
+  min_amount_yuan: string;
+  max_amount_yuan: string;
   gateway_url: string;
   pid: string;
   key: string;
@@ -48,6 +52,8 @@ interface UsdtForm {
   icon_url: string;
   fee_rate_percent: string;
   fee_fixed_yuan: string;
+  min_amount_yuan: string;
+  max_amount_yuan: string;
   cny_rate: string;
   enable_trc20: boolean;
   trc20_address: string;
@@ -63,6 +69,8 @@ interface BinancePayForm {
   icon_url: string;
   fee_rate_percent: string;
   fee_fixed_yuan: string;
+  min_amount_yuan: string;
+  max_amount_yuan: string;
   cny_rate: string;
   binance_uid: string;
   qr_image: string;
@@ -77,6 +85,8 @@ interface MockForm {
   icon_url: string;
   fee_rate_percent: string;
   fee_fixed_yuan: string;
+  min_amount_yuan: string;
+  max_amount_yuan: string;
 }
 
 const EPAY_CHANNELS = [
@@ -116,6 +126,11 @@ function feeFixedYuanInputVal(obj: Record<string, unknown> | undefined): string 
   return fen > 0 ? (fen / 100).toFixed(2) : '';
 }
 
+function fenToYuanInputVal(obj: Record<string, unknown> | undefined, key: string): string {
+  const fen = numVal(obj, key);
+  return fen > 0 ? (fen / 100).toFixed(2) : '';
+}
+
 function formatChannelFee(ratePercent: number, fixedFen: number): string {
   const parts: string[] = [];
   if (ratePercent > 0) {
@@ -127,10 +142,20 @@ function formatChannelFee(ratePercent: number, fixedFen: number): string {
   return parts.length > 0 ? parts.join(' + ') : '免手续费';
 }
 
-function parseFeeConfig(
+function parseFeeAndLimitsConfig(
   rateStr: string,
-  fixedYuanStr: string
-): { ok: true; fee_rate_percent: number; fee_fixed_fen: number } | { ok: false; error: string } {
+  fixedYuanStr: string,
+  minYuanStr: string,
+  maxYuanStr: string
+):
+  | {
+      ok: true;
+      fee_rate_percent: number;
+      fee_fixed_fen: number;
+      min_amount_fen: number;
+      max_amount_fen: number;
+    }
+  | { ok: false; error: string } {
   const rate = rateStr.trim() ? Number(rateStr.trim()) : 0;
   if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
     return { ok: false, error: '百分比手续费必须在 0 到 100 之间' };
@@ -139,10 +164,25 @@ function parseFeeConfig(
   if (!Number.isFinite(fixedYuan) || fixedYuan < 0) {
     return { ok: false, error: '固定手续费不能为负数' };
   }
+  const minYuan = minYuanStr.trim() ? Number(minYuanStr.trim()) : 0;
+  if (!Number.isFinite(minYuan) || minYuan < 0) {
+    return { ok: false, error: '单笔最低金额不能为负数' };
+  }
+  const maxYuan = maxYuanStr.trim() ? Number(maxYuanStr.trim()) : 0;
+  if (!Number.isFinite(maxYuan) || maxYuan < 0) {
+    return { ok: false, error: '单笔最高限额不能为负数' };
+  }
+  const minFen = Math.round(minYuan * 100);
+  const maxFen = Math.round(maxYuan * 100);
+  if (minFen > 0 && maxFen > 0 && maxFen < minFen) {
+    return { ok: false, error: '单笔最高限额不能小于单笔最低金额' };
+  }
   return {
     ok: true,
     fee_rate_percent: Number(rate.toFixed(4)),
     fee_fixed_fen: Math.round(fixedYuan * 100),
+    min_amount_fen: minFen,
+    max_amount_fen: maxFen,
   };
 }
 
@@ -181,6 +221,8 @@ export const PaymentsPage: React.FC = () => {
     icon_url: '',
     fee_rate_percent: '',
     fee_fixed_yuan: '',
+    min_amount_yuan: '',
+    max_amount_yuan: '',
     app_id: '',
     private_key: '',
     alipay_public_key: '',
@@ -195,6 +237,8 @@ export const PaymentsPage: React.FC = () => {
     icon_url: '',
     fee_rate_percent: '',
     fee_fixed_yuan: '',
+    min_amount_yuan: '',
+    max_amount_yuan: '',
     gateway_url: '',
     pid: '',
     key: '',
@@ -209,6 +253,8 @@ export const PaymentsPage: React.FC = () => {
     icon_url: '',
     fee_rate_percent: '',
     fee_fixed_yuan: '',
+    min_amount_yuan: '',
+    max_amount_yuan: '',
     cny_rate: '7.25',
     enable_trc20: true,
     trc20_address: '',
@@ -225,6 +271,8 @@ export const PaymentsPage: React.FC = () => {
     icon_url: '',
     fee_rate_percent: '',
     fee_fixed_yuan: '',
+    min_amount_yuan: '',
+    max_amount_yuan: '',
     cny_rate: '7.25',
     binance_uid: '',
     qr_image: '',
@@ -244,6 +292,8 @@ export const PaymentsPage: React.FC = () => {
     icon_url: '',
     fee_rate_percent: '',
     fee_fixed_yuan: '',
+    min_amount_yuan: '',
+    max_amount_yuan: '',
   });
   const [initialMock, setInitialMock] = useState<MockForm>(mock);
 
@@ -264,6 +314,8 @@ export const PaymentsPage: React.FC = () => {
         icon_url: strVal(ali?.config, 'icon_url'),
         fee_rate_percent: feeRateInputVal(ali?.config),
         fee_fixed_yuan: feeFixedYuanInputVal(ali?.config),
+        min_amount_yuan: fenToYuanInputVal(ali?.config, 'min_amount_fen'),
+        max_amount_yuan: fenToYuanInputVal(ali?.config, 'max_amount_fen'),
         app_id: strVal(ali?.config, 'app_id'),
         private_key: '',
         alipay_public_key: strVal(ali?.config, 'alipay_public_key'),
@@ -281,6 +333,8 @@ export const PaymentsPage: React.FC = () => {
         icon_url: strVal(ep?.config, 'icon_url'),
         fee_rate_percent: feeRateInputVal(ep?.config),
         fee_fixed_yuan: feeFixedYuanInputVal(ep?.config),
+        min_amount_yuan: fenToYuanInputVal(ep?.config, 'min_amount_fen'),
+        max_amount_yuan: fenToYuanInputVal(ep?.config, 'max_amount_fen'),
         gateway_url: strVal(ep?.config, 'gateway_url'),
         pid: strVal(ep?.config, 'pid'),
         key: '',
@@ -297,6 +351,8 @@ export const PaymentsPage: React.FC = () => {
         icon_url: strVal(us?.config, 'icon_url'),
         fee_rate_percent: feeRateInputVal(us?.config),
         fee_fixed_yuan: feeFixedYuanInputVal(us?.config),
+        min_amount_yuan: fenToYuanInputVal(us?.config, 'min_amount_fen'),
+        max_amount_yuan: fenToYuanInputVal(us?.config, 'max_amount_fen'),
         cny_rate: rateVal(us?.config, 'cny_rate', '7.25'),
         enable_trc20: boolVal(us?.config, 'enable_trc20'),
         trc20_address: strVal(us?.config, 'trc20_address'),
@@ -315,6 +371,8 @@ export const PaymentsPage: React.FC = () => {
         icon_url: strVal(bp?.config, 'icon_url'),
         fee_rate_percent: feeRateInputVal(bp?.config),
         fee_fixed_yuan: feeFixedYuanInputVal(bp?.config),
+        min_amount_yuan: fenToYuanInputVal(bp?.config, 'min_amount_fen'),
+        max_amount_yuan: fenToYuanInputVal(bp?.config, 'max_amount_fen'),
         cny_rate: rateVal(bp?.config, 'cny_rate', '7.25'),
         binance_uid: strVal(bp?.config, 'binance_uid'),
         qr_image: strVal(bp?.config, 'qr_image'),
@@ -332,6 +390,8 @@ export const PaymentsPage: React.FC = () => {
         icon_url: strVal(mk?.config, 'icon_url'),
         fee_rate_percent: feeRateInputVal(mk?.config),
         fee_fixed_yuan: feeFixedYuanInputVal(mk?.config),
+        min_amount_yuan: fenToYuanInputVal(mk?.config, 'min_amount_fen'),
+        max_amount_yuan: fenToYuanInputVal(mk?.config, 'max_amount_fen'),
       };
       setMock(mkForm);
       setInitialMock(mkForm);
@@ -454,7 +514,12 @@ export const PaymentsPage: React.FC = () => {
     setSaving(true);
     try {
       if (activeProvider === 'alipay_f2f') {
-        const fee = parseFeeConfig(alipay.fee_rate_percent, alipay.fee_fixed_yuan);
+        const fee = parseFeeAndLimitsConfig(
+          alipay.fee_rate_percent,
+          alipay.fee_fixed_yuan,
+          alipay.min_amount_yuan,
+          alipay.max_amount_yuan
+        );
         if (!fee.ok) {
           showToast(fee.error, 'error');
           setSaving(false);
@@ -473,6 +538,8 @@ export const PaymentsPage: React.FC = () => {
               icon_url: alipay.icon_url.trim(),
               fee_rate_percent: fee.fee_rate_percent,
               fee_fixed_fen: fee.fee_fixed_fen,
+              min_amount_fen: fee.min_amount_fen,
+              max_amount_fen: fee.max_amount_fen,
               app_id: alipay.app_id.trim(),
               alipay_public_key: alipay.alipay_public_key.trim(),
               notify_base_url: alipay.notify_base_url.trim(),
@@ -483,7 +550,12 @@ export const PaymentsPage: React.FC = () => {
         });
         showToast('支付宝当面付配置已保存', 'success');
       } else if (activeProvider === 'epay') {
-        const fee = parseFeeConfig(epay.fee_rate_percent, epay.fee_fixed_yuan);
+        const fee = parseFeeAndLimitsConfig(
+          epay.fee_rate_percent,
+          epay.fee_fixed_yuan,
+          epay.min_amount_yuan,
+          epay.max_amount_yuan
+        );
         if (!fee.ok) {
           showToast(fee.error, 'error');
           setSaving(false);
@@ -502,6 +574,8 @@ export const PaymentsPage: React.FC = () => {
               icon_url: epay.icon_url.trim(),
               fee_rate_percent: fee.fee_rate_percent,
               fee_fixed_fen: fee.fee_fixed_fen,
+              min_amount_fen: fee.min_amount_fen,
+              max_amount_fen: fee.max_amount_fen,
               gateway_url: epay.gateway_url.trim(),
               pid: epay.pid.trim(),
               mode: epay.mode,
@@ -512,7 +586,12 @@ export const PaymentsPage: React.FC = () => {
         });
         showToast('易支付配置已保存', 'success');
       } else if (activeProvider === 'usdt') {
-        const fee = parseFeeConfig(usdt.fee_rate_percent, usdt.fee_fixed_yuan);
+        const fee = parseFeeAndLimitsConfig(
+          usdt.fee_rate_percent,
+          usdt.fee_fixed_yuan,
+          usdt.min_amount_yuan,
+          usdt.max_amount_yuan
+        );
         if (!fee.ok) {
           showToast(fee.error, 'error');
           setSaving(false);
@@ -541,6 +620,8 @@ export const PaymentsPage: React.FC = () => {
               icon_url: usdt.icon_url.trim(),
               fee_rate_percent: fee.fee_rate_percent,
               fee_fixed_fen: fee.fee_fixed_fen,
+              min_amount_fen: fee.min_amount_fen,
+              max_amount_fen: fee.max_amount_fen,
               cny_rate: rateStr,
               enable_trc20: usdt.enable_trc20,
               trc20_address: usdt.trc20_address.trim(),
@@ -552,7 +633,12 @@ export const PaymentsPage: React.FC = () => {
         });
         showToast('USDT 链上收款配置已保存', 'success');
       } else if (activeProvider === 'binance_pay') {
-        const fee = parseFeeConfig(binancePay.fee_rate_percent, binancePay.fee_fixed_yuan);
+        const fee = parseFeeAndLimitsConfig(
+          binancePay.fee_rate_percent,
+          binancePay.fee_fixed_yuan,
+          binancePay.min_amount_yuan,
+          binancePay.max_amount_yuan
+        );
         if (!fee.ok) {
           showToast(fee.error, 'error');
           setSaving(false);
@@ -581,6 +667,8 @@ export const PaymentsPage: React.FC = () => {
               icon_url: binancePay.icon_url.trim(),
               fee_rate_percent: fee.fee_rate_percent,
               fee_fixed_fen: fee.fee_fixed_fen,
+              min_amount_fen: fee.min_amount_fen,
+              max_amount_fen: fee.max_amount_fen,
               cny_rate: rateStr,
               binance_uid: binancePay.binance_uid.trim(),
               qr_image: binancePay.qr_image.trim(),
@@ -591,7 +679,12 @@ export const PaymentsPage: React.FC = () => {
         });
         showToast('币安站内转账配置已保存', 'success');
       } else if (activeProvider === 'mock') {
-        const fee = parseFeeConfig(mock.fee_rate_percent, mock.fee_fixed_yuan);
+        const fee = parseFeeAndLimitsConfig(
+          mock.fee_rate_percent,
+          mock.fee_fixed_yuan,
+          mock.min_amount_yuan,
+          mock.max_amount_yuan
+        );
         if (!fee.ok) {
           showToast(fee.error, 'error');
           setSaving(false);
@@ -606,6 +699,8 @@ export const PaymentsPage: React.FC = () => {
               icon_url: mock.icon_url.trim(),
               fee_rate_percent: fee.fee_rate_percent,
               fee_fixed_fen: fee.fee_fixed_fen,
+              min_amount_fen: fee.min_amount_fen,
+              max_amount_fen: fee.max_amount_fen,
             },
             secrets: {},
           }),
@@ -768,6 +863,10 @@ export const PaymentsPage: React.FC = () => {
     onFeeRateChange: (val: string) => void,
     feeFixedYuan: string,
     onFeeFixedChange: (val: string) => void,
+    minAmountYuan: string,
+    onMinAmountChange: (val: string) => void,
+    maxAmountYuan: string,
+    onMaxAmountChange: (val: string) => void,
     placeholder: string
   ) => (
     <div className="space-y-4">
@@ -886,6 +985,42 @@ export const PaymentsPage: React.FC = () => {
             placeholder="0.00"
           />
         </div>
+      </div>
+
+      <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+              单笔最低金额 (元) (选填)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={minAmountYuan}
+              onChange={(e) => onMinAmountChange(e.target.value)}
+              className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+              placeholder="0 表示不限"
+            />
+          </div>
+          <div>
+            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+              单笔最高限额 (元) (选填)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={maxAmountYuan}
+              onChange={(e) => onMaxAmountChange(e.target.value)}
+              className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+              placeholder="0 表示不限"
+            />
+          </div>
+        </div>
+        <p className="text-[11.5px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+          例如个人当面付可填 1000 或 2000，超出时前台自动拦截并引导切换通道
+        </p>
       </div>
     </div>
   );
@@ -1103,6 +1238,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setAlipay({ ...alipay, fee_rate_percent: val }),
               alipay.fee_fixed_yuan,
               (val) => setAlipay({ ...alipay, fee_fixed_yuan: val }),
+              alipay.min_amount_yuan,
+              (val) => setAlipay({ ...alipay, min_amount_yuan: val }),
+              alipay.max_amount_yuan,
+              (val) => setAlipay({ ...alipay, max_amount_yuan: val }),
               '支付宝当面付'
             )}
 
@@ -1220,6 +1359,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setEpay({ ...epay, fee_rate_percent: val }),
               epay.fee_fixed_yuan,
               (val) => setEpay({ ...epay, fee_fixed_yuan: val }),
+              epay.min_amount_yuan,
+              (val) => setEpay({ ...epay, min_amount_yuan: val }),
+              epay.max_amount_yuan,
+              (val) => setEpay({ ...epay, max_amount_yuan: val }),
               '易支付'
             )}
 
@@ -1352,6 +1495,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setUsdt({ ...usdt, fee_rate_percent: val }),
               usdt.fee_fixed_yuan,
               (val) => setUsdt({ ...usdt, fee_fixed_yuan: val }),
+              usdt.min_amount_yuan,
+              (val) => setUsdt({ ...usdt, min_amount_yuan: val }),
+              usdt.max_amount_yuan,
+              (val) => setUsdt({ ...usdt, max_amount_yuan: val }),
               'USDT 链上收款'
             )}
 
@@ -1528,6 +1675,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setBinancePay({ ...binancePay, fee_rate_percent: val }),
               binancePay.fee_fixed_yuan,
               (val) => setBinancePay({ ...binancePay, fee_fixed_yuan: val }),
+              binancePay.min_amount_yuan,
+              (val) => setBinancePay({ ...binancePay, min_amount_yuan: val }),
+              binancePay.max_amount_yuan,
+              (val) => setBinancePay({ ...binancePay, max_amount_yuan: val }),
               '币安站内转账'
             )}
 
@@ -1729,6 +1880,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setMock({ ...mock, fee_rate_percent: val }),
               mock.fee_fixed_yuan,
               (val) => setMock({ ...mock, fee_fixed_yuan: val }),
+              mock.min_amount_yuan,
+              (val) => setMock({ ...mock, min_amount_yuan: val }),
+              mock.max_amount_yuan,
+              (val) => setMock({ ...mock, max_amount_yuan: val }),
               '测试模拟支付'
             )}
 

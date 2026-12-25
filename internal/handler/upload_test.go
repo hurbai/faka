@@ -704,3 +704,76 @@ func TestPaymentChannelFeeEndToEnd(t *testing.T) {
 		t.Fatalf("MockPay response mismatch: status=%d body=%s", payRec.Code, payRec.Body.String())
 	}
 }
+
+func TestPaymentChannelAmountLimits(t *testing.T) {
+	cfg, _, router, cookies, csrf := setupUploadTestEnv(t)
+	cfg.EnableMockPay = true
+
+	putMockConfig := func(configMap map[string]any) *httptest.ResponseRecorder {
+		b, _ := json.Marshal(map[string]any{
+			"display_name": "测试模拟支付",
+			"enabled":      true,
+			"config":       configMap,
+			"secrets":      map[string]string{},
+		})
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/admin/payments/mock", bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(CSRFHeaderName, csrf)
+		for _, ck := range cookies {
+			req.AddCookie(ck)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 1. Invalid bounds (max < min) must be rejected
+	if rec := putMockConfig(map[string]any{"min_amount_fen": 3000, "max_amount_fen": 2000}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when max_amount_fen < min_amount_fen, got %d", rec.Code)
+	}
+
+	// 2. Set limits: min ¥20.00 (2000 fen), max ¥40.00 (4000 fen)
+	if rec := putMockConfig(map[string]any{"min_amount_fen": 2000, "max_amount_fen": 4000}); rec.Code != http.StatusOK {
+		t.Fatalf("save limits failed: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Verify site/config exposes limits
+	cfgRec := httptest.NewRecorder()
+	router.ServeHTTP(cfgRec, httptest.NewRequest(http.MethodGet, "/api/v1/site/config", nil))
+	if !strings.Contains(cfgRec.Body.String(), `"min_amount_fen":2000`) || !strings.Contains(cfgRec.Body.String(), `"max_amount_fen":4000`) {
+		t.Fatalf("expected min/max limits in site/config, got: %s", cfgRec.Body.String())
+	}
+
+	createOrderQty := func(qty int) *httptest.ResponseRecorder {
+		b, _ := json.Marshal(map[string]any{
+			"sku_id":         1, // ¥15.00 each
+			"quantity":       qty,
+			"buyer_email":    "limit@example.com",
+			"query_password": "limitpassword",
+			"pay_channel":    "mock",
+		})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/orders", bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 3. qty=1 -> ¥15.00 < ¥20.00 min -> rejected
+	belowRec := createOrderQty(1)
+	if belowRec.Code != http.StatusBadRequest || !strings.Contains(belowRec.Body.String(), "20.00") {
+		t.Fatalf("expected 400 below-min rejection, got %d %s", belowRec.Code, belowRec.Body.String())
+	}
+
+	// 4. qty=3 -> ¥45.00 > ¥40.00 max -> rejected
+	aboveRec := createOrderQty(3)
+	if aboveRec.Code != http.StatusBadRequest || !strings.Contains(aboveRec.Body.String(), "40.00") {
+		t.Fatalf("expected 400 above-max rejection, got %d %s", aboveRec.Code, aboveRec.Body.String())
+	}
+
+	// 5. qty=2 -> ¥30.00 within [¥20.00, ¥40.00] -> succeeds
+	okRec := createOrderQty(2)
+	if okRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for in-range order, got %d %s", okRec.Code, okRec.Body.String())
+	}
+}

@@ -289,15 +289,57 @@ export const ProductDetailPage: React.FC = () => {
 
   const outOfStock = !selectedSku || selectedSku.stock <= 0;
   const subtotalFen = (selectedSku?.price_fen || 0) * quantity;
-  const selectedChannel = useMemo(
-    () => channels.find((c) => c.code === payChannel) || null,
-    [channels, payChannel]
+
+  const channelStates = useMemo(() => {
+    return channels.map((ch) => {
+      const chFeeFen = calcChannelFeeFen(
+        subtotalFen,
+        ch.fee_rate_percent,
+        ch.fee_fixed_fen
+      );
+      const chPayableFen = subtotalFen + chFeeFen;
+      const minFen = ch.min_amount_fen ?? 0;
+      const maxFen = ch.max_amount_fen ?? 0;
+      const belowMin = minFen > 0 && chPayableFen < minFen;
+      const aboveMax = maxFen > 0 && chPayableFen > maxFen;
+      const limitReason = belowMin
+        ? `满 ${formatYuan(minFen)} 可用`
+        : aboveMax
+        ? `单笔限 ${formatYuan(maxFen)} 内`
+        : '';
+      return {
+        ch,
+        chFeeFen,
+        chPayableFen,
+        belowMin,
+        aboveMax,
+        eligible: !belowMin && !aboveMax,
+        limitReason,
+      };
+    });
+  }, [channels, subtotalFen]);
+
+  const firstEligibleState = useMemo(
+    () => channelStates.find((s) => s.eligible) || null,
+    [channelStates]
   );
-  const feeFen = calcChannelFeeFen(
-    subtotalFen,
-    selectedChannel?.fee_rate_percent,
-    selectedChannel?.fee_fixed_fen
-  );
+
+  useEffect(() => {
+    if (channelStates.length === 0) return;
+    const current = channelStates.find((s) => s.ch.code === payChannel);
+    if ((!current || !current.eligible) && firstEligibleState) {
+      if (firstEligibleState.ch.code !== payChannel) {
+        setPayChannel(firstEligibleState.ch.code);
+      }
+    }
+  }, [channelStates, payChannel, firstEligibleState]);
+
+  const noEligibleChannel = channels.length > 0 && !firstEligibleState;
+  const selectedChannelState =
+    channelStates.find((s) => s.ch.code === payChannel && s.eligible) ||
+    firstEligibleState;
+
+  const feeFen = selectedChannelState?.chFeeFen ?? 0;
   const payableFen = subtotalFen + feeFen;
   const savedFen =
     selectedSku && selectedSku.original_price_fen > selectedSku.price_fen
@@ -308,7 +350,8 @@ export const ProductDetailPage: React.FC = () => {
     !submitting &&
     !outOfStock &&
     channels.length > 0 &&
-    Boolean(payChannel) &&
+    !noEligibleChannel &&
+    Boolean(selectedChannelState) &&
     buyerEmail.trim().includes('@') &&
     queryPassword.trim().length >= 4;
 
@@ -326,8 +369,8 @@ export const ProductDetailPage: React.FC = () => {
       showToast('查单密码至少 4 位字符', 'error');
       return;
     }
-    if (!payChannel) {
-      showToast('请选择支付方式', 'error');
+    if (noEligibleChannel || !selectedChannelState) {
+      showToast('当前订单金额超出可用支付渠道的单笔限额，请调整购买数量', 'error');
       return;
     }
 
@@ -340,7 +383,7 @@ export const ProductDetailPage: React.FC = () => {
           quantity,
           buyer_email: buyerEmail.trim(),
           query_password: queryPassword.trim(),
-          pay_channel: payChannel,
+          pay_channel: selectedChannelState.ch.code,
         }),
       });
 
@@ -707,15 +750,20 @@ export const ProductDetailPage: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-2">
-                {channels.map((ch) => {
-                  const active = payChannel === ch.code;
+                {channelStates.map(({ ch, eligible, limitReason }) => {
+                  const active = eligible && selectedChannelState?.ch.code === ch.code;
                   const feeTag = formatChannelFeeTag(ch.fee_rate_percent, ch.fee_fixed_fen);
                   return (
                     <button
                       key={ch.code}
                       type="button"
-                      onClick={() => setPayChannel(ch.code)}
-                      className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] text-left transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-none"
+                      disabled={!eligible}
+                      onClick={() => {
+                        if (eligible) setPayChannel(ch.code);
+                      }}
+                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] text-left transition-colors duration-150 focus:outline-none focus-visible:outline-none ${
+                        eligible ? 'cursor-pointer' : 'opacity-55 cursor-not-allowed'
+                      }`}
                       style={{
                         backgroundColor: active
                           ? 'var(--ui-bg-subtle)'
@@ -762,19 +810,33 @@ export const ProductDetailPage: React.FC = () => {
                         </div>
                       </div>
                       <span
-                        className="text-[11.5px] px-2 py-0.5 rounded-full shrink-0"
+                        className="text-[11.5px] px-2 py-0.5 rounded-full shrink-0 ui-tabular"
                         style={{
-                          backgroundColor: active
+                          backgroundColor: !eligible
+                            ? 'var(--ui-bg-subtle)'
+                            : active
                             ? 'var(--ui-accent-wash)'
                             : 'var(--ui-bg-subtle)',
-                          color: active ? 'var(--ui-accent-fg)' : 'var(--ui-fg-muted)',
+                          color: !eligible
+                            ? 'var(--ui-fg-muted)'
+                            : active
+                            ? 'var(--ui-accent-fg)'
+                            : 'var(--ui-fg-muted)',
                         }}
                       >
-                        {getChannelModeLabel(ch.mode)}
+                        {eligible ? getChannelModeLabel(ch.mode) : limitReason}
                       </span>
                     </button>
                   );
                 })}
+                {noEligibleChannel && (
+                  <p
+                    className="text-[12.5px] leading-relaxed pt-1"
+                    style={{ color: 'var(--ui-danger)' }}
+                  >
+                    当前订单金额超出可用支付渠道的单笔限额，请调整购买数量。
+                  </p>
+                )}
               </div>
             )}
           </div>

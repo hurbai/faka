@@ -198,9 +198,15 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 	}
 
 	subtotalFen := sku.PriceFen * int64(input.Quantity)
-	feeRate, feeFixed := s.paymentSvc.GetProviderFeeConfig(ctx, providerName)
-	feeFen := CalculateChannelFeeFen(subtotalFen, feeRate, feeFixed)
+	rules := s.paymentSvc.GetChannelRules(ctx, providerName)
+	feeFen := CalculateChannelFeeFen(subtotalFen, rules.FeeRatePercent, rules.FeeFixedFen)
 	totalFen := subtotalFen + feeFen
+	if rules.MinAmountFen > 0 && totalFen < rules.MinAmountFen {
+		return nil, fmt.Errorf("该支付方式单笔最低 ¥%s，请调整数量或更换支付方式", payment.FenToYuan(rules.MinAmountFen))
+	}
+	if rules.MaxAmountFen > 0 && totalFen > rules.MaxAmountFen {
+		return nil, fmt.Errorf("该支付方式单笔最高限额 ¥%s，请调整数量或更换支付方式", payment.FenToYuan(rules.MaxAmountFen))
+	}
 	expiresAt := time.Now().Add(time.Duration(s.cfg.OrderExpireMin) * time.Minute)
 
 	var cryptoAmount, cryptoCurrency, cryptoNetwork, cryptoAddress, binanceUID, binanceQRImage string

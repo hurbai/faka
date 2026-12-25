@@ -24,6 +24,15 @@ type PaymentChannelDTO struct {
 	IconURL        string  `json:"icon_url,omitempty"`
 	FeeRatePercent float64 `json:"fee_rate_percent"`
 	FeeFixedFen    int64   `json:"fee_fixed_fen"`
+	MinAmountFen   int64   `json:"min_amount_fen"`
+	MaxAmountFen   int64   `json:"max_amount_fen"`
+}
+
+type ChannelRules struct {
+	FeeRatePercent float64
+	FeeFixedFen    int64
+	MinAmountFen   int64
+	MaxAmountFen   int64
 }
 
 // CalculateChannelFeeFen computes exact integer channel fee in fen without floating-point drift.
@@ -112,7 +121,7 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 			_ = json.Unmarshal([]byte(pc.ConfigJSON), &rawCfg)
 		}
 		iconURL := strings.TrimSpace(asString(rawCfg["icon_url"]))
-		feeRate, feeFixed := extractFeeConfig(rawCfg)
+		rules := extractChannelRules(rawCfg)
 		dn := strings.TrimSpace(pc.DisplayName)
 
 		switch pc.Provider {
@@ -126,8 +135,10 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 				Name:           dn,
 				Mode:           "qrcode",
 				IconURL:        iconURL,
-				FeeRatePercent: feeRate,
-				FeeFixedFen:    feeFixed,
+				FeeRatePercent: rules.FeeRatePercent,
+				FeeFixedFen:    rules.FeeFixedFen,
+				MinAmountFen:   rules.MinAmountFen,
+				MaxAmountFen:   rules.MaxAmountFen,
 			})
 		case "epay":
 			if dn == "" {
@@ -147,15 +158,18 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 				switch ch {
 				case "alipay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_alipay", Provider: "epay", Name: dn + " · 支付宝", Mode: mode, IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
+						Code: "epay_alipay", Provider: "epay", Name: dn + " · 支付宝", Mode: mode, IconURL: iconURL,
+						FeeRatePercent: rules.FeeRatePercent, FeeFixedFen: rules.FeeFixedFen, MinAmountFen: rules.MinAmountFen, MaxAmountFen: rules.MaxAmountFen,
 					})
 				case "wxpay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_wxpay", Provider: "epay", Name: dn + " · 微信", Mode: mode, IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
+						Code: "epay_wxpay", Provider: "epay", Name: dn + " · 微信", Mode: mode, IconURL: iconURL,
+						FeeRatePercent: rules.FeeRatePercent, FeeFixedFen: rules.FeeFixedFen, MinAmountFen: rules.MinAmountFen, MaxAmountFen: rules.MaxAmountFen,
 					})
 				case "qqpay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_qqpay", Provider: "epay", Name: dn + " · QQ", Mode: mode, IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
+						Code: "epay_qqpay", Provider: "epay", Name: dn + " · QQ", Mode: mode, IconURL: iconURL,
+						FeeRatePercent: rules.FeeRatePercent, FeeFixedFen: rules.FeeFixedFen, MinAmountFen: rules.MinAmountFen, MaxAmountFen: rules.MaxAmountFen,
 					})
 				}
 			}
@@ -166,12 +180,14 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 			uc := parseUSDTConfig(pc.ConfigJSON, nil)
 			if uc.EnableTRC20 && uc.TRC20Address != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "usdt_trc20", Provider: "usdt", Name: dn + " · TRC20", Mode: "crypto", IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
+					Code: "usdt_trc20", Provider: "usdt", Name: dn + " · TRC20", Mode: "crypto", IconURL: iconURL,
+					FeeRatePercent: rules.FeeRatePercent, FeeFixedFen: rules.FeeFixedFen, MinAmountFen: rules.MinAmountFen, MaxAmountFen: rules.MaxAmountFen,
 				})
 			}
 			if uc.EnableBEP20 && uc.BEP20Address != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "usdt_bep20", Provider: "usdt", Name: dn + " · BEP20", Mode: "crypto", IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
+					Code: "usdt_bep20", Provider: "usdt", Name: dn + " · BEP20", Mode: "crypto", IconURL: iconURL,
+					FeeRatePercent: rules.FeeRatePercent, FeeFixedFen: rules.FeeFixedFen, MinAmountFen: rules.MinAmountFen, MaxAmountFen: rules.MaxAmountFen,
 				})
 			}
 		case "binance_pay":
@@ -182,7 +198,8 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 			bc := parseBinancePayConfig(pc.ConfigJSON, secrets)
 			if bc.BinanceUID != "" && bc.APIKey != "" && bc.APISecret != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "binance_c2c", Provider: "binance_pay", Name: dn, Mode: "binance", IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
+					Code: "binance_c2c", Provider: "binance_pay", Name: dn, Mode: "binance", IconURL: iconURL,
+					FeeRatePercent: rules.FeeRatePercent, FeeFixedFen: rules.FeeFixedFen, MinAmountFen: rules.MinAmountFen, MaxAmountFen: rules.MaxAmountFen,
 				})
 			}
 		case "mock":
@@ -196,8 +213,10 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 					Name:           dn,
 					Mode:           "mock",
 					IconURL:        iconURL,
-					FeeRatePercent: feeRate,
-					FeeFixedFen:    feeFixed,
+					FeeRatePercent: rules.FeeRatePercent,
+					FeeFixedFen:    rules.FeeFixedFen,
+					MinAmountFen:   rules.MinAmountFen,
+					MaxAmountFen:   rules.MaxAmountFen,
 				})
 			}
 		}
@@ -376,6 +395,26 @@ func (s *PaymentService) UpdateAdminPayment(ctx context.Context, provider string
 		}
 		input.Config["fee_fixed_fen"] = fixed
 	}
+	var minAmt, maxAmt int64
+	if rawMin, ok := input.Config["min_amount_fen"]; ok {
+		v, err := parseNonNegInt64(rawMin)
+		if err != nil || v < 0 {
+			return errors.New("单笔最低金额不能为负数")
+		}
+		minAmt = v
+		input.Config["min_amount_fen"] = v
+	}
+	if rawMax, ok := input.Config["max_amount_fen"]; ok {
+		v, err := parseNonNegInt64(rawMax)
+		if err != nil || v < 0 {
+			return errors.New("单笔最高限额不能为负数")
+		}
+		maxAmt = v
+		input.Config["max_amount_fen"] = v
+	}
+	if minAmt > 0 && maxAmt > 0 && maxAmt < minAmt {
+		return errors.New("单笔最高限额不能小于单笔最低金额")
+	}
 
 	cfgBytes, err := json.Marshal(input.Config)
 	if err != nil {
@@ -498,33 +537,42 @@ func asBool(v any) bool {
 	return b
 }
 
-// GetProviderFeeConfig loads (fee_rate_percent, fee_fixed_fen) for the given provider.
-func (s *PaymentService) GetProviderFeeConfig(ctx context.Context, providerName string) (float64, int64) {
+// GetChannelRules loads fee and min/max per-order limit rules for the given provider.
+func (s *PaymentService) GetChannelRules(ctx context.Context, providerName string) ChannelRules {
 	pc, err := s.repo.GetPaymentConfig(ctx, providerName)
 	if err != nil || pc == nil || strings.TrimSpace(pc.ConfigJSON) == "" {
-		return 0, 0
+		return ChannelRules{}
 	}
 	raw := make(map[string]any)
 	if err := json.Unmarshal([]byte(pc.ConfigJSON), &raw); err != nil {
-		return 0, 0
+		return ChannelRules{}
 	}
-	return extractFeeConfig(raw)
+	return extractChannelRules(raw)
 }
 
-func extractFeeConfig(raw map[string]any) (float64, int64) {
-	var rate float64
+func extractChannelRules(raw map[string]any) ChannelRules {
+	var r ChannelRules
 	if v, ok := raw["fee_rate_percent"]; ok {
 		if parsed, err := parseNonNegFloat(v); err == nil && parsed >= 0 && parsed <= 100 {
-			rate = parsed
+			r.FeeRatePercent = parsed
 		}
 	}
-	var fixed int64
 	if v, ok := raw["fee_fixed_fen"]; ok {
 		if parsed, err := parseNonNegInt64(v); err == nil && parsed >= 0 {
-			fixed = parsed
+			r.FeeFixedFen = parsed
 		}
 	}
-	return rate, fixed
+	if v, ok := raw["min_amount_fen"]; ok {
+		if parsed, err := parseNonNegInt64(v); err == nil && parsed >= 0 {
+			r.MinAmountFen = parsed
+		}
+	}
+	if v, ok := raw["max_amount_fen"]; ok {
+		if parsed, err := parseNonNegInt64(v); err == nil && parsed >= 0 {
+			r.MaxAmountFen = parsed
+		}
+	}
+	return r
 }
 
 func parseNonNegFloat(v any) (float64, error) {

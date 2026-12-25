@@ -15,6 +15,8 @@ export interface PaymentChannelInfo {
   icon_url?: string;
   fee_rate_percent?: number;
   fee_fixed_fen?: number;
+  min_amount_fen?: number;
+  max_amount_fen?: number;
 }
 
 export interface SiteConfig {
