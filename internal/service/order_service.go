@@ -36,6 +36,12 @@ type CreateOrderResult struct {
 	PayMode        string    `json:"pay_mode"`
 	QRCode         string    `json:"qr_code"`
 	PayURL         string    `json:"pay_url"`
+	CryptoAmount   string    `json:"crypto_amount,omitempty"`
+	CryptoCurrency string    `json:"crypto_currency,omitempty"`
+	CryptoNetwork  string    `json:"crypto_network,omitempty"`
+	CryptoAddress  string    `json:"crypto_address,omitempty"`
+	BinanceUID     string    `json:"binance_uid,omitempty"`
+	BinanceQRImage string    `json:"binance_qr_image,omitempty"`
 	ExpiresAt      time.Time `json:"expires_at"`
 }
 
@@ -50,6 +56,12 @@ type OrderStatusResult struct {
 	PayChannel     string     `json:"pay_channel"`
 	PayURL         string     `json:"pay_url,omitempty"`
 	QRCode         string     `json:"qr_code,omitempty"`
+	CryptoAmount   string     `json:"crypto_amount,omitempty"`
+	CryptoCurrency string     `json:"crypto_currency,omitempty"`
+	CryptoNetwork  string     `json:"crypto_network,omitempty"`
+	CryptoAddress  string     `json:"crypto_address,omitempty"`
+	BinanceUID     string     `json:"binance_uid,omitempty"`
+	BinanceQRImage string     `json:"binance_qr_image,omitempty"`
 	PaidAt         *time.Time `json:"paid_at,omitempty"`
 	DeliveredAt    *time.Time `json:"delivered_at,omitempty"`
 	ExpiresAt      time.Time  `json:"expires_at"`
@@ -112,12 +124,45 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 	if err != nil {
 		return nil, err
 	}
-	provider, err := s.paymentSvc.BuildProvider(ctx, providerName, true)
-	if err != nil {
-		if errors.Is(err, payment.ErrProviderDisabled) {
-			return nil, errors.New("所选支付渠道未启用")
+
+	isCryptoProvider := providerName == "usdt" || providerName == "binance_pay"
+	var provider payment.PaymentProvider
+	var usdtCfg *payment.USDTConfig
+	var binanceCfg *payment.BinancePayConfig
+
+	if providerName == "usdt" {
+		usdtCfg, err = s.paymentSvc.LoadUSDTConfig(ctx, true)
+		if err != nil {
+			if errors.Is(err, payment.ErrProviderDisabled) {
+				return nil, errors.New("所选支付渠道未启用")
+			}
+			return nil, fmt.Errorf("支付渠道初始化失败: %w", err)
 		}
-		return nil, fmt.Errorf("支付渠道初始化失败: %w", err)
+		if input.PayChannel == "usdt_trc20" && (!usdtCfg.EnableTRC20 || usdtCfg.TRC20Address == "") {
+			return nil, errors.New("USDT TRC20 通道未启用或未配置收款地址")
+		}
+		if input.PayChannel == "usdt_bep20" && (!usdtCfg.EnableBEP20 || usdtCfg.BEP20Address == "") {
+			return nil, errors.New("USDT BEP20 通道未启用或未配置收款地址")
+		}
+	} else if providerName == "binance_pay" {
+		binanceCfg, err = s.paymentSvc.LoadBinancePayConfig(ctx, true)
+		if err != nil {
+			if errors.Is(err, payment.ErrProviderDisabled) {
+				return nil, errors.New("所选支付渠道未启用")
+			}
+			return nil, fmt.Errorf("支付渠道初始化失败: %w", err)
+		}
+		if binanceCfg.BinanceUID == "" || binanceCfg.APIKey == "" || binanceCfg.APISecret == "" {
+			return nil, errors.New("币安站内转账未配置完整")
+		}
+	} else {
+		provider, err = s.paymentSvc.BuildProvider(ctx, providerName, true)
+		if err != nil {
+			if errors.Is(err, payment.ErrProviderDisabled) {
+				return nil, errors.New("所选支付渠道未启用")
+			}
+			return nil, fmt.Errorf("支付渠道初始化失败: %w", err)
+		}
 	}
 
 	sku, prod, err := s.repo.GetSKUWithProduct(ctx, input.SKUID)
@@ -153,6 +198,40 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 	totalFen := sku.PriceFen * int64(input.Quantity)
 	expiresAt := time.Now().Add(time.Duration(s.cfg.OrderExpireMin) * time.Minute)
 
+	var cryptoAmount, cryptoCurrency, cryptoNetwork, cryptoAddress, binanceUID, binanceQRImage string
+	if providerName == "usdt" {
+		baseMicro, err := payment.CNYFenToBaseMicroUSDT(totalFen, usdtCfg.CNYRate)
+		if err != nil {
+			return nil, fmt.Errorf("USDT 汇率换算失败: %w", err)
+		}
+		cryptoAmount, err = s.repo.AllocateUniqueCryptoAmount(ctx, input.PayChannel, baseMicro)
+		if err != nil {
+			return nil, err
+		}
+		cryptoCurrency = "USDT"
+		if input.PayChannel == "usdt_bep20" {
+			cryptoNetwork = "BEP20"
+			cryptoAddress = usdtCfg.BEP20Address
+		} else {
+			cryptoNetwork = "TRC20"
+			cryptoAddress = usdtCfg.TRC20Address
+		}
+	} else if providerName == "binance_pay" {
+		baseMicro, err := payment.CNYFenToBaseMicroUSDT(totalFen, binanceCfg.CNYRate)
+		if err != nil {
+			return nil, fmt.Errorf("币安 USDT 汇率换算失败: %w", err)
+		}
+		cryptoAmount, err = s.repo.AllocateUniqueCryptoAmount(ctx, input.PayChannel, baseMicro)
+		if err != nil {
+			return nil, err
+		}
+		cryptoCurrency = "USDT"
+		cryptoNetwork = "BINANCE_PAY"
+		cryptoAddress = binanceCfg.BinanceUID
+		binanceUID = binanceCfg.BinanceUID
+		binanceQRImage = binanceCfg.QRImage
+	}
+
 	order := &repository.Order{
 		OrderNo:            orderNo,
 		ProductID:          prod.ID,
@@ -167,6 +246,10 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		QueryPwdCiphertext: pwdCiphertext,
 		PayChannel:         input.PayChannel,
 		PayProvider:        providerName,
+		CryptoAmount:       cryptoAmount,
+		CryptoCurrency:     cryptoCurrency,
+		CryptoNetwork:      cryptoNetwork,
+		CryptoAddress:      cryptoAddress,
 		Status:             "pending",
 		ClientIP:           clientIP,
 		ExpiresAt:          expiresAt,
@@ -175,30 +258,42 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		return nil, fmt.Errorf("创建订单失败: %w", err)
 	}
 
-	notifyURL := fmt.Sprintf("%s/api/v1/payments/notify/%s", s.cfg.BaseURL, providerName)
-	returnURL := fmt.Sprintf("%s/api/v1/payments/return/%s", s.cfg.BaseURL, providerName)
-	subject := fmt.Sprintf("%s x%d", prod.Name, input.Quantity)
-	if strings.TrimSpace(sku.Name) != "" {
-		subject = fmt.Sprintf("%s - %s x%d", prod.Name, sku.Name, input.Quantity)
-	}
+	var payMode, qrCode, payURL string
+	if isCryptoProvider {
+		if providerName == "binance_pay" {
+			payMode = "binance"
+		} else {
+			payMode = "crypto"
+		}
+	} else {
+		notifyURL := fmt.Sprintf("%s/api/v1/payments/notify/%s", s.cfg.BaseURL, providerName)
+		returnURL := fmt.Sprintf("%s/api/v1/payments/return/%s", s.cfg.BaseURL, providerName)
+		subject := fmt.Sprintf("%s x%d", prod.Name, input.Quantity)
+		if strings.TrimSpace(sku.Name) != "" {
+			subject = fmt.Sprintf("%s - %s x%d", prod.Name, sku.Name, input.Quantity)
+		}
 
-	payRes, err := provider.CreatePayment(ctx, payment.CreatePaymentRequest{
-		OrderNo:    orderNo,
-		Subject:    subject,
-		AmountFen:  totalFen,
-		PayChannel: input.PayChannel,
-		ClientIP:   clientIP,
-		NotifyURL:  notifyURL,
-		ReturnURL:  returnURL,
-		ExpireMin:  s.cfg.OrderExpireMin,
-	})
-	if err != nil {
-		_ = s.repo.ClosePendingOrder(ctx, orderNo)
-		return nil, fmt.Errorf("发起支付失败: %w", err)
-	}
+		payRes, err := provider.CreatePayment(ctx, payment.CreatePaymentRequest{
+			OrderNo:    orderNo,
+			Subject:    subject,
+			AmountFen:  totalFen,
+			PayChannel: input.PayChannel,
+			ClientIP:   clientIP,
+			NotifyURL:  notifyURL,
+			ReturnURL:  returnURL,
+			ExpireMin:  s.cfg.OrderExpireMin,
+		})
+		if err != nil {
+			_ = s.repo.ClosePendingOrder(ctx, orderNo)
+			return nil, fmt.Errorf("发起支付失败: %w", err)
+		}
 
-	if err := s.repo.UpdateOrderPaymentInfo(ctx, orderNo, payRes.TradeNo, payRes.PayURL, payRes.QRCode); err != nil {
-		return nil, err
+		if err := s.repo.UpdateOrderPaymentInfo(ctx, orderNo, payRes.TradeNo, payRes.PayURL, payRes.QRCode); err != nil {
+			return nil, err
+		}
+		payMode = payRes.PayMode
+		qrCode = payRes.QRCode
+		payURL = payRes.PayURL
 	}
 
 	deliveryToken := security.SignDeliveryToken(s.cfg.SessionSecret, orderNo, s.cfg.DeliveryTokenTTL)
@@ -213,9 +308,15 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		UnitPriceFen:   order.UnitPriceFen,
 		TotalAmountFen: order.TotalAmountFen,
 		PayChannel:     order.PayChannel,
-		PayMode:        payRes.PayMode,
-		QRCode:         payRes.QRCode,
-		PayURL:         payRes.PayURL,
+		PayMode:        payMode,
+		QRCode:         qrCode,
+		PayURL:         payURL,
+		CryptoAmount:   cryptoAmount,
+		CryptoCurrency: cryptoCurrency,
+		CryptoNetwork:  cryptoNetwork,
+		CryptoAddress:  cryptoAddress,
+		BinanceUID:     binanceUID,
+		BinanceQRImage: binanceQRImage,
 		ExpiresAt:      order.ExpiresAt,
 	}, nil
 }
@@ -230,7 +331,11 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 
 	// Active query compensation when pending
 	if order.Status == "pending" && order.PayProvider != "mock" {
-		if provider, err := s.paymentSvc.BuildProvider(ctx, order.PayProvider, false); err == nil {
+		if order.PayProvider == "usdt" || order.PayProvider == "binance_pay" {
+			if updated := s.checkAndFulfillCryptoOrder(ctx, order); updated != nil {
+				order = updated
+			}
+		} else if provider, err := s.paymentSvc.BuildProvider(ctx, order.PayProvider, false); err == nil {
 			qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			qRes, qErr := provider.QueryPayment(qCtx, order.OrderNo)
 			cancel()
@@ -250,6 +355,17 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 		}
 	}
 
+	var binanceUID, binanceQRImage string
+	if order.PayProvider == "binance_pay" {
+		binanceUID = order.CryptoAddress
+		if bc, err := s.paymentSvc.LoadBinancePayConfig(ctx, false); err == nil && bc != nil {
+			if binanceUID == "" {
+				binanceUID = bc.BinanceUID
+			}
+			binanceQRImage = bc.QRImage
+		}
+	}
+
 	res := &OrderStatusResult{
 		OrderNo:        order.OrderNo,
 		Status:         order.Status,
@@ -261,6 +377,12 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 		PayChannel:     order.PayChannel,
 		PayURL:         order.PayURL,
 		QRCode:         order.QRCode,
+		CryptoAmount:   order.CryptoAmount,
+		CryptoCurrency: order.CryptoCurrency,
+		CryptoNetwork:  order.CryptoNetwork,
+		CryptoAddress:  order.CryptoAddress,
+		BinanceUID:     binanceUID,
+		BinanceQRImage: binanceQRImage,
 		PaidAt:         order.PaidAt,
 		DeliveredAt:    order.DeliveredAt,
 		ExpiresAt:      order.ExpiresAt,
@@ -486,4 +608,59 @@ func (s *OrderService) decryptOrderCards(ctx context.Context, orderNo string) ([
 		cards = append(cards, plain)
 	}
 	return cards, nil
+}
+
+// PollPendingCryptoOrders checks all non-expired pending USDT & Binance Pay orders in the background
+// so paid orders auto-deliver and email cards even if the buyer closes the tab.
+func (s *OrderService) PollPendingCryptoOrders(ctx context.Context) {
+	orders, err := s.repo.ListPendingCryptoOrders(ctx)
+	if err != nil || len(orders) == 0 {
+		return
+	}
+	for i := range orders {
+		s.checkAndFulfillCryptoOrder(ctx, &orders[i])
+	}
+}
+
+func (s *OrderService) checkAndFulfillCryptoOrder(ctx context.Context, order *repository.Order) *repository.Order {
+	if order == nil || order.Status != "pending" || order.CryptoAmount == "" {
+		return nil
+	}
+
+	qCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	var paid bool
+	var txID string
+	var err error
+
+	switch order.PayProvider {
+	case "usdt":
+		uc, loadErr := s.paymentSvc.LoadUSDTConfig(qCtx, false)
+		if loadErr != nil || uc == nil {
+			return nil
+		}
+		if order.CryptoNetwork == "BEP20" {
+			paid, txID, err = payment.QueryBEP20(qCtx, order.CryptoAddress, order.CryptoAmount, order.CreatedAt, uc.BSCScanAPIKey)
+		} else {
+			paid, txID, err = payment.QueryTRC20(qCtx, order.CryptoAddress, order.CryptoAmount, order.CreatedAt, uc.TronGridAPIKey)
+		}
+	case "binance_pay":
+		bc, loadErr := s.paymentSvc.LoadBinancePayConfig(qCtx, false)
+		if loadErr != nil || bc == nil {
+			return nil
+		}
+		paid, txID, err = payment.QueryBinancePayTransactions(qCtx, bc.APIBaseURL, bc.APIKey, bc.APISecret, order.OrderNo, order.CryptoAmount, order.CreatedAt)
+	default:
+		return nil
+	}
+
+	if err != nil || !paid {
+		return nil
+	}
+	fRes, fErr := s.fulfillAndNotify(ctx, order.OrderNo, txID, order.TotalAmountFen, false)
+	if fErr != nil || fRes == nil {
+		return nil
+	}
+	return fRes.Order
 }

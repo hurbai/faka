@@ -5,6 +5,7 @@ import { marked } from 'marked';
 import {
   ArrowLeft,
   Check,
+  Coins,
   CreditCard,
   Eye,
   EyeOff,
@@ -14,6 +15,7 @@ import {
   QrCode,
   ShieldCheck,
   Sparkles,
+  Wallet,
 } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
 import { useToast } from '../../components/ui/Toast';
@@ -30,6 +32,8 @@ import { ToneIllustration, resolveCoverBg } from '../components/ToneIllustration
 function getChannelModeLabel(mode: string): string {
   if (mode === 'qrcode') return '扫码支付';
   if (mode === 'redirect') return '跳转支付';
+  if (mode === 'crypto') return '链上自动对账 · 到账发卡';
+  if (mode === 'binance') return '币安站内 · 0 手续费秒到';
   return '测试模拟';
 }
 
@@ -325,6 +329,12 @@ export const ProductDetailPage: React.FC = () => {
         pay_channel: res.pay_channel,
         qr_code: res.qr_code,
         pay_url: res.pay_url,
+        crypto_amount: res.crypto_amount,
+        crypto_currency: res.crypto_currency,
+        crypto_network: res.crypto_network,
+        crypto_address: res.crypto_address,
+        binance_uid: res.binance_uid,
+        binance_qr_image: res.binance_qr_image,
       });
 
       navigate(`/order/${encodeURIComponent(res.order_no)}`);
@@ -689,6 +699,10 @@ export const ProductDetailPage: React.FC = () => {
                       <div className="flex items-center gap-2.5 min-w-0">
                         {ch.mode === 'qrcode' ? (
                           <QrCode className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-secondary)' }} />
+                        ) : ch.mode === 'crypto' ? (
+                          <Coins className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
+                        ) : ch.mode === 'binance' ? (
+                          <Wallet className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
                         ) : ch.mode === 'mock' ? (
                           <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
                         ) : (

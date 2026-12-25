@@ -92,6 +92,10 @@ type Order struct {
 	TradeNo        string     `json:"trade_no,omitempty"`
 	PayURL         string     `json:"pay_url,omitempty"`
 	QRCode         string     `json:"qr_code,omitempty"`
+	CryptoAmount   string     `json:"crypto_amount,omitempty"`
+	CryptoCurrency string     `json:"crypto_currency,omitempty"`
+	CryptoNetwork  string     `json:"crypto_network,omitempty"`
+	CryptoAddress  string     `json:"crypto_address,omitempty"`
 	Status         string     `json:"status"`
 	ClientIP       string     `json:"client_ip,omitempty"`
 	ExpiresAt      time.Time  `json:"expires_at"`

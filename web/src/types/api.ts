@@ -9,9 +9,9 @@ export type ColorMode = 'light' | 'dark';
 
 export interface PaymentChannelInfo {
   code: string;
-  provider: 'alipay_f2f' | 'epay' | 'mock' | string;
+  provider: 'alipay_f2f' | 'epay' | 'usdt' | 'binance_pay' | 'mock' | string;
   name: string;
-  mode: 'qrcode' | 'redirect' | 'mock';
+  mode: 'qrcode' | 'redirect' | 'crypto' | 'binance' | 'mock';
 }
 
 export interface SiteConfig {
@@ -83,9 +83,15 @@ export interface CreateOrderResponse {
   unit_price_fen: number;
   total_amount_fen: number;
   pay_channel: string;
-  pay_mode: 'qrcode' | 'redirect' | 'mock';
+  pay_mode: 'qrcode' | 'redirect' | 'crypto' | 'binance' | 'mock';
   qr_code?: string;
   pay_url?: string;
+  crypto_amount?: string;
+  crypto_currency?: string;
+  crypto_network?: string;
+  crypto_address?: string;
+  binance_uid?: string;
+  binance_qr_image?: string;
   expires_at: string;
 }
 
@@ -99,6 +105,12 @@ export interface OrderStatusResponse {
   total_amount_fen: number;
   buyer_email?: string;
   pay_channel: string;
+  crypto_amount?: string;
+  crypto_currency?: string;
+  crypto_network?: string;
+  crypto_address?: string;
+  binance_uid?: string;
+  binance_qr_image?: string;
   paid_at?: string;
   delivered_at?: string;
   expires_at: string;
@@ -167,7 +179,7 @@ export interface AdminCardItem {
 }
 
 export interface PaymentConfigItem {
-  provider: 'alipay_f2f' | 'epay' | 'mock';
+  provider: 'alipay_f2f' | 'epay' | 'usdt' | 'binance_pay' | 'mock';
   display_name: string;
   enabled: boolean;
   config: Record<string, unknown>;

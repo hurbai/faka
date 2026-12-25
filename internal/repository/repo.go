@@ -685,12 +685,16 @@ func (r *Repository) CreateOrder(ctx context.Context, o *Order) error {
 			order_no, product_id, sku_id, product_name, sku_name,
 			quantity, unit_price_fen, total_amount_fen,
 			buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
-			trade_no, pay_url, qr_code, status, client_ip, expires_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			trade_no, pay_url, qr_code,
+			crypto_amount, crypto_currency, crypto_network, crypto_address,
+			status, client_ip, expires_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		o.OrderNo, o.ProductID, o.SKUID, o.ProductName, o.SKUName,
 		o.Quantity, o.UnitPriceFen, o.TotalAmountFen,
 		o.BuyerEmail, o.QueryPwdHash, o.QueryPwdCiphertext, o.PayChannel, o.PayProvider,
-		o.TradeNo, o.PayURL, o.QRCode, o.Status, o.ClientIP, o.ExpiresAt,
+		o.TradeNo, o.PayURL, o.QRCode,
+		o.CryptoAmount, o.CryptoCurrency, o.CryptoNetwork, o.CryptoAddress,
+		o.Status, o.ClientIP, o.ExpiresAt,
 	)
 	if err != nil {
 		return err
@@ -714,7 +718,7 @@ func (r *Repository) GetOrderByNo(ctx context.Context, orderNo string) (*Order, 
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
 		       quantity, unit_price_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
-		       trade_no, pay_url, qr_code, status, client_ip,
+		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE order_no = ?`, orderNo)
 	return scanOrder(row)
@@ -725,7 +729,7 @@ func (r *Repository) ListOrdersByEmail(ctx context.Context, email string) ([]Ord
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
 		       quantity, unit_price_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
-		       trade_no, pay_url, qr_code, status, client_ip,
+		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE LOWER(buyer_email) = LOWER(?) ORDER BY created_at DESC LIMIT 50`, email)
 	if err != nil {
@@ -771,7 +775,7 @@ func (r *Repository) ListOrdersAdmin(ctx context.Context, status, q string, page
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
 		       quantity, unit_price_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
-		       trade_no, pay_url, qr_code, status, client_ip,
+		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders` + whereClause + ` ORDER BY created_at DESC LIMIT ? OFFSET ?`
 	args = append(args, pageSize, offset)
@@ -818,6 +822,106 @@ func (r *Repository) ExpireStaleOrders(ctx context.Context) (int64, error) {
 	return res.RowsAffected()
 }
 
+// ListPendingCryptoOrders returns all non-expired pending orders using usdt or binance_pay.
+func (r *Repository) ListPendingCryptoOrders(ctx context.Context) ([]Order, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
+		       quantity, unit_price_fen, total_amount_fen,
+		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
+		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
+		       expires_at, paid_at, delivered_at, created_at, updated_at
+		FROM orders
+		WHERE status = 'pending'
+		  AND pay_provider IN ('usdt', 'binance_pay')
+		  AND expires_at >= ?
+		ORDER BY created_at ASC`, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	list := make([]Order, 0)
+	for rows.Next() {
+		o, err := scanOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, *o)
+	}
+	return list, rows.Err()
+}
+
+// AllocateUniqueCryptoAmount picks the smallest unused 4-decimal USDT amount (in microUSDT = 1/10000 USDT)
+// starting from baseMicroUSDT among currently pending orders on the given payChannel.
+func (r *Repository) AllocateUniqueCryptoAmount(ctx context.Context, payChannel string, baseMicroUSDT int64) (string, error) {
+	if baseMicroUSDT <= 0 {
+		baseMicroUSDT = 1
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT crypto_amount FROM orders
+		WHERE status = 'pending'
+		  AND pay_channel = ?
+		  AND crypto_amount != ''
+		  AND expires_at >= ?`, payChannel, time.Now())
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+
+	used := make(map[int64]struct{})
+	for rows.Next() {
+		var amt string
+		if err := rows.Scan(&amt); err != nil {
+			return "", err
+		}
+		if v, ok := parseMicroUSDT(amt); ok {
+			used[v] = struct{}{}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+
+	for offset := int64(0); offset < 10000; offset++ {
+		candidate := baseMicroUSDT + offset
+		if _, exists := used[candidate]; !exists {
+			return fmt.Sprintf("%d.%04d", candidate/10000, candidate%10000), nil
+		}
+	}
+	return "", errors.New("当前并发加密货币订单过多，请稍后重试")
+}
+
+func parseMicroUSDT(s string) (int64, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
+	parts := strings.Split(s, ".")
+	if len(parts) > 2 {
+		return 0, false
+	}
+	whole, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || whole < 0 {
+		return 0, false
+	}
+	var frac int64
+	if len(parts) == 2 {
+		f := parts[1]
+		if len(f) > 4 {
+			f = f[:4]
+		}
+		for len(f) < 4 {
+			f += "0"
+		}
+		v, err := strconv.ParseInt(f, 10, 64)
+		if err != nil || v < 0 {
+			return 0, false
+		}
+		frac = v
+	}
+	return whole*10000 + frac, true
+}
+
 // FulfillOrderAtomic atomically confirms payment and reserves/delivers cards inside a
 // BEGIN IMMEDIATE SQLite transaction. It enforces strict int64 fen equality (unless skipAmountCheck
 // is true for manual admin delivery) and strict idempotency on repeated callbacks.
@@ -842,7 +946,7 @@ func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo st
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
 		       quantity, unit_price_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
-		       trade_no, pay_url, qr_code, status, client_ip,
+		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE order_no = ?`, orderNo)
 	order, err := scanOrder(row)
@@ -1152,7 +1256,7 @@ func scanOrder(s rowScanner) (*Order, error) {
 		&o.ID, &o.OrderNo, &o.ProductID, &o.SKUID, &o.ProductName, &o.SKUName,
 		&o.Quantity, &o.UnitPriceFen, &o.TotalAmountFen,
 		&o.BuyerEmail, &o.QueryPwdHash, &o.QueryPwdCiphertext, &o.PayChannel, &o.PayProvider,
-		&o.TradeNo, &o.PayURL, &o.QRCode, &o.Status, &o.ClientIP,
+		&o.TradeNo, &o.PayURL, &o.QRCode, &o.CryptoAmount, &o.CryptoCurrency, &o.CryptoNetwork, &o.CryptoAddress, &o.Status, &o.ClientIP,
 		&o.ExpiresAt, &paidAt, &deliveredAt, &o.CreatedAt, &o.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {

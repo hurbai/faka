@@ -58,6 +58,8 @@ func (r *Repository) Seed(ctx context.Context, cipher *security.Cipher) error {
 	}{
 		{"alipay_f2f", "支付宝当面付", 0, `{"app_id":"","sandbox":false,"notify_url":""}`},
 		{"epay", "易支付", 0, `{"gateway_url":"","pid":"","mode":"redirect","channels":["alipay","wxpay"],"notify_url":"","return_url":""}`},
+		{"usdt", "USDT 链上收款", 0, `{"enable_trc20":true,"trc20_address":"","enable_bep20":false,"bep20_address":"","cny_rate":"7.25"}`},
+		{"binance_pay", "币安站内转账", 0, `{"binance_uid":"","qr_image":"","cny_rate":"7.25","api_base_url":"https://api.binance.com"}`},
 		{"mock", "测试模拟支付", 1, `{}`},
 	}
 	for _, ps := range paymentSeeds {

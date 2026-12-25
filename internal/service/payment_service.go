@@ -59,6 +59,10 @@ func (s *PaymentService) ResolveProviderForChannel(payChannel string) (string, e
 		return "alipay_f2f", nil
 	case "epay_alipay", "epay_wxpay", "epay_qqpay":
 		return "epay", nil
+	case "usdt_trc20", "usdt_bep20":
+		return "usdt", nil
+	case "binance_c2c":
+		return "binance_pay", nil
 	case "mock":
 		return "mock", nil
 	default:
@@ -112,6 +116,26 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 						Code: "epay_qqpay", Provider: "epay", Name: "易支付 · QQ 钱包", Mode: mode,
 					})
 				}
+			}
+		case "usdt":
+			uc := parseUSDTConfig(pc.ConfigJSON, nil)
+			if uc.EnableTRC20 && uc.TRC20Address != "" {
+				channels = append(channels, PaymentChannelDTO{
+					Code: "usdt_trc20", Provider: "usdt", Name: "USDT · TRC20", Mode: "crypto",
+				})
+			}
+			if uc.EnableBEP20 && uc.BEP20Address != "" {
+				channels = append(channels, PaymentChannelDTO{
+					Code: "usdt_bep20", Provider: "usdt", Name: "USDT · BEP20", Mode: "crypto",
+				})
+			}
+		case "binance_pay":
+			secrets, _ := s.decryptSecrets(pc.SecretsCiphertext)
+			bc := parseBinancePayConfig(pc.ConfigJSON, secrets)
+			if bc.BinanceUID != "" && bc.APIKey != "" && bc.APISecret != "" {
+				channels = append(channels, PaymentChannelDTO{
+					Code: "binance_c2c", Provider: "binance_pay", Name: "币安站内 · 0手续费", Mode: "binance",
+				})
 			}
 		case "mock":
 			if s.cfg.EnableMockPay {
@@ -204,6 +228,14 @@ func (s *PaymentService) ListAdminPayments(ctx context.Context) (*AdminPaymentsR
 			status["key"] = hasKey
 			status["merchant_key"] = hasKey
 			hasAny = hasKey
+		case "usdt":
+			status["trongrid_api_key"] = strings.TrimSpace(secrets["trongrid_api_key"]) != ""
+			status["bscscan_api_key"] = strings.TrimSpace(secrets["bscscan_api_key"]) != ""
+			hasAny = status["trongrid_api_key"] || status["bscscan_api_key"]
+		case "binance_pay":
+			status["api_key"] = strings.TrimSpace(secrets["api_key"]) != ""
+			status["api_secret"] = strings.TrimSpace(secrets["api_secret"]) != ""
+			hasAny = status["api_key"] && status["api_secret"]
 		case "mock":
 			hasAny = true
 		}
@@ -224,7 +256,7 @@ func (s *PaymentService) ListAdminPayments(ctx context.Context) (*AdminPaymentsR
 }
 
 func (s *PaymentService) UpdateAdminPayment(ctx context.Context, provider string, input UpdatePaymentConfigInput, actor, ip string) error {
-	if provider != "alipay_f2f" && provider != "epay" && provider != "mock" {
+	if provider != "alipay_f2f" && provider != "epay" && provider != "usdt" && provider != "binance_pay" && provider != "mock" {
 		return errors.New("不支持的支付渠道")
 	}
 
@@ -286,6 +318,98 @@ func (s *PaymentService) UpdateAdminPayment(ctx context.Context, provider string
 	_ = s.repo.InsertAuditLog(ctx, actor, "payment_config_update", provider,
 		fmt.Sprintf("enabled=%v", input.Enabled), ip)
 	return nil
+}
+
+// LoadUSDTConfig loads and decrypts the usdt payment config from DB.
+func (s *PaymentService) LoadUSDTConfig(ctx context.Context, requireEnabled bool) (*payment.USDTConfig, error) {
+	pc, err := s.repo.GetPaymentConfig(ctx, "usdt")
+	if err != nil {
+		return nil, errors.New("USDT 链上收款未配置")
+	}
+	if requireEnabled && !pc.Enabled {
+		return nil, payment.ErrProviderDisabled
+	}
+	secrets, err := s.decryptSecrets(pc.SecretsCiphertext)
+	if err != nil {
+		return nil, fmt.Errorf("解密 USDT 配置密钥失败: %w", err)
+	}
+	cfg := parseUSDTConfig(pc.ConfigJSON, secrets)
+	return &cfg, nil
+}
+
+// LoadBinancePayConfig loads and decrypts the binance_pay payment config from DB.
+func (s *PaymentService) LoadBinancePayConfig(ctx context.Context, requireEnabled bool) (*payment.BinancePayConfig, error) {
+	pc, err := s.repo.GetPaymentConfig(ctx, "binance_pay")
+	if err != nil {
+		return nil, errors.New("币安站内转账未配置")
+	}
+	if requireEnabled && !pc.Enabled {
+		return nil, payment.ErrProviderDisabled
+	}
+	secrets, err := s.decryptSecrets(pc.SecretsCiphertext)
+	if err != nil {
+		return nil, fmt.Errorf("解密币安 API 密钥失败: %w", err)
+	}
+	cfg := parseBinancePayConfig(pc.ConfigJSON, secrets)
+	return &cfg, nil
+}
+
+func parseUSDTConfig(configJSON string, secrets map[string]string) payment.USDTConfig {
+	raw := make(map[string]any)
+	_ = json.Unmarshal([]byte(configJSON), &raw)
+	cfg := payment.USDTConfig{
+		EnableTRC20:  asBool(raw["enable_trc20"]),
+		TRC20Address: strings.TrimSpace(asString(raw["trc20_address"])),
+		EnableBEP20:  asBool(raw["enable_bep20"]),
+		BEP20Address: strings.TrimSpace(asString(raw["bep20_address"])),
+		CNYRate:      strings.TrimSpace(asString(raw["cny_rate"])),
+	}
+	if cfg.CNYRate == "" {
+		cfg.CNYRate = "7.25"
+	}
+	if secrets != nil {
+		cfg.TronGridAPIKey = strings.TrimSpace(secrets["trongrid_api_key"])
+		cfg.BSCScanAPIKey = strings.TrimSpace(secrets["bscscan_api_key"])
+	}
+	return cfg
+}
+
+func parseBinancePayConfig(configJSON string, secrets map[string]string) payment.BinancePayConfig {
+	raw := make(map[string]any)
+	_ = json.Unmarshal([]byte(configJSON), &raw)
+	cfg := payment.BinancePayConfig{
+		BinanceUID: strings.TrimSpace(asString(raw["binance_uid"])),
+		QRImage:    strings.TrimSpace(asString(raw["qr_image"])),
+		CNYRate:    strings.TrimSpace(asString(raw["cny_rate"])),
+		APIBaseURL: strings.TrimRight(strings.TrimSpace(asString(raw["api_base_url"])), "/"),
+	}
+	if cfg.CNYRate == "" {
+		cfg.CNYRate = "7.25"
+	}
+	if cfg.APIBaseURL == "" {
+		cfg.APIBaseURL = "https://api.binance.com"
+	}
+	if secrets != nil {
+		cfg.APIKey = strings.TrimSpace(secrets["api_key"])
+		cfg.APISecret = strings.TrimSpace(secrets["api_secret"])
+	}
+	return cfg
+}
+
+func asString(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case float64:
+		return fmt.Sprintf("%g", x)
+	default:
+		return ""
+	}
+}
+
+func asBool(v any) bool {
+	b, _ := v.(bool)
+	return b
 }
 
 func (s *PaymentService) decryptSecrets(ciphertext string) (map[string]string, error) {

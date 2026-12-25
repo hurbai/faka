@@ -101,6 +101,7 @@ export const OrderPage: React.FC = () => {
   const [mockPaying, setMockPaying] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copiedOrderNo, setCopiedOrderNo] = useState(false);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const mountedRef = useRef(true);
@@ -176,9 +177,30 @@ export const OrderPage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [order?.status]);
 
-  // Generate QR code data URL when payMeta has qr_code
+  const cryptoAmount = order?.crypto_amount || payMeta?.crypto_amount || '';
+  const cryptoCurrency = order?.crypto_currency || payMeta?.crypto_currency || 'USDT';
+  const cryptoNetwork = order?.crypto_network || payMeta?.crypto_network || '';
+  const cryptoAddress = order?.crypto_address || payMeta?.crypto_address || '';
+  const binanceUid =
+    order?.binance_uid ||
+    payMeta?.binance_uid ||
+    (cryptoNetwork === 'BINANCE_PAY' ? cryptoAddress : '');
+  const binanceQrImage = order?.binance_qr_image || payMeta?.binance_qr_image || '';
+
+  const effectivePayMode =
+    payMeta?.pay_mode ||
+    (order?.pay_channel === 'binance_c2c' || cryptoNetwork === 'BINANCE_PAY'
+      ? 'binance'
+      : order?.pay_channel?.startsWith('usdt_') || (cryptoAmount && cryptoAddress)
+      ? 'crypto'
+      : order?.pay_channel === 'mock'
+      ? 'mock'
+      : undefined);
+
+  // Generate QR code data URL for qrcode mode (payMeta.qr_code) or crypto mode (cryptoAddress)
   useEffect(() => {
-    const rawQr = payMeta?.qr_code;
+    const rawQr =
+      effectivePayMode === 'crypto' ? cryptoAddress : payMeta?.qr_code;
     if (!rawQr) {
       setQrDataUrl('');
       return;
@@ -201,7 +223,19 @@ export const OrderPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [payMeta?.qr_code]);
+  }, [effectivePayMode, cryptoAddress, payMeta?.qr_code]);
+
+  const handleCopyField = async (key: string, value: string, label: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(key);
+      showToast(`${label}已复制`, 'success');
+      window.setTimeout(() => setCopiedField((cur) => (cur === key ? null : cur)), 1800);
+    } catch {
+      showToast('复制失败，请手动选中复制', 'error');
+    }
+  };
 
   const handleCopyOrderNo = async () => {
     if (!orderNo) return;
@@ -237,9 +271,6 @@ export const OrderPage: React.FC = () => {
 
   const expiresMs = order?.expires_at ? new Date(order.expires_at).getTime() : 0;
   const msLeft = expiresMs > 0 ? Math.max(0, expiresMs - nowMs) : 0;
-
-  const effectivePayMode =
-    payMeta?.pay_mode || (order?.pay_channel === 'mock' ? 'mock' : undefined);
 
   const channelDisplayName = useMemo(() => {
     if (!order?.pay_channel) return '—';
@@ -514,6 +545,330 @@ export const OrderPage: React.FC = () => {
                 </div>
               )}
 
+              {effectivePayMode === 'crypto' && cryptoAmount && cryptoAddress && (
+                <div
+                  className="rounded-[18px] p-5 sm:p-6 space-y-5"
+                  style={{
+                    backgroundColor: 'var(--ui-sunken)',
+                    border: '1px solid var(--ui-border)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="text-[12px] font-semibold px-2.5 py-1 rounded-full ui-mono"
+                        style={{
+                          backgroundColor: 'var(--ui-accent-wash)',
+                          color: 'var(--ui-accent-fg)',
+                        }}
+                      >
+                        {cryptoNetwork || 'USDT'}
+                      </span>
+                      <span
+                        className="text-[13px] font-medium"
+                        style={{ color: 'var(--ui-fg-secondary)' }}
+                      >
+                        USDT 链上自动对账
+                      </span>
+                    </div>
+                    {expiresMs > 0 && (
+                      <span
+                        className="inline-flex items-center gap-1 text-[12.5px] ui-mono ui-tabular"
+                        style={{ color: 'var(--ui-fg-muted)' }}
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>剩余 {formatCountdown(msLeft)}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Exact Crypto Amount */}
+                  <div
+                    className="rounded-[14px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    style={{
+                      backgroundColor: 'var(--ui-surface)',
+                      border: '1px solid var(--ui-border-strong)',
+                    }}
+                  >
+                    <div>
+                      <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                        请转账精确金额（含尾数）
+                      </div>
+                      <div
+                        className="mt-1 ui-serif ui-tabular text-[28px] sm:text-[32px] font-semibold leading-none"
+                        style={{ color: 'var(--ui-fg)' }}
+                      >
+                        {cryptoAmount}{' '}
+                        <span
+                          className="text-[16px] font-medium"
+                          style={{ color: 'var(--ui-fg-secondary)' }}
+                        >
+                          {cryptoCurrency}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyField('crypto_amount', cryptoAmount, '精确金额')}
+                      className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] text-[13.5px] font-medium shrink-0 cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--ui-primary)',
+                        color: 'var(--ui-fg-on-primary)',
+                      }}
+                    >
+                      {copiedField === 'crypto_amount' ? (
+                        <Check className="w-4 h-4" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                      <span>{copiedField === 'crypto_amount' ? '已复制' : '复制金额'}</span>
+                    </button>
+                  </div>
+
+                  {/* Wallet QR + Address */}
+                  <div className="flex flex-col sm:flex-row items-center gap-5">
+                    {qrDataUrl && (
+                      <div
+                        className="p-3 rounded-[14px] bg-white shrink-0"
+                        style={{
+                          border: '1px solid var(--ui-border-strong)',
+                          boxShadow: 'var(--ui-shadow-xs)',
+                        }}
+                      >
+                        <img
+                          src={qrDataUrl}
+                          alt={`${cryptoNetwork || 'USDT'} 收款地址二维码`}
+                          className="w-[168px] h-[168px] block"
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex-1 min-w-0 w-full space-y-3">
+                      <div>
+                        <div className="text-[12px] mb-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                          {cryptoNetwork || 'USDT'} 收款地址
+                        </div>
+                        <div
+                          className="rounded-[12px] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                          style={{
+                            backgroundColor: 'var(--ui-surface)',
+                            border: '1px solid var(--ui-border-strong)',
+                          }}
+                        >
+                          <code
+                            className="ui-mono text-[13px] break-all select-all"
+                            style={{ color: 'var(--ui-fg)' }}
+                          >
+                            {cryptoAddress}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyField('crypto_address', cryptoAddress, '收款地址')}
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[10px] text-[13px] font-medium shrink-0 cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--ui-bg-subtle)',
+                              color: copiedField === 'crypto_address' ? 'var(--ui-success)' : 'var(--ui-fg)',
+                              border: '1px solid var(--ui-border-strong)',
+                            }}
+                          >
+                            {copiedField === 'crypto_address' ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            <span>{copiedField === 'crypto_address' ? '已复制' : '复制地址'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <p
+                        className="text-[12.5px] leading-relaxed"
+                        style={{ color: 'var(--ui-fg-muted)' }}
+                      >
+                        请务必按上方精确金额转账（含小数尾数）；从交易所提币时请额外加上提现手续费，确保实际到账金额完全一致。链上确认后自动发卡。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {effectivePayMode === 'binance' && cryptoAmount && (
+                <div
+                  className="rounded-[18px] p-5 sm:p-6 space-y-5"
+                  style={{
+                    backgroundColor: 'var(--ui-sunken)',
+                    border: '1px solid var(--ui-border)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2.5 py-1 rounded-full"
+                      style={{
+                        backgroundColor: 'var(--ui-accent-wash)',
+                        color: 'var(--ui-accent-fg)',
+                      }}
+                    >
+                      币安站内转账 · 0 手续费秒到
+                    </span>
+                    {expiresMs > 0 && (
+                      <span
+                        className="inline-flex items-center gap-1 text-[12.5px] ui-mono ui-tabular"
+                        style={{ color: 'var(--ui-fg-muted)' }}
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>剩余 {formatCountdown(msLeft)}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Exact Amount */}
+                  <div
+                    className="rounded-[14px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    style={{
+                      backgroundColor: 'var(--ui-surface)',
+                      border: '1px solid var(--ui-border-strong)',
+                    }}
+                  >
+                    <div>
+                      <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                        转账金额（精确到小数尾数）
+                      </div>
+                      <div
+                        className="mt-1 ui-serif ui-tabular text-[28px] sm:text-[32px] font-semibold leading-none"
+                        style={{ color: 'var(--ui-fg)' }}
+                      >
+                        {cryptoAmount}{' '}
+                        <span
+                          className="text-[16px] font-medium"
+                          style={{ color: 'var(--ui-fg-secondary)' }}
+                        >
+                          {cryptoCurrency}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyField('binance_amount', cryptoAmount, '精确金额')}
+                      className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] text-[13.5px] font-medium shrink-0 cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--ui-primary)',
+                        color: 'var(--ui-fg-on-primary)',
+                      }}
+                    >
+                      {copiedField === 'binance_amount' ? (
+                        <Check className="w-4 h-4" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                      <span>{copiedField === 'binance_amount' ? '已复制' : '复制金额'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                    {binanceQrImage && (
+                      <div
+                        className="p-2.5 rounded-[14px] bg-white shrink-0"
+                        style={{
+                          border: '1px solid var(--ui-border-strong)',
+                          boxShadow: 'var(--ui-shadow-xs)',
+                        }}
+                      >
+                        <img
+                          src={binanceQrImage}
+                          alt="币安收款码"
+                          className="w-[172px] h-[172px] object-contain rounded-[8px] block"
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex-1 min-w-0 w-full space-y-3">
+                      {binanceUid && (
+                        <div
+                          className="rounded-[12px] p-3 flex items-center justify-between gap-2.5"
+                          style={{
+                            backgroundColor: 'var(--ui-surface)',
+                            border: '1px solid var(--ui-border-strong)',
+                          }}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[11.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                              币安收款 UID
+                            </div>
+                            <code
+                              className="ui-mono text-[14px] font-medium break-all select-all"
+                              style={{ color: 'var(--ui-fg)' }}
+                            >
+                              {binanceUid}
+                            </code>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyField('binance_uid', binanceUid, '币安 UID')}
+                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[12.5px] font-medium shrink-0 cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--ui-bg-subtle)',
+                              color: copiedField === 'binance_uid' ? 'var(--ui-success)' : 'var(--ui-fg)',
+                              border: '1px solid var(--ui-border-strong)',
+                            }}
+                          >
+                            {copiedField === 'binance_uid' ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            <span>{copiedField === 'binance_uid' ? '已复制' : '复制 UID'}</span>
+                          </button>
+                        </div>
+                      )}
+
+                      <div
+                        className="rounded-[12px] p-3 flex items-center justify-between gap-2.5"
+                        style={{
+                          backgroundColor: 'var(--ui-surface)',
+                          border: '1px solid var(--ui-border-strong)',
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                            转账备注（订单号）
+                          </div>
+                          <code
+                            className="ui-mono text-[13.5px] font-medium break-all select-all"
+                            style={{ color: 'var(--ui-fg)' }}
+                          >
+                            {order.order_no}
+                          </code>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyField('binance_note', order.order_no, '订单号')}
+                          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[12.5px] font-medium shrink-0 cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--ui-bg-subtle)',
+                            color: copiedField === 'binance_note' ? 'var(--ui-success)' : 'var(--ui-fg)',
+                            border: '1px solid var(--ui-border-strong)',
+                          }}
+                        >
+                          {copiedField === 'binance_note' ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedField === 'binance_note' ? '已复制' : '复制订单号'}</span>
+                        </button>
+                      </div>
+
+                      <p
+                        className="text-[12.5px] leading-relaxed"
+                        style={{ color: 'var(--ui-fg-muted)' }}
+                      >
+                        打开币安 App → 资金 → 支付 → 转账，扫描上方收款码或输入 UID，按精确 USDT 金额转账并备注订单号，到账后自动展示卡密。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {effectivePayMode === 'mock' && (
                 <div
                   className="rounded-[18px] p-5 sm:p-6 text-center space-y-4"
@@ -553,8 +908,10 @@ export const OrderPage: React.FC = () => {
                 </div>
               )}
 
-              {!qrDataUrl &&
+              {!(effectivePayMode === 'qrcode' && qrDataUrl) &&
                 !(effectivePayMode === 'redirect' && payMeta?.pay_url) &&
+                !(effectivePayMode === 'crypto' && cryptoAmount && cryptoAddress) &&
+                !(effectivePayMode === 'binance' && cryptoAmount) &&
                 effectivePayMode !== 'mock' && (
                   <div
                     className="rounded-[18px] p-5 text-center space-y-3"

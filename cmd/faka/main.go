@@ -50,18 +50,24 @@ func main() {
 	admHandler := handler.NewAdminHandler(cfg, repo, adminSvc, orderSvc, paymentSvc)
 	router := handler.NewRouter(cfg, pubHandler, admHandler, web.DistFS())
 
-	// Periodic background expiration of stale pending orders
-	stopExpire := make(chan struct{})
+	// Periodic background expiration of stale pending orders & 10s crypto payment reconciliation
+	stopBg := make(chan struct{})
 	go func() {
-		ticker := time.NewTicker(1 * time.Minute)
-		defer ticker.Stop()
+		expireTicker := time.NewTicker(1 * time.Minute)
+		cryptoTicker := time.NewTicker(10 * time.Second)
+		defer expireTicker.Stop()
+		defer cryptoTicker.Stop()
 		for {
 			select {
-			case <-ticker.C:
+			case <-expireTicker.C:
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				_, _ = repo.ExpireStaleOrders(ctx)
 				cancel()
-			case <-stopExpire:
+			case <-cryptoTicker.C:
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				orderSvc.PollPendingCryptoOrders(ctx)
+				cancel()
+			case <-stopBg:
 				return
 			}
 		}
@@ -86,7 +92,7 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
-	close(stopExpire)
+	close(stopBg)
 
 	log.Println("Shutting down Faka server...")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

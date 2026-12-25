@@ -10,10 +10,16 @@ import {
 } from './themes';
 
 export interface OrderPaySessionMeta {
-  pay_mode: 'qrcode' | 'redirect' | 'mock';
+  pay_mode: 'qrcode' | 'redirect' | 'crypto' | 'binance' | 'mock';
   pay_channel: string;
   qr_code?: string;
   pay_url?: string;
+  crypto_amount?: string;
+  crypto_currency?: string;
+  crypto_network?: string;
+  crypto_address?: string;
+  binance_uid?: string;
+  binance_qr_image?: string;
 }
 
 const TOKEN_PREFIX = 'faka_delivery_token_';

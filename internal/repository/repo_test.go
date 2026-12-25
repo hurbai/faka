@@ -151,3 +151,68 @@ func TestMigrateQueryPwdCiphertextOnLegacyDB(t *testing.T) {
 		t.Fatalf("second idempotent migration call failed: %v", err)
 	}
 }
+
+func TestAllocateUniqueCryptoAmountNoCollision(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "crypto-alloc.db")
+	db, err := OpenDB(dbPath)
+	if err != nil {
+		t.Fatalf("OpenDB: %v", err)
+	}
+	defer db.Close()
+
+	cipher, _ := security.NewCipher("crypto-alloc-test-key-32-bytes!!", false)
+	repo := New(db)
+	if err := repo.Seed(ctx, cipher); err != nil {
+		t.Fatalf("Seed: %v", err)
+	}
+
+	products, _ := repo.ListProducts(ctx, true, 0, "")
+	prod := products[0]
+	sku := prod.SKUs[0]
+
+	seen := make(map[string]bool)
+	for i := 0; i < 5; i++ {
+		amt, err := repo.AllocateUniqueCryptoAmount(ctx, "usdt_trc20", 20700)
+		if err != nil {
+			t.Fatalf("AllocateUniqueCryptoAmount #%d: %v", i, err)
+		}
+		if seen[amt] {
+			t.Fatalf("duplicate crypto amount allocated: %s", amt)
+		}
+		seen[amt] = true
+
+		err = repo.CreateOrder(ctx, &Order{
+			OrderNo:        "FK20261225CRYPTO0000000" + strconv.Itoa(i),
+			ProductID:      prod.ID,
+			SKUID:          sku.ID,
+			ProductName:    prod.Name,
+			SKUName:        sku.Name,
+			Quantity:       1,
+			UnitPriceFen:   sku.PriceFen,
+			TotalAmountFen: sku.PriceFen,
+			BuyerEmail:     "crypto@example.com",
+			QueryPwdHash:   "hash",
+			PayChannel:     "usdt_trc20",
+			PayProvider:    "usdt",
+			CryptoAmount:   amt,
+			CryptoCurrency: "USDT",
+			CryptoNetwork:  "TRC20",
+			CryptoAddress:  "TTestAddr",
+			Status:         "pending",
+			ExpiresAt:      time.Now().Add(15 * time.Minute),
+		})
+		if err != nil {
+			t.Fatalf("CreateOrder #%d: %v", i, err)
+		}
+	}
+
+	if !seen["2.0700"] || !seen["2.0701"] || !seen["2.0702"] || !seen["2.0703"] || !seen["2.0704"] {
+		t.Fatalf("expected sequential unique micro amounts 2.0700..2.0704, got %+v", seen)
+	}
+
+	pending, err := repo.ListPendingCryptoOrders(ctx)
+	if err != nil || len(pending) != 5 {
+		t.Fatalf("ListPendingCryptoOrders got len=%d err=%v, want 5", len(pending), err)
+	}
+}

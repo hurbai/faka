@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Pencil, Shield, ShieldCheck } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ImagePlus, Pencil, Shield, ShieldCheck, Trash2 } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminPaymentsResponse, PaymentConfigItem } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -14,7 +14,7 @@ import {
   ToggleSwitch,
 } from '../components/AdminUI';
 
-type ProviderKey = 'alipay_f2f' | 'epay' | 'mock';
+type ProviderKey = 'alipay_f2f' | 'epay' | 'usdt' | 'binance_pay' | 'mock';
 
 interface AlipayForm {
   enabled: boolean;
@@ -32,6 +32,27 @@ interface EpayForm {
   key: string;
   mode: 'submit' | 'mapi';
   channels: string[];
+}
+
+interface UsdtForm {
+  enabled: boolean;
+  cny_rate: string;
+  enable_trc20: boolean;
+  trc20_address: string;
+  enable_bep20: boolean;
+  bep20_address: string;
+  trongrid_api_key: string;
+  bscscan_api_key: string;
+}
+
+interface BinancePayForm {
+  enabled: boolean;
+  cny_rate: string;
+  binance_uid: string;
+  qr_image: string;
+  api_base_url: string;
+  api_key: string;
+  api_secret: string;
 }
 
 interface MockForm {
@@ -53,6 +74,13 @@ const EPAY_CHANNEL_LABEL: Record<string, string> = {
 function strVal(obj: Record<string, unknown> | undefined, key: string): string {
   const v = obj?.[key];
   return typeof v === 'string' ? v : '';
+}
+
+function rateVal(obj: Record<string, unknown> | undefined, key: string, fallback: string): string {
+  const v = obj?.[key];
+  if (typeof v === 'number' && !Number.isNaN(v) && v > 0) return String(v);
+  if (typeof v === 'string' && v.trim()) return v.trim();
+  return fallback;
 }
 
 function boolVal(obj: Record<string, unknown> | undefined, key: string): boolean {
@@ -97,6 +125,31 @@ export const PaymentsPage: React.FC = () => {
   });
   const [initialEpay, setInitialEpay] = useState<EpayForm>(epay);
 
+  const [usdt, setUsdt] = useState<UsdtForm>({
+    enabled: false,
+    cny_rate: '7.25',
+    enable_trc20: true,
+    trc20_address: '',
+    enable_bep20: false,
+    bep20_address: '',
+    trongrid_api_key: '',
+    bscscan_api_key: '',
+  });
+  const [initialUsdt, setInitialUsdt] = useState<UsdtForm>(usdt);
+
+  const [binancePay, setBinancePay] = useState<BinancePayForm>({
+    enabled: false,
+    cny_rate: '7.25',
+    binance_uid: '',
+    qr_image: '',
+    api_base_url: 'https://api.binance.com',
+    api_key: '',
+    api_secret: '',
+  });
+  const [initialBinancePay, setInitialBinancePay] = useState<BinancePayForm>(binancePay);
+  const [uploadingQr, setUploadingQr] = useState(false);
+  const qrFileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [mock, setMock] = useState<MockForm>({ enabled: false });
   const [initialMock, setInitialMock] = useState<MockForm>(mock);
 
@@ -135,6 +188,33 @@ export const PaymentsPage: React.FC = () => {
       setEpay(epForm);
       setInitialEpay(epForm);
 
+      const us = map.usdt;
+      const usForm: UsdtForm = {
+        enabled: Boolean(us?.enabled),
+        cny_rate: rateVal(us?.config, 'cny_rate', '7.25'),
+        enable_trc20: boolVal(us?.config, 'enable_trc20'),
+        trc20_address: strVal(us?.config, 'trc20_address'),
+        enable_bep20: boolVal(us?.config, 'enable_bep20'),
+        bep20_address: strVal(us?.config, 'bep20_address'),
+        trongrid_api_key: '',
+        bscscan_api_key: '',
+      };
+      setUsdt(usForm);
+      setInitialUsdt(usForm);
+
+      const bp = map.binance_pay;
+      const bpForm: BinancePayForm = {
+        enabled: Boolean(bp?.enabled),
+        cny_rate: rateVal(bp?.config, 'cny_rate', '7.25'),
+        binance_uid: strVal(bp?.config, 'binance_uid'),
+        qr_image: strVal(bp?.config, 'qr_image'),
+        api_base_url: strVal(bp?.config, 'api_base_url') || 'https://api.binance.com',
+        api_key: '',
+        api_secret: '',
+      };
+      setBinancePay(bpForm);
+      setInitialBinancePay(bpForm);
+
       const mk = map.mock;
       const mkForm: MockForm = { enabled: Boolean(mk?.enabled) };
       setMock(mkForm);
@@ -151,8 +231,37 @@ export const PaymentsPage: React.FC = () => {
   const openModal = (provider: ProviderKey) => {
     setAlipay(initialAlipay);
     setEpay(initialEpay);
+    setUsdt(initialUsdt);
+    setBinancePay(initialBinancePay);
     setMock(initialMock);
     setActiveProvider(provider);
+  };
+
+  const handleUploadQrImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('图片大小不能超过 5MB', 'error');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    setUploadingQr(true);
+    try {
+      const res = await apiRequest<{ url: string }>('/api/v1/admin/uploads/image', {
+        method: 'POST',
+        body: formData,
+      });
+      if (res?.url) {
+        setBinancePay((prev) => ({ ...prev, qr_image: res.url }));
+        showToast('收款码图片上传成功', 'success');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '图片上传失败', 'error');
+    } finally {
+      setUploadingQr(false);
+    }
   };
 
   const isDirty = useMemo(() => {
@@ -162,11 +271,29 @@ export const PaymentsPage: React.FC = () => {
     if (activeProvider === 'epay') {
       return JSON.stringify(epay) !== JSON.stringify(initialEpay);
     }
+    if (activeProvider === 'usdt') {
+      return JSON.stringify(usdt) !== JSON.stringify(initialUsdt);
+    }
+    if (activeProvider === 'binance_pay') {
+      return JSON.stringify(binancePay) !== JSON.stringify(initialBinancePay);
+    }
     if (activeProvider === 'mock') {
       return JSON.stringify(mock) !== JSON.stringify(initialMock);
     }
     return false;
-  }, [activeProvider, alipay, initialAlipay, epay, initialEpay, mock, initialMock]);
+  }, [
+    activeProvider,
+    alipay,
+    initialAlipay,
+    epay,
+    initialEpay,
+    usdt,
+    initialUsdt,
+    binancePay,
+    initialBinancePay,
+    mock,
+    initialMock,
+  ]);
 
   const handleSave = async () => {
     if (!activeProvider) return;
@@ -210,6 +337,65 @@ export const PaymentsPage: React.FC = () => {
           }),
         });
         showToast('易支付配置已保存', 'success');
+      } else if (activeProvider === 'usdt') {
+        const rateStr = usdt.cny_rate.trim() || '7.25';
+        const rateNum = Number(rateStr);
+        if (Number.isNaN(rateNum) || rateNum <= 0) {
+          showToast('请输入有效的人民币汇率（大于 0）', 'error');
+          setSaving(false);
+          return;
+        }
+        const secrets: Record<string, string> = {};
+        if (usdt.trongrid_api_key.trim()) {
+          secrets.trongrid_api_key = usdt.trongrid_api_key.trim();
+        }
+        if (usdt.bscscan_api_key.trim()) {
+          secrets.bscscan_api_key = usdt.bscscan_api_key.trim();
+        }
+        await apiRequest('/api/v1/admin/payments/usdt', {
+          method: 'PUT',
+          body: JSON.stringify({
+            enabled: usdt.enabled,
+            config: {
+              cny_rate: rateStr,
+              enable_trc20: usdt.enable_trc20,
+              trc20_address: usdt.trc20_address.trim(),
+              enable_bep20: usdt.enable_bep20,
+              bep20_address: usdt.bep20_address.trim(),
+            },
+            secrets,
+          }),
+        });
+        showToast('USDT 链上收款配置已保存', 'success');
+      } else if (activeProvider === 'binance_pay') {
+        const rateStr = binancePay.cny_rate.trim() || '7.25';
+        const rateNum = Number(rateStr);
+        if (Number.isNaN(rateNum) || rateNum <= 0) {
+          showToast('请输入有效的人民币汇率（大于 0）', 'error');
+          setSaving(false);
+          return;
+        }
+        const secrets: Record<string, string> = {};
+        if (binancePay.api_key.trim()) {
+          secrets.api_key = binancePay.api_key.trim();
+        }
+        if (binancePay.api_secret.trim()) {
+          secrets.api_secret = binancePay.api_secret.trim();
+        }
+        await apiRequest('/api/v1/admin/payments/binance_pay', {
+          method: 'PUT',
+          body: JSON.stringify({
+            enabled: binancePay.enabled,
+            config: {
+              cny_rate: rateStr,
+              binance_uid: binancePay.binance_uid.trim(),
+              qr_image: binancePay.qr_image.trim(),
+              api_base_url: binancePay.api_base_url.trim() || 'https://api.binance.com',
+            },
+            secrets,
+          }),
+        });
+        showToast('币安站内转账配置已保存', 'success');
       } else if (activeProvider === 'mock') {
         await apiRequest('/api/v1/admin/payments/mock', {
           method: 'PUT',
@@ -240,13 +426,25 @@ export const PaymentsPage: React.FC = () => {
 
   const hasAlipayPrivateKey = Boolean(providersMap.alipay_f2f?.secret_fields?.private_key);
   const hasEpayKey = Boolean(providersMap.epay?.secret_fields?.key);
+  const hasTrongridKey = Boolean(providersMap.usdt?.secret_fields?.trongrid_api_key);
+  const hasBscscanKey = Boolean(providersMap.usdt?.secret_fields?.bscscan_api_key);
+  const hasUsdtNodeKey = hasTrongridKey || hasBscscanKey;
+  const hasBinanceApiKey = Boolean(providersMap.binance_pay?.secret_fields?.api_key);
+  const hasBinanceApiSecret = Boolean(providersMap.binance_pay?.secret_fields?.api_secret);
+  const hasBinanceSecrets = hasBinanceApiKey && hasBinanceApiSecret;
 
   const rows = useMemo(() => {
     const aliItem = providersMap.alipay_f2f;
     const epItem = providersMap.epay;
+    const usItem = providersMap.usdt;
+    const bpItem = providersMap.binance_pay;
     const mkItem = providersMap.mock;
     const epChannels = strArrVal(epItem?.config, 'channels', ['alipay', 'wxpay']);
     const epMode = strVal(epItem?.config, 'mode') === 'mapi' ? 'mapi' : 'submit';
+    const usdtNetworks = [
+      boolVal(usItem?.config, 'enable_trc20') ? 'TRC20' : '',
+      boolVal(usItem?.config, 'enable_bep20') ? 'BEP20' : '',
+    ].filter(Boolean);
 
     return [
       {
@@ -276,6 +474,28 @@ export const PaymentsPage: React.FC = () => {
       },
       {
         id: 3,
+        key: 'usdt' as ProviderKey,
+        name: usItem?.display_name || 'USDT 链上收款',
+        typePrimary: '链上直收',
+        typeSecondary: usdtNetworks.length > 0 ? usdtNetworks.join(' · ') : '未选网络',
+        interactionLabel: '链上二维码',
+        credentialTone: hasUsdtNodeKey ? ('success' as const) : ('neutral' as const),
+        credentialLabel: hasUsdtNodeKey ? '已配节点密钥' : '公开地址',
+        enabled: Boolean(usItem?.enabled),
+      },
+      {
+        id: 4,
+        key: 'binance_pay' as ProviderKey,
+        name: bpItem?.display_name || '币安站内转账',
+        typePrimary: '个人只读 API',
+        typeSecondary: '0 手续费秒到',
+        interactionLabel: '币安转账',
+        credentialTone: hasBinanceSecrets ? ('success' as const) : ('neutral' as const),
+        credentialLabel: hasBinanceSecrets ? '已加密存储' : '待配置密钥',
+        enabled: Boolean(bpItem?.enabled),
+      },
+      {
+        id: 5,
         key: 'mock' as ProviderKey,
         name: mkItem?.display_name || '测试模拟支付',
         typePrimary: '测试通道',
@@ -286,7 +506,14 @@ export const PaymentsPage: React.FC = () => {
         enabled: Boolean(mkItem?.enabled),
       },
     ];
-  }, [providersMap, hasAlipayPrivateKey, hasEpayKey, mockEnvEnabled]);
+  }, [
+    providersMap,
+    hasAlipayPrivateKey,
+    hasEpayKey,
+    hasUsdtNodeKey,
+    hasBinanceSecrets,
+    mockEnvEnabled,
+  ]);
 
   const activeItem = activeProvider ? providersMap[activeProvider] : undefined;
   const activeTitle =
@@ -294,9 +521,13 @@ export const PaymentsPage: React.FC = () => {
       ? activeItem?.display_name || '支付宝当面付'
       : activeProvider === 'epay'
         ? activeItem?.display_name || '易支付'
-        : activeProvider === 'mock'
-          ? activeItem?.display_name || '测试模拟支付'
-          : '支付配置';
+        : activeProvider === 'usdt'
+          ? activeItem?.display_name || 'USDT 链上收款'
+          : activeProvider === 'binance_pay'
+            ? activeItem?.display_name || '币安站内转账'
+            : activeProvider === 'mock'
+              ? activeItem?.display_name || '测试模拟支付'
+              : '支付配置';
 
   return (
     <div className="space-y-6">
@@ -310,7 +541,7 @@ export const PaymentsPage: React.FC = () => {
             支付配置
           </h1>
           <p className="text-[13px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
-            管理当面付、易支付与测试收款通道，商户私钥全程加密托管。
+            管理当面付、易支付、USDT 链上、币安转账与测试收款通道，敏感密钥全程加密托管。
           </p>
         </div>
         <span
@@ -668,6 +899,359 @@ export const PaymentsPage: React.FC = () => {
 
             <div className="text-[11.5px] ui-mono pt-1" style={{ color: 'var(--ui-fg-muted)' }}>
               异步回调：/api/v1/payments/notify/epay · 同步跳转：/api/v1/payments/return/epay
+            </div>
+          </div>
+        )}
+
+        {/* USDT On-Chain Form */}
+        {activeProvider === 'usdt' && (
+          <div className="space-y-4">
+            <div
+              className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            >
+              <div>
+                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                  启用通道
+                </div>
+                <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                  开启后支持 TRC20 / BEP20 链上直收并自动轮询对账发卡
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={usdt.enabled}
+                onChange={(v) => setUsdt({ ...usdt, enabled: v })}
+                label="启用 USDT 链上收款"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                人民币汇率（CNY / USDT）
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={usdt.cny_rate}
+                onChange={(e) => setUsdt({ ...usdt, cny_rate: e.target.value })}
+                className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                placeholder="7.25"
+              />
+              <p className="text-[11.5px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+                下单时自动换算 USDT 并附加 4 位唯一尾数防撞单
+              </p>
+            </div>
+
+            {/* TRC20 Network */}
+            <div
+              className="p-3.5 rounded-[12px] space-y-3"
+              style={{
+                border: '1px solid var(--ui-border)',
+                backgroundColor: 'var(--ui-surface)',
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[13px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                    启用 TRC20
+                  </div>
+                  <div className="text-[11.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                    TRON 波场网络 USDT-TRC20
+                  </div>
+                </div>
+                <ToggleSwitch
+                  checked={usdt.enable_trc20}
+                  onChange={(v) => setUsdt({ ...usdt, enable_trc20: v })}
+                  label="启用 TRC20"
+                />
+              </div>
+              <div>
+                <label className="block text-[12.5px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  TRC20 收款地址
+                </label>
+                <input
+                  type="text"
+                  value={usdt.trc20_address}
+                  onChange={(e) => setUsdt({ ...usdt, trc20_address: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                  placeholder="T 开头的波场 USDT 充币地址"
+                />
+              </div>
+            </div>
+
+            {/* BEP20 Network */}
+            <div
+              className="p-3.5 rounded-[12px] space-y-3"
+              style={{
+                border: '1px solid var(--ui-border)',
+                backgroundColor: 'var(--ui-surface)',
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-[13px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                    启用 BEP20
+                  </div>
+                  <div className="text-[11.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                    BNB Smart Chain 币安智能链 USDT-BEP20
+                  </div>
+                </div>
+                <ToggleSwitch
+                  checked={usdt.enable_bep20}
+                  onChange={(v) => setUsdt({ ...usdt, enable_bep20: v })}
+                  label="启用 BEP20"
+                />
+              </div>
+              <div>
+                <label className="block text-[12.5px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  BEP20 收款地址
+                </label>
+                <input
+                  type="text"
+                  value={usdt.bep20_address}
+                  onChange={(e) => setUsdt({ ...usdt, bep20_address: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                  placeholder="0x 开头的币安智能链 USDT 充币地址"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                    TronGrid API Key（选填）
+                  </label>
+                  {hasTrongridKey && (
+                    <span className="inline-flex items-center gap-1 text-[11.5px]" style={{ color: 'var(--ui-success)' }}>
+                      <Shield className="w-3 h-3" />
+                      已保存
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={usdt.trongrid_api_key}
+                  onChange={(e) => setUsdt({ ...usdt, trongrid_api_key: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                  placeholder={hasTrongridKey ? '已加密保存，留空则保持不变' : '粘贴 TronGrid API Key'}
+                />
+                <p className="text-[11.5px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+                  选填，填入可提高 TRC20 链上查单频率上限
+                </p>
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                    BSCScan API Key（选填）
+                  </label>
+                  {hasBscscanKey && (
+                    <span className="inline-flex items-center gap-1 text-[11.5px]" style={{ color: 'var(--ui-success)' }}>
+                      <Shield className="w-3 h-3" />
+                      已保存
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={usdt.bscscan_api_key}
+                  onChange={(e) => setUsdt({ ...usdt, bscscan_api_key: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                  placeholder={hasBscscanKey ? '已加密保存，留空则保持不变' : '粘贴 BSCScan API Key'}
+                />
+                <p className="text-[11.5px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+                  启用 BEP20 时建议填写，免费申请
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Binance Pay Personal Read-Only API Form */}
+        {activeProvider === 'binance_pay' && (
+          <div className="space-y-4">
+            <div
+              className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            >
+              <div>
+                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                  启用通道
+                </div>
+                <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                  买家通过币安 App 站内转账 0 手续费秒到，自动识别发卡
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={binancePay.enabled}
+                onChange={(v) => setBinancePay({ ...binancePay, enabled: v })}
+                label="启用币安站内转账"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  人民币汇率（CNY / USDT）
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={binancePay.cny_rate}
+                  onChange={(e) => setBinancePay({ ...binancePay, cny_rate: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                  placeholder="7.25"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  币安收款 UID
+                </label>
+                <input
+                  type="text"
+                  value={binancePay.binance_uid}
+                  onChange={(e) => setBinancePay({ ...binancePay, binance_uid: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                  placeholder="例如 123456789"
+                />
+              </div>
+            </div>
+
+            {/* Personal QR Image Upload */}
+            <div>
+              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                个人收款码图片（选填）
+              </label>
+              <input
+                ref={qrFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleUploadQrImage}
+                className="hidden"
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                {binancePay.qr_image ? (
+                  <img
+                    src={binancePay.qr_image}
+                    alt="币安收款码预览"
+                    className="w-16 h-16 rounded-[10px] object-cover shrink-0"
+                    style={{
+                      border: '1px solid var(--ui-border-strong)',
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                    }}
+                  />
+                ) : (
+                  <div
+                    className="w-16 h-16 rounded-[10px] flex items-center justify-center shrink-0 text-[11px]"
+                    style={{
+                      border: '1px dashed var(--ui-border-strong)',
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      color: 'var(--ui-fg-muted)',
+                    }}
+                  >
+                    未上传
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={uploadingQr}
+                    onClick={() => qrFileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--ui-surface-hover)] disabled:opacity-60"
+                    style={{
+                      border: '1px solid var(--ui-border-strong)',
+                      backgroundColor: 'var(--ui-surface)',
+                      color: 'var(--ui-fg)',
+                    }}
+                  >
+                    <ImagePlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                    {uploadingQr ? '上传中...' : binancePay.qr_image ? '更换收款码' : '上传收款码'}
+                  </button>
+                  {binancePay.qr_image && (
+                    <button
+                      type="button"
+                      onClick={() => setBinancePay((prev) => ({ ...prev, qr_image: '' }))}
+                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--ui-surface-hover)]"
+                      style={{
+                        border: '1px solid var(--ui-border-strong)',
+                        backgroundColor: 'var(--ui-surface)',
+                        color: 'var(--ui-danger)',
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                      移除
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p className="text-[11.5px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                上传币安 App 个人收款码（JPG/PNG/WebP，≤ 5MB），将展示在收银台方便买家扫码。
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                API 网关地址
+              </label>
+              <input
+                type="url"
+                value={binancePay.api_base_url}
+                onChange={(e) => setBinancePay({ ...binancePay, api_base_url: e.target.value })}
+                className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                placeholder="https://api.binance.com"
+              />
+              <p className="text-[11.5px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+                若服务器所在地区受限，可填写反代地址
+              </p>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  币安 API Key（仅只读）
+                </label>
+                {hasBinanceApiKey && (
+                  <span className="inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--ui-success)' }}>
+                    <Shield className="w-3 h-3" />
+                    已加密保存
+                  </span>
+                )}
+              </div>
+              <input
+                type="password"
+                value={binancePay.api_key}
+                onChange={(e) => setBinancePay({ ...binancePay, api_key: e.target.value })}
+                className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                placeholder={
+                  hasBinanceApiKey ? '已加密保存，留空则保持不变' : '粘贴币安只读 API Key'
+                }
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  币安 API Secret（仅只读）
+                </label>
+                {hasBinanceApiSecret && (
+                  <span className="inline-flex items-center gap-1 text-[12px]" style={{ color: 'var(--ui-success)' }}>
+                    <Shield className="w-3 h-3" />
+                    已加密保存
+                  </span>
+                )}
+              </div>
+              <input
+                type="password"
+                value={binancePay.api_secret}
+                onChange={(e) => setBinancePay({ ...binancePay, api_secret: e.target.value })}
+                className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+                placeholder={
+                  hasBinanceApiSecret ? '已加密保存，留空则保持不变' : '粘贴币安只读 API Secret'
+                }
+              />
+              <p className="text-[11.5px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                安全提示：在币安后台创建 API 时只需勾选「允许读取」，切勿开启现货交易或提现权限。
+              </p>
             </div>
           </div>
         )}

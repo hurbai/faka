@@ -100,6 +100,10 @@ CREATE TABLE IF NOT EXISTS orders (
     trade_no TEXT NOT NULL DEFAULT '',
     pay_url TEXT NOT NULL DEFAULT '',
     qr_code TEXT NOT NULL DEFAULT '',
+    crypto_amount TEXT NOT NULL DEFAULT '',
+    crypto_currency TEXT NOT NULL DEFAULT '',
+    crypto_network TEXT NOT NULL DEFAULT '',
+    crypto_address TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'delivered', 'expired', 'closed', 'refunded')),
     client_ip TEXT NOT NULL DEFAULT '',
     expires_at DATETIME NOT NULL,
@@ -190,6 +194,13 @@ func OpenDB(dbPath string) (*sql.DB, error) {
 	if err := migrateAddColumnIfMissing(db, "products", "cover_image", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate products.cover_image: %w", err)
+	}
+
+	for _, col := range []string{"crypto_amount", "crypto_currency", "crypto_network", "crypto_address"} {
+		if err := migrateAddColumnIfMissing(db, "orders", col, "TEXT NOT NULL DEFAULT ''"); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("migrate orders.%s: %w", col, err)
+		}
 	}
 
 	return db, nil
