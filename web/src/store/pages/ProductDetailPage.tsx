@@ -177,7 +177,7 @@ const ProductDetailContent = React.memo<ProductDetailContentProps>(({ product })
             borderBottom: '1px solid var(--ui-border)',
           }}
         >
-          商品说明与使用须知
+          商品信息
         </h2>
         {sanitizedMarkup ? (
           <div
