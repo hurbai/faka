@@ -105,7 +105,8 @@ function writeRecentOrders(list: RecentOrderRecord[]): void {
 export function saveRecentOrder(rec: Omit<RecentOrderRecord, 'saved_at'> & { saved_at?: string }): void {
   if (!rec.order_no) return;
   const existing = getRecentOrders();
-  const prev = existing.find((r) => r.order_no === rec.order_no);
+  const existingIdx = existing.findIndex((r) => r.order_no === rec.order_no);
+  const prev = existingIdx >= 0 ? existing[existingIdx] : undefined;
   const merged: RecentOrderRecord = {
     order_no: rec.order_no,
     product_name: rec.product_name || prev?.product_name || '',
@@ -115,7 +116,13 @@ export function saveRecentOrder(rec: Omit<RecentOrderRecord, 'saved_at'> & { sav
     delivery_token: rec.delivery_token || prev?.delivery_token,
     saved_at: prev?.saved_at || rec.saved_at || new Date().toISOString(),
   };
-  writeRecentOrders([merged, ...existing.filter((r) => r.order_no !== rec.order_no)]);
+  if (existingIdx >= 0) {
+    const updated = [...existing];
+    updated[existingIdx] = merged;
+    writeRecentOrders(updated);
+  } else {
+    writeRecentOrders([merged, ...existing]);
+  }
 }
 
 export function removeRecentOrder(orderNo: string): void {
