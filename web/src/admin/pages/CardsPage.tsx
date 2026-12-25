@@ -34,6 +34,12 @@ const STATUS_TABS = [
   { value: 'void', label: '已作废' },
 ];
 
+function formatNowBatchNote(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
 export const CardsPage: React.FC = () => {
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -149,7 +155,7 @@ export const CardsPage: React.FC = () => {
   const openImportDrawer = () => {
     setImportSkuId(skuFilter || (skuOptions[0] ? String(skuOptions[0].id) : ''));
     setImportRawText('');
-    setImportBatchNote('');
+    setImportBatchNote(formatNowBatchNote());
     setAllowDuplicates(false);
     setImportOpen(true);
   };
