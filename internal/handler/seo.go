@@ -292,7 +292,7 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 		skeletonOpts.Kind = "query"
 	} else {
 		if siteSubtitle != "" {
-			title = siteName + " · " + siteSubtitle
+			title = siteName + " - " + siteSubtitle
 		} else {
 			title = siteName
 		}

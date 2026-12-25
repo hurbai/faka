@@ -102,7 +102,7 @@ export const HomePage: React.FC = () => {
     const siteName = siteConfig?.site_name || 'Faka';
     const siteSubtitle = siteConfig?.site_subtitle?.trim();
     setPageMeta(
-      siteSubtitle ? `${siteName} · ${siteSubtitle}` : siteName,
+      siteSubtitle ? `${siteName} - ${siteSubtitle}` : siteName,
       siteSubtitle || `${siteName}，全天 24 小时自动发货数字商品平台。`
     );
   }, [siteConfig?.site_name, siteConfig?.site_subtitle]);
