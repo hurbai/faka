@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowRight, PackagePlus, Eye } from 'lucide-react';
+import { AlertCircle, ArrowRight, PackagePlus, Eye, Upload } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import type { DashboardData } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -78,12 +78,13 @@ export const DashboardPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <Link
             to="/admin/cards"
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-opacity hover:opacity-90"
+            className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-opacity hover:opacity-90"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',
             }}
           >
+            <Upload className="w-3.5 h-3.5 shrink-0" />
             导入卡密
           </Link>
         </div>

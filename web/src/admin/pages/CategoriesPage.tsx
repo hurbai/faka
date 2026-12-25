@@ -316,8 +316,12 @@ export const CategoriesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
-                style={{ color: 'var(--ui-fg-secondary)' }}
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                style={{
+                  border: '1px solid var(--ui-border-strong)',
+                  backgroundColor: 'var(--ui-surface)',
+                  color: 'var(--ui-fg)',
+                }}
               >
                 取消
               </button>

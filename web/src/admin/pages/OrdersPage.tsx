@@ -205,7 +205,7 @@ export const OrdersPage: React.FC = () => {
                       setQuery('');
                       setPage(1);
                     }}
-                    className="h-[34px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer"
+                    className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                     style={{
                       border: '1px solid var(--ui-border-strong)',
                       color: 'var(--ui-fg)',
@@ -395,8 +395,12 @@ export const OrdersPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
-                  style={{ color: 'var(--ui-fg-secondary)' }}
+                  className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                  style={{
+                    border: '1px solid var(--ui-border-strong)',
+                    backgroundColor: 'var(--ui-surface)',
+                    color: 'var(--ui-fg)',
+                  }}
                 >
                   关闭
                 </button>
@@ -408,7 +412,7 @@ export const OrdersPage: React.FC = () => {
                     description={`确认为订单 ${selectedOrder.order_no}（${selectedOrder.product_name}${selectedOrder.sku_name ? ` · ${selectedOrder.sku_name}` : ''} × ${selectedOrder.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`}
                     danger={false}
                     variant="primary"
-                    className="h-[38px] px-4 text-[13.5px]"
+                    size="md"
                     disabled={deliveringNo === selectedOrder.order_no}
                     onConfirm={() => handleManualDeliver(selectedOrder.order_no)}
                   />

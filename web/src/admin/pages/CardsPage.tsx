@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Upload, Eye, EyeOff, Ban, Search, X } from 'lucide-react';
+import { Upload, Eye, EyeOff, Ban, Search, X, Trash2 } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -254,6 +254,7 @@ export const CardsPage: React.FC = () => {
             description="将永久删除当前筛选范围内所有状态为「已作废」的卡密记录，此操作不可撤销并会记入审计日志。"
             variant="soft"
             size="md"
+            icon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
             onConfirm={handlePurgeVoid}
           />
           <button
@@ -530,8 +531,12 @@ export const CardsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setImportOpen(false)}
-                className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
-                style={{ color: 'var(--ui-fg-secondary)' }}
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                style={{
+                  border: '1px solid var(--ui-border-strong)',
+                  backgroundColor: 'var(--ui-surface)',
+                  color: 'var(--ui-fg)',
+                }}
               >
                 关闭
               </button>
@@ -539,7 +544,7 @@ export const CardsPage: React.FC = () => {
                 type="button"
                 disabled={importing || !importSkuId || !importRawText.trim()}
                 onClick={handleImport}
-                className="h-[38px] px-4 rounded-[10px] text-[13.5px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
                 style={{
                   backgroundColor:
                     importSkuId && importRawText.trim()

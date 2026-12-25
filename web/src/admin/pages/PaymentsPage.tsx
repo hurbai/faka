@@ -432,8 +432,12 @@ export const PaymentsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveProvider(null)}
-                className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
-                style={{ color: 'var(--ui-fg-secondary)' }}
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                style={{
+                  border: '1px solid var(--ui-border-strong)',
+                  backgroundColor: 'var(--ui-surface)',
+                  color: 'var(--ui-fg)',
+                }}
               >
                 取消
               </button>
@@ -622,15 +626,18 @@ export const PaymentsPage: React.FC = () => {
                 接口调用模式
               </label>
               <div
-                className="inline-flex items-center p-0.5 rounded-[10px] h-[38px]"
-                style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                className="inline-flex items-center p-[3px] rounded-[8px] h-[36px]"
+                style={{
+                  backgroundColor: 'var(--ui-bg-subtle)',
+                  border: '1px solid var(--ui-border-strong)',
+                }}
               >
                 {(['submit', 'mapi'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setEpay({ ...epay, mode: m })}
-                    className="px-4 h-[34px] rounded-[8px] text-[13px] font-medium cursor-pointer transition-colors"
+                    className="px-3 h-full rounded-[6px] text-[13px] font-medium cursor-pointer transition-colors"
                     style={{
                       backgroundColor: epay.mode === m ? 'var(--ui-surface)' : 'transparent',
                       color: epay.mode === m ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
@@ -655,7 +662,7 @@ export const PaymentsPage: React.FC = () => {
                       key={ch.id}
                       type="button"
                       onClick={() => toggleEpayChannel(ch.id)}
-                      className="h-[34px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors"
+                      className="h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer transition-colors"
                       style={{
                         backgroundColor: checked ? 'var(--ui-accent-wash)' : 'var(--ui-bg-subtle)',
                         color: checked ? 'var(--ui-accent-fg)' : 'var(--ui-fg-secondary)',

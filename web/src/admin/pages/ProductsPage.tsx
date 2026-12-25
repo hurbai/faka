@@ -802,8 +802,12 @@ export const ProductsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="h-[38px] px-3.5 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
-                style={{ color: 'var(--ui-fg-secondary)' }}
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                style={{
+                  border: '1px solid var(--ui-border-strong)',
+                  backgroundColor: 'var(--ui-surface)',
+                  color: 'var(--ui-fg)',
+                }}
               >
                 关闭
               </button>
@@ -938,7 +942,7 @@ export const ProductsPage: React.FC = () => {
                       type="button"
                       disabled={uploadingImage}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[8px] text-[12.5px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
                       style={{
                         border: '1px solid var(--ui-border-strong)',
                         backgroundColor: 'var(--ui-surface)',
@@ -962,7 +966,7 @@ export const ProductsPage: React.FC = () => {
                         type="button"
                         disabled={uploadingImage}
                         onClick={() => setProdForm((prev) => ({ ...prev, cover_image: '' }))}
-                        className="inline-flex items-center justify-center gap-1 h-[34px] px-2.5 rounded-[8px] text-[12.5px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
                         style={{
                           color: 'var(--ui-danger)',
                           backgroundColor: 'var(--ui-danger-subtle)',
@@ -993,7 +997,7 @@ export const ProductsPage: React.FC = () => {
                       key={t.value}
                       type="button"
                       onClick={() => setProdForm({ ...prodForm, cover_tone: t.value })}
-                      className="h-[36px] rounded-[10px] text-[12.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                      className="h-[36px] rounded-[8px] text-[12.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                       style={{
                         backgroundColor: t.varName,
                         color: 'var(--ui-fg)',
@@ -1220,7 +1224,7 @@ export const ProductsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={openCreateSku}
-                  className="inline-flex items-center gap-1 h-[32px] px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                   style={{
                     border: '1px solid var(--ui-border-strong)',
                     backgroundColor: 'var(--ui-surface)',
@@ -1473,7 +1477,7 @@ export const ProductsPage: React.FC = () => {
                                     <Link
                                       to={`/admin/cards?sku_id=${sku.id}`}
                                       onClick={() => setModalOpen(false)}
-                                      className="inline-flex items-center h-[28px] px-2.5 rounded-[8px] text-[12px] font-medium"
+                                      className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--ui-surface-hover)]"
                                       style={{
                                         border: '1px solid var(--ui-border-strong)',
                                         color: 'var(--ui-fg-secondary)',
@@ -1484,7 +1488,7 @@ export const ProductsPage: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => openEditSku(sku)}
-                                      className="inline-flex items-center h-[28px] px-2.5 rounded-[8px] text-[12px] font-medium cursor-pointer"
+                                      className="inline-flex items-center justify-center h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                                       style={{
                                         border: '1px solid var(--ui-border-strong)',
                                         color: 'var(--ui-fg)',

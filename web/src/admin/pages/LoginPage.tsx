@@ -75,7 +75,7 @@ export const LoginPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsDark((d) => !d)}
-          className="w-9 h-9 rounded-[10px] flex items-center justify-center transition-colors cursor-pointer"
+          className="w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer"
           style={{
             border: '1px solid var(--ui-border-strong)',
             backgroundColor: 'var(--ui-surface)',
@@ -157,7 +157,7 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={submitting || !username.trim() || !password}
-              className="w-full h-[42px] rounded-[12px] text-[14px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed mt-2"
+              className="w-full h-[40px] rounded-[8px] text-[14px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed mt-2"
               style={{
                 backgroundColor:
                   username.trim() && password ? 'var(--ui-primary)' : 'var(--ui-disabled-bg)',

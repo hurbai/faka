@@ -45,10 +45,10 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const sizeClass =
     size === 'sm'
-      ? 'h-[32px] px-3 text-[12.5px]'
+      ? 'h-[30px] px-2.5 text-[12px]'
       : size === 'lg'
         ? 'h-[40px] px-5 text-[14px]'
-        : 'h-[36px] px-4 text-[13px]';
+        : 'h-[36px] px-3.5 text-[13px]';
 
   const variantStyle: React.CSSProperties =
     variant === 'primary'
@@ -344,7 +344,7 @@ export const SaveButton: React.FC<SaveButtonProps> = ({
     type={type}
     onClick={onClick}
     disabled={!dirty || saving}
-    className={`inline-flex items-center justify-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${className}`}
+    className={`inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${className}`}
     style={{
       backgroundColor: dirty ? 'var(--ui-primary)' : 'var(--ui-disabled-bg)',
       color: dirty ? 'var(--ui-fg-on-primary)' : 'var(--ui-disabled-fg)',
@@ -422,7 +422,7 @@ export const Modal: React.FC<ModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-[10px] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors shrink-0 cursor-pointer hover:bg-[var(--ui-surface-hover)]"
               style={{ color: 'var(--ui-fg-muted)' }}
               aria-label="关闭弹窗"
             >
@@ -542,6 +542,7 @@ export interface ConfirmTextButtonProps {
   disabled?: boolean;
   variant?: 'text' | 'soft' | 'primary';
   size?: 'sm' | 'md';
+  icon?: React.ReactNode;
   className?: string;
 }
 
@@ -555,6 +556,7 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
   disabled = false,
   variant = 'text',
   size = 'sm',
+  icon,
   className = '',
 }) => {
   const [open, setOpen] = useState(false);
@@ -570,12 +572,13 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center justify-center font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50 ${btnSizeClass} ${className}`}
+        className={`inline-flex items-center justify-center gap-1.5 font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50 ${btnSizeClass} ${className}`}
         style={{
           backgroundColor: 'var(--ui-primary)',
           color: 'var(--ui-fg-on-primary)',
         }}
       >
+        {icon}
         {label}
       </button>
     ) : variant === 'soft' ? (
@@ -583,13 +586,14 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 ${btnSizeClass} ${className}`}
+        className={`inline-flex items-center justify-center gap-1.5 font-medium transition-colors cursor-pointer disabled:opacity-50 ${btnSizeClass} ${className}`}
         style={{
           color: 'var(--ui-danger)',
           backgroundColor: 'var(--ui-danger-subtle)',
           border: '1px solid var(--ui-danger-border)',
         }}
       >
+        {icon}
         {label}
       </button>
     ) : (
@@ -597,11 +601,12 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className={`text-[13px] font-medium px-2 py-1 rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-danger-subtle)] ${className}`}
+        className={`inline-flex items-center justify-center gap-1.5 text-[13px] font-medium px-2 py-1 rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-danger-subtle)] ${className}`}
         style={{
           color: danger ? 'var(--ui-danger)' : 'var(--ui-fg)',
         }}
       >
+        {icon}
         {label}
       </button>
     );
