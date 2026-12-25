@@ -66,7 +66,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
                   backgroundColor: isActive ? 'var(--ui-bg-subtle)' : 'transparent',
                 })}
               >
-                全部商品
+                首页
               </NavLink>
               <NavLink
                 to="/query"
@@ -156,7 +156,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
 
           <div className="flex flex-wrap items-center gap-4 text-[13px]" style={{ color: 'var(--ui-fg-muted)' }}>
             <Link to="/" className="hover:underline underline-offset-4">
-              全部商品
+              首页
             </Link>
             <Link to="/query" className="hover:underline underline-offset-4">
               订单查询
