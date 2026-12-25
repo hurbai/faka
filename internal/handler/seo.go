@@ -263,7 +263,11 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 				if crawler {
 					return injectHeadSEO(rawHTML, title, tags.String(), semanticHTML, "")
 				}
-				return injectHeadSEO(rawHTML, title, tags.String(), renderSkeletonHTML("product", themeID, colorMode), semanticHTML)
+				return injectHeadSEO(rawHTML, title, tags.String(), renderSkeletonHTML(skeletonOptions{
+					Kind:      "product",
+					ThemeID:   themeID,
+					ColorMode: colorMode,
+				}), semanticHTML)
 			}
 		}
 	}
@@ -272,12 +276,17 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	desc := siteSubtitle
 	canonical := baseURL + "/"
 	var semanticHTML string
-	skeletonKind := "home"
+	skeletonOpts := skeletonOptions{
+		Kind:         "home",
+		ThemeID:      themeID,
+		ColorMode:    colorMode,
+		Announcement: strings.TrimSpace(settings["announcement"]),
+	}
 	if reqPath == "/query" {
 		title = "订单查询 - " + siteName
 		canonical = baseURL + "/query"
 		semanticHTML = renderQueryBodyHTML(siteName)
-		skeletonKind = "query"
+		skeletonOpts.Kind = "query"
 	} else {
 		if siteSubtitle != "" {
 			title = siteName + " · " + siteSubtitle
@@ -285,7 +294,8 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 			title = siteName
 		}
 		products, _ := h.repo.ListProducts(ctx, true, 0, "")
-		semanticHTML = renderHomeBodyHTML(siteName, siteSubtitle, strings.TrimSpace(settings["announcement"]), products)
+		skeletonOpts.ProductCount = len(products)
+		semanticHTML = renderHomeBodyHTML(siteName, siteSubtitle, skeletonOpts.Announcement, products)
 	}
 
 	if desc != "" {
@@ -311,7 +321,7 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	if crawler {
 		return injectHeadSEO(rawHTML, title, tags.String(), semanticHTML, "")
 	}
-	return injectHeadSEO(rawHTML, title, tags.String(), renderSkeletonHTML(skeletonKind, themeID, colorMode), semanticHTML)
+	return injectHeadSEO(rawHTML, title, tags.String(), renderSkeletonHTML(skeletonOpts), semanticHTML)
 }
 
 func injectHeadSEO(rawHTML, title, metaTags, rootHTML, noscriptHTML string) string {
@@ -336,12 +346,48 @@ func injectHeadSEO(rawHTML, title, metaTags, rootHTML, noscriptHTML string) stri
 	return out
 }
 
-func renderSkeletonHTML(kind, themeID, colorMode string) string {
+type skeletonOptions struct {
+	Kind         string
+	ThemeID      string
+	ColorMode    string
+	Announcement string
+	ProductCount int
+}
+
+func estimateAnnouncementLines(text string) int {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return 0
+	}
+	lines := 0
+	for _, rawLine := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		n := len([]rune(strings.TrimSpace(rawLine)))
+		if n == 0 {
+			lines++
+			continue
+		}
+		// ~52 CJK chars per line in the 1160px container
+		wrapped := (n + 51) / 52
+		if wrapped < 1 {
+			wrapped = 1
+		}
+		lines += wrapped
+	}
+	if lines < 1 {
+		lines = 1
+	}
+	if lines > 6 {
+		lines = 6
+	}
+	return lines
+}
+
+func renderSkeletonHTML(opts skeletonOptions) string {
 	bg := "#FAF9F5"
 	surface := "#FFFFFF"
 	shimmer := "#F3F1EB"
 	border := "#E8E5DD"
-	if colorMode == "dark" {
+	if opts.ColorMode == "dark" {
 		bg = "#1C1B18"
 		surface = "#24231F"
 		shimmer = "#272622"
@@ -349,47 +395,70 @@ func renderSkeletonHTML(kind, themeID, colorMode string) string {
 	}
 
 	var b strings.Builder
-	b.WriteString(`<style>@keyframes faka-pulse{0%,100%{opacity:1}50%{opacity:.45}}.faka-sk{animation:faka-pulse 1.6s ease-in-out infinite}</style>`)
+	b.WriteString(`<style>` +
+		`@keyframes faka-pulse{0%,100%{opacity:1}50%{opacity:.45}}` +
+		`.faka-sk{animation:faka-pulse 1.6s ease-in-out infinite}` +
+		`.faka-sk-nav{max-width:1160px;height:100%;margin:0 auto;padding:0 16px;display:flex;align-items:center;justify-content:space-between}` +
+		`.faka-sk-main{max-width:1160px;margin:0 auto;padding:24px 16px}` +
+		`.faka-sk-grid{display:grid;grid-template-columns:1fr;gap:20px}` +
+		`.faka-sk-prod{display:grid;grid-template-columns:1fr;gap:24px;align-items:start}` +
+		`@media(min-width:640px){.faka-sk-nav{padding:0 32px}.faka-sk-main{padding:36px 32px}.faka-sk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}` +
+		`@media(min-width:1024px){.faka-sk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.faka-sk-prod{grid-template-columns:7fr 5fr}}` +
+		`</style>`)
 	b.WriteString(fmt.Sprintf(`<div style="min-height:100vh;background:%s;">`, bg))
-	// Top nav skeleton
-	b.WriteString(fmt.Sprintf(`<div style="height:64px;border-bottom:1px solid %s;background:%s;"><div style="max-width:1160px;height:100%%;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between;"><div class="faka-sk" style="width:112px;height:22px;border-radius:8px;background:%s;"></div><div style="display:flex;gap:12px;"><div class="faka-sk" style="width:68px;height:28px;border-radius:8px;background:%s;"></div><div class="faka-sk" style="width:68px;height:28px;border-radius:8px;background:%s;"></div></div></div></div>`, border, bg, shimmer, shimmer, shimmer))
+	// Top nav skeleton: exact 64px (h-16)
+	b.WriteString(fmt.Sprintf(`<div style="height:64px;border-bottom:1px solid %s;background:%s;"><div class="faka-sk-nav"><div class="faka-sk" style="width:112px;height:22px;border-radius:8px;background:%s;"></div><div style="display:flex;gap:12px;"><div class="faka-sk" style="width:68px;height:28px;border-radius:8px;background:%s;"></div><div class="faka-sk" style="width:68px;height:28px;border-radius:8px;background:%s;"></div></div></div></div>`, border, bg, shimmer, shimmer, shimmer))
 	// Main container
-	b.WriteString(`<div style="max-width:1160px;margin:0 auto;padding:28px 24px 56px;">`)
+	b.WriteString(`<div class="faka-sk-main">`)
 
-	switch kind {
+	switch opts.Kind {
 	case "product":
 		b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:96px;height:16px;border-radius:6px;background:%s;margin-bottom:20px;"></div>`, shimmer))
-		b.WriteString(`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;">`)
-		b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;padding:24px;"><div class="faka-sk" style="height:220px;border-radius:10px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="width:65%%;height:22px;border-radius:6px;background:%s;margin-bottom:10px;"></div><div class="faka-sk" style="width:90%%;height:14px;border-radius:6px;background:%s;"></div></div>`, surface, border, shimmer, shimmer, shimmer))
-		b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;padding:24px;"><div class="faka-sk" style="width:40%%;height:24px;border-radius:6px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:44px;border-radius:10px;background:%s;margin-bottom:12px;"></div><div class="faka-sk" style="height:44px;border-radius:10px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:42px;border-radius:10px;background:%s;"></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer))
+		b.WriteString(`<div class="faka-sk-prod">`)
+		// Left column: 16/7 cover + title + description card
+		b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;overflow:hidden;"><div class="faka-sk" style="aspect-ratio:16/7;width:100%%;background:%s;"></div><div style="padding:24px;"><div class="faka-sk" style="width:55%%;height:26px;border-radius:6px;background:%s;margin-bottom:12px;"></div><div class="faka-sk" style="width:90%%;height:15px;border-radius:6px;background:%s;margin-bottom:8px;"></div><div class="faka-sk" style="width:72%%;height:15px;border-radius:6px;background:%s;margin-bottom:22px;"></div><div class="faka-sk" style="height:120px;border-radius:10px;background:%s;"></div></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer, shimmer))
+		// Right column: checkout card
+		b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;padding:24px;"><div class="faka-sk" style="width:42%%;height:28px;border-radius:6px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:44px;border-radius:10px;background:%s;margin-bottom:12px;"></div><div class="faka-sk" style="height:44px;border-radius:10px;background:%s;margin-bottom:12px;"></div><div class="faka-sk" style="height:44px;border-radius:10px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:44px;border-radius:10px;background:%s;"></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer, shimmer))
 		b.WriteString(`</div>`)
 	case "query":
 		b.WriteString(fmt.Sprintf(`<div style="max-width:640px;margin:16px auto;background:%s;border:1px solid %s;border-radius:14px;padding:28px;"><div class="faka-sk" style="width:140px;height:24px;border-radius:6px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:40px;border-radius:10px;background:%s;margin-bottom:12px;"></div><div class="faka-sk" style="height:40px;border-radius:10px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:42px;border-radius:10px;background:%s;"></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer))
 	default:
-		// Announcement + filter pills skeleton
-		b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="height:42px;border-radius:10px;background:%s;margin-bottom:22px;"></div>`, shimmer))
-		b.WriteString(`<div style="display:flex;gap:10px;margin-bottom:24px;">`)
-		for i := 0; i < 3; i++ {
-			b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:76px;height:32px;border-radius:8px;background:%s;"></div>`, shimmer))
+		// Announcement skeleton ONLY when announcement is non-empty, height = 54 + lines*23 px
+		if lines := estimateAnnouncementLines(opts.Announcement); lines > 0 {
+			annHeight := 54 + lines*23
+			b.WriteString(fmt.Sprintf(`<div style="height:%dpx;border-radius:12px;border:1px solid %s;background:%s;padding:16px 20px;margin-bottom:24px;box-sizing:border-box;"><div class="faka-sk" style="width:72%%;height:14px;border-radius:6px;background:%s;margin-bottom:10px;"></div><div class="faka-sk" style="width:48%%;height:14px;border-radius:6px;background:%s;"></div></div>`, annHeight, border, surface, shimmer, shimmer))
 		}
-		b.WriteString(`</div>`)
+		// Filter pills + search toolbar skeleton
+		b.WriteString(`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px;flex-wrap:wrap;"><div style="display:flex;gap:10px;">`)
+		for i := 0; i < 3; i++ {
+			b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:76px;height:36px;border-radius:10px;background:%s;"></div>`, shimmer))
+		}
+		b.WriteString(fmt.Sprintf(`</div><div class="faka-sk" style="width:220px;height:36px;border-radius:10px;background:%s;"></div></div>`, shimmer))
 
-		if themeID == "faka-minimal" {
-			// 3-row compact list skeleton
+		n := opts.ProductCount
+		if n < 1 {
+			n = 1
+		}
+		if n > 6 {
+			n = 6
+		}
+
+		if opts.ThemeID == "faka-minimal" {
+			// Exact min-height:76px;padding:16px 20px compact list rows
 			b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:12px;overflow:hidden;">`, surface, border))
-			for i := 0; i < 3; i++ {
+			for i := 0; i < n; i++ {
 				rowBorder := ""
 				if i > 0 {
 					rowBorder = fmt.Sprintf("border-top:1px solid %s;", border)
 				}
-				b.WriteString(fmt.Sprintf(`<div style="%spadding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;"><div style="flex:1;"><div class="faka-sk" style="width:38%%;height:18px;border-radius:6px;background:%s;margin-bottom:8px;"></div><div class="faka-sk" style="width:62%%;height:13px;border-radius:6px;background:%s;"></div></div><div class="faka-sk" style="width:84px;height:32px;border-radius:8px;background:%s;"></div></div>`, rowBorder, shimmer, shimmer, shimmer))
+				b.WriteString(fmt.Sprintf(`<div style="%smin-height:76px;padding:16px 20px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;"><div style="flex:1;"><div class="faka-sk" style="width:36%%;height:18px;border-radius:6px;background:%s;margin-bottom:8px;"></div><div class="faka-sk" style="width:60%%;height:14px;border-radius:6px;background:%s;"></div></div><div class="faka-sk" style="width:84px;height:34px;border-radius:10px;background:%s;"></div></div>`, rowBorder, shimmer, shimmer, shimmer))
 			}
 			b.WriteString(`</div>`)
 		} else {
-			// 3-card warm grid skeleton
-			b.WriteString(`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;">`)
-			for i := 0; i < 3; i++ {
-				b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;overflow:hidden;"><div class="faka-sk" style="height:156px;background:%s;"></div><div style="padding:18px;"><div class="faka-sk" style="width:68%%;height:18px;border-radius:6px;background:%s;margin-bottom:10px;"></div><div class="faka-sk" style="width:92%%;height:13px;border-radius:6px;background:%s;margin-bottom:16px;"></div><div style="display:flex;justify-content:space-between;align-items:center;"><div class="faka-sk" style="width:64px;height:20px;border-radius:6px;background:%s;"></div><div class="faka-sk" style="width:72px;height:30px;border-radius:8px;background:%s;"></div></div></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer, shimmer))
+			// Exact aspect-ratio:16/10 cover + padding:20px body (title 24px, 2-line summary 42px, footer 49px)
+			b.WriteString(`<div class="faka-sk-grid">`)
+			for i := 0; i < n; i++ {
+				b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;overflow:hidden;"><div class="faka-sk" style="aspect-ratio:16/10;width:100%%;background:%s;"></div><div style="padding:20px;"><div class="faka-sk" style="width:68%%;height:24px;border-radius:6px;background:%s;margin-bottom:10px;"></div><div style="height:42px;margin-bottom:12px;"><div class="faka-sk" style="width:94%%;height:14px;border-radius:6px;background:%s;margin-bottom:8px;"></div><div class="faka-sk" style="width:74%%;height:14px;border-radius:6px;background:%s;"></div></div><div style="height:49px;border-top:1px solid %s;padding-top:12px;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;"><div class="faka-sk" style="width:72px;height:22px;border-radius:6px;background:%s;"></div><div class="faka-sk" style="width:76px;height:32px;border-radius:10px;background:%s;"></div></div></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer, border, shimmer, shimmer))
 			}
 			b.WriteString(`</div>`)
 		}
