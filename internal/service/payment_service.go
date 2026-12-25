@@ -126,6 +126,16 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 
 		switch pc.Provider {
 		case "alipay_f2f":
+			secrets, _ := s.decryptSecrets(pc.SecretsCiphertext)
+			appID := strings.TrimSpace(asString(rawCfg["app_id"]))
+			privKey := strings.TrimSpace(secrets["private_key"])
+			pubKey := strings.TrimSpace(secrets["alipay_public_key"])
+			if pubKey == "" {
+				pubKey = strings.TrimSpace(asString(rawCfg["alipay_public_key"]))
+			}
+			if appID == "" || privKey == "" || pubKey == "" {
+				continue
+			}
 			if dn == "" {
 				dn = "支付宝当面付"
 			}
@@ -141,11 +151,19 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 				MaxAmountFen:   rules.MaxAmountFen,
 			})
 		case "epay":
+			secrets, _ := s.decryptSecrets(pc.SecretsCiphertext)
+			var ec payment.EpayConfig
+			_ = json.Unmarshal([]byte(pc.ConfigJSON), &ec)
+			merchantKey := strings.TrimSpace(secrets["merchant_key"])
+			if merchantKey == "" {
+				merchantKey = strings.TrimSpace(secrets["key"])
+			}
+			if strings.TrimSpace(ec.GatewayURL) == "" || strings.TrimSpace(ec.PID) == "" || merchantKey == "" {
+				continue
+			}
 			if dn == "" {
 				dn = "易支付"
 			}
-			var ec payment.EpayConfig
-			_ = json.Unmarshal([]byte(pc.ConfigJSON), &ec)
 			mode := "redirect"
 			if strings.EqualFold(ec.Mode, "mapi") {
 				mode = "qrcode"

@@ -777,3 +777,58 @@ func TestPaymentChannelAmountLimits(t *testing.T) {
 		t.Fatalf("expected 200 for in-range order, got %d %s", okRec.Code, okRec.Body.String())
 	}
 }
+
+func TestUnconfiguredPaymentChannelsHiddenFromStorefront(t *testing.T) {
+	_, _, router, cookies, csrf := setupUploadTestEnv(t)
+
+	putProvider := func(provider string, payload any) {
+		b, _ := json.Marshal(payload)
+		req := httptest.NewRequest(http.MethodPut, "/api/v1/admin/payments/"+provider, bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(CSRFHeaderName, csrf)
+		for _, ck := range cookies {
+			req.AddCookie(ck)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("PUT /api/v1/admin/payments/%s failed: %d %s", provider, rec.Code, rec.Body.String())
+		}
+	}
+
+	// 1. Enable alipay_f2f and epay WITHOUT required keys/config
+	putProvider("alipay_f2f", map[string]any{
+		"enabled": true,
+		"config":  map[string]any{"app_id": "20210001"},
+		"secrets": map[string]string{},
+	})
+	putProvider("epay", map[string]any{
+		"enabled": true,
+		"config":  map[string]any{"gateway_url": "https://pay.example.com", "pid": "1001", "channels": []string{"alipay"}},
+		"secrets": map[string]string{},
+	})
+
+	rec1 := httptest.NewRecorder()
+	router.ServeHTTP(rec1, httptest.NewRequest(http.MethodGet, "/api/v1/site/config", nil))
+	if strings.Contains(rec1.Body.String(), `"alipay_f2f"`) || strings.Contains(rec1.Body.String(), `"epay_alipay"`) {
+		t.Fatalf("unconfigured alipay_f2f/epay must NOT appear in site/config, got: %s", rec1.Body.String())
+	}
+
+	// 2. Supply required keys -> both now appear in site/config
+	putProvider("alipay_f2f", map[string]any{
+		"enabled": true,
+		"config":  map[string]any{"app_id": "20210001", "alipay_public_key": "DUMMY_PUB"},
+		"secrets": map[string]string{"private_key": "DUMMY_PRIV"},
+	})
+	putProvider("epay", map[string]any{
+		"enabled": true,
+		"config":  map[string]any{"gateway_url": "https://pay.example.com", "pid": "1001", "channels": []string{"alipay"}},
+		"secrets": map[string]string{"key": "DUMMY_MERCHANT_KEY"},
+	})
+
+	rec2 := httptest.NewRecorder()
+	router.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/api/v1/site/config", nil))
+	if !strings.Contains(rec2.Body.String(), `"alipay_f2f"`) || !strings.Contains(rec2.Body.String(), `"epay_alipay"`) {
+		t.Fatalf("configured alipay_f2f/epay should appear in site/config, got: %s", rec2.Body.String())
+	}
+}

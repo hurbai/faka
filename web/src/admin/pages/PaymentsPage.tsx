@@ -205,6 +205,59 @@ function strArrVal(obj: Record<string, unknown> | undefined, key: string, fallba
   return fallback;
 }
 
+function isProviderConfigured(
+  provider: ProviderKey,
+  item: PaymentConfigItem | undefined,
+  mockEnvEnabled: boolean
+): { ok: boolean; reason?: string } {
+  if (provider === 'alipay_f2f') {
+    const hasAppId = Boolean(strVal(item?.config, 'app_id').trim());
+    const hasPrivateKey = Boolean(item?.secret_fields?.private_key);
+    const hasPublicKey = Boolean(
+      strVal(item?.config, 'alipay_public_key').trim() || item?.secret_fields?.alipay_public_key
+    );
+    if (!hasAppId || !hasPrivateKey || !hasPublicKey) {
+      return { ok: false, reason: '支付宝当面付尚未填写 AppID、应用私钥或支付宝公钥' };
+    }
+    return { ok: true };
+  }
+  if (provider === 'epay') {
+    const hasGateway = Boolean(strVal(item?.config, 'gateway_url').trim());
+    const hasPid = Boolean(strVal(item?.config, 'pid').trim());
+    const hasKey = Boolean(item?.secret_fields?.key || item?.secret_fields?.merchant_key);
+    if (!hasGateway || !hasPid || !hasKey) {
+      return { ok: false, reason: '易支付尚未填写网关地址、商户 ID 或商户密钥' };
+    }
+    return { ok: true };
+  }
+  if (provider === 'usdt') {
+    const hasTrc20 =
+      boolVal(item?.config, 'enable_trc20') && Boolean(strVal(item?.config, 'trc20_address').trim());
+    const hasBep20 =
+      boolVal(item?.config, 'enable_bep20') && Boolean(strVal(item?.config, 'bep20_address').trim());
+    if (!hasTrc20 && !hasBep20) {
+      return { ok: false, reason: 'USDT 链上收款尚未启用并填写至少一个收款网络地址' };
+    }
+    return { ok: true };
+  }
+  if (provider === 'binance_pay') {
+    const hasUid = Boolean(strVal(item?.config, 'binance_uid').trim());
+    const hasApiKey = Boolean(item?.secret_fields?.api_key);
+    const hasApiSecret = Boolean(item?.secret_fields?.api_secret);
+    if (!hasUid || !hasApiKey || !hasApiSecret) {
+      return { ok: false, reason: '币安站内转账尚未填写收款 UID 或只读 API 密钥' };
+    }
+    return { ok: true };
+  }
+  if (provider === 'mock') {
+    if (!mockEnvEnabled) {
+      return { ok: false, reason: '环境变量 FAKA_ENABLE_MOCK_PAY=true 未开启' };
+    }
+    return { ok: true };
+  }
+  return { ok: true };
+}
+
 export const PaymentsPage: React.FC = () => {
   const { showToast } = useToast();
   const [mockEnvEnabled, setMockEnvEnabled] = useState(false);
@@ -728,6 +781,14 @@ export const PaymentsPage: React.FC = () => {
   const handleQuickToggle = async (providerKey: ProviderKey, fallbackName: string, nextEnabled: boolean) => {
     if (togglingProvider === providerKey) return;
     const item = providersMap[providerKey];
+    if (nextEnabled) {
+      const check = isProviderConfigured(providerKey, item, mockEnvEnabled);
+      if (!check.ok) {
+        showToast(`${check.reason}，请先完善配置后再启用`, 'error');
+        openModal(providerKey);
+        return;
+      }
+    }
     const displayName = item?.display_name || fallbackName;
     setTogglingProvider(providerKey);
     try {
