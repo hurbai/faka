@@ -447,62 +447,69 @@ export const ProductDetailPage: React.FC = () => {
             )}
           </div>
 
-          {/* SKU Selector */}
-          <div>
-            <label
-              className="block text-[13px] font-medium mb-2.5"
-              style={{ color: 'var(--ui-fg)' }}
-            >
-              选择规格
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {(product.skus || []).map((sku) => {
-                const active = selectedSku?.id === sku.id;
-                const soldOut = sku.stock <= 0;
-                return (
-                  <button
-                    key={sku.id}
-                    type="button"
-                    onClick={() => setSelectedSkuId(sku.id)}
-                    className="text-left p-3 rounded-[12px] transition-all cursor-pointer"
-                    style={{
-                      backgroundColor: active
-                        ? 'var(--ui-bg-subtle)'
-                        : 'var(--ui-surface)',
-                      border: active
-                        ? '1.5px solid var(--ui-primary)'
-                        : '1px solid var(--ui-border-strong)',
-                      opacity: soldOut && !active ? 0.6 : 1,
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="text-[13.5px] font-medium truncate"
-                        style={{ color: 'var(--ui-fg)' }}
-                      >
-                        {sku.name}
-                      </span>
-                      {active && (
-                        <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
-                      )}
-                    </div>
-                    <div className="mt-1 flex items-center justify-between gap-2 text-[12px] ui-tabular">
-                      <span style={{ color: 'var(--ui-fg-secondary)' }}>
-                        {formatYuan(sku.price_fen)}
-                      </span>
-                      <span
+          {/* SKU Selector (hidden when single SKU has blank name) */}
+          {(product.skus || []).length > 0 &&
+            !(
+              (product.skus || []).length === 1 &&
+              !(product.skus[0].name || '').trim()
+            ) && (
+              <div>
+                <label
+                  className="block text-[13px] font-medium mb-2.5"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  选择规格
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(product.skus || []).map((sku) => {
+                    const active = selectedSku?.id === sku.id;
+                    const soldOut = sku.stock <= 0;
+                    const skuLabel = (sku.name || '').trim() || '默认';
+                    return (
+                      <button
+                        key={sku.id}
+                        type="button"
+                        onClick={() => setSelectedSkuId(sku.id)}
+                        className="text-left p-3 rounded-[12px] transition-all cursor-pointer"
                         style={{
-                          color: soldOut ? 'var(--ui-danger)' : 'var(--ui-fg-muted)',
+                          backgroundColor: active
+                            ? 'var(--ui-bg-subtle)'
+                            : 'var(--ui-surface)',
+                          border: active
+                            ? '1.5px solid var(--ui-primary)'
+                            : '1px solid var(--ui-border-strong)',
+                          opacity: soldOut && !active ? 0.6 : 1,
                         }}
                       >
-                        {soldOut ? '已售罄' : `余 ${sku.stock}`}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="text-[13.5px] font-medium truncate"
+                            style={{ color: 'var(--ui-fg)' }}
+                          >
+                            {skuLabel}
+                          </span>
+                          {active && (
+                            <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
+                          )}
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[12px] ui-tabular">
+                          <span style={{ color: 'var(--ui-fg-secondary)' }}>
+                            {formatYuan(sku.price_fen)}
+                          </span>
+                          <span
+                            style={{
+                              color: soldOut ? 'var(--ui-danger)' : 'var(--ui-fg-muted)',
+                            }}
+                          >
+                            {soldOut ? '已售罄' : `余 ${sku.stock}`}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
           {/* Quantity Stepper */}
           <div className="flex items-center justify-between gap-4">

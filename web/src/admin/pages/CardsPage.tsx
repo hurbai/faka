@@ -68,7 +68,11 @@ export const CardsPage: React.FC = () => {
     const list: Array<{ id: number; label: string; stock: number }> = [];
     products.forEach((p) => {
       (p.skus || []).forEach((s) => {
-        list.push({ id: s.id, label: `${p.name} · ${s.name}`, stock: s.stock });
+        list.push({
+          id: s.id,
+          label: `${p.name} · ${s.name.trim() || '默认规格'}`,
+          stock: s.stock,
+        });
       });
     });
     return list;
@@ -398,7 +402,7 @@ export const CardsPage: React.FC = () => {
                             {card.product_name}
                           </div>
                           <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                            {card.sku_name}
+                            {card.sku_name || '默认规格'}
                           </div>
                         </td>
                         <td className="py-3.5 px-4 w-[280px] min-w-[280px] max-w-[280px]">

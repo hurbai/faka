@@ -214,40 +214,42 @@ const MinimalDirectRow: React.FC<MinimalDirectRowProps> = ({
           </div>
         </div>
 
-        {/* Middle: inline SKU selector pills */}
+        {/* Middle: inline SKU selector pills (omitted when single SKU has empty name) */}
         <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-          {skus.map((sku) => {
-            const active = selectedSku?.id === sku.id;
-            const soldOut = sku.stock <= 0;
-            return (
-              <button
-                key={sku.id}
-                type="button"
-                onClick={() => {
-                  setSelectedSkuId(sku.id);
-                  if (!isExpanded && !soldOut) {
-                    onToggleExpand();
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[12.5px] transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--ui-primary)' : 'var(--ui-bg-subtle)',
-                  color: active
-                    ? 'var(--ui-fg-on-primary)'
-                    : soldOut
-                    ? 'var(--ui-fg-faint)'
-                    : 'var(--ui-fg-secondary)',
-                  border: active
-                    ? '1px solid var(--ui-primary)'
-                    : '1px solid var(--ui-border)',
-                  opacity: soldOut && !active ? 0.65 : 1,
-                }}
-              >
-                <span>{sku.name}</span>
-                <span className="ui-tabular opacity-85">{formatYuan(sku.price_fen)}</span>
-              </button>
-            );
-          })}
+          {!(skus.length === 1 && !(skus[0].name || '').trim()) &&
+            skus.map((sku) => {
+              const active = selectedSku?.id === sku.id;
+              const soldOut = sku.stock <= 0;
+              const skuLabel = (sku.name || '').trim() || '默认';
+              return (
+                <button
+                  key={sku.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSkuId(sku.id);
+                    if (!isExpanded && !soldOut) {
+                      onToggleExpand();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[12.5px] transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: active ? 'var(--ui-primary)' : 'var(--ui-bg-subtle)',
+                    color: active
+                      ? 'var(--ui-fg-on-primary)'
+                      : soldOut
+                      ? 'var(--ui-fg-faint)'
+                      : 'var(--ui-fg-secondary)',
+                    border: active
+                      ? '1px solid var(--ui-primary)'
+                      : '1px solid var(--ui-border)',
+                    opacity: soldOut && !active ? 0.65 : 1,
+                  }}
+                >
+                  <span>{skuLabel}</span>
+                  <span className="ui-tabular opacity-85">{formatYuan(sku.price_fen)}</span>
+                </button>
+              );
+            })}
         </div>
 
         {/* Right: price, stock & direct-buy toggle */}
@@ -855,35 +857,38 @@ export const HomePage: React.FC = () => {
                     {product.summary || '支付完成后立即自动发货，支持订单密码随时查单。'}
                   </p>
 
-                  {/* Direct SKU preview chips */}
-                  {skus.length > 0 && (
-                    <div className="mt-3.5 mb-4 flex flex-wrap gap-1.5">
-                      {skus.slice(0, 3).map((sku) => (
-                        <span
-                          key={sku.id}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] text-[12px]"
-                          style={{
-                            backgroundColor: 'var(--ui-bg-subtle)',
-                            color:
-                              sku.stock > 0 ? 'var(--ui-fg-secondary)' : 'var(--ui-fg-faint)',
-                          }}
-                        >
-                          <span className="truncate max-w-[110px]">{sku.name}</span>
-                        </span>
-                      ))}
-                      {skus.length > 3 && (
-                        <span
-                          className="inline-flex items-center px-2 py-0.5 rounded-[8px] text-[12px] ui-tabular"
-                          style={{
-                            backgroundColor: 'var(--ui-bg-subtle)',
-                            color: 'var(--ui-fg-muted)',
-                          }}
-                        >
-                          +{skus.length - 3}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  {/* Direct SKU preview chips (hidden when single SKU has empty name) */}
+                  {skus.length > 0 &&
+                    !(skus.length === 1 && !(skus[0].name || '').trim()) && (
+                      <div className="mt-3.5 mb-4 flex flex-wrap gap-1.5">
+                        {skus.slice(0, 3).map((sku) => (
+                          <span
+                            key={sku.id}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] text-[12px]"
+                            style={{
+                              backgroundColor: 'var(--ui-bg-subtle)',
+                              color:
+                                sku.stock > 0 ? 'var(--ui-fg-secondary)' : 'var(--ui-fg-faint)',
+                            }}
+                          >
+                            <span className="truncate max-w-[110px]">
+                              {(sku.name || '').trim() || '默认'}
+                            </span>
+                          </span>
+                        ))}
+                        {skus.length > 3 && (
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded-[8px] text-[12px] ui-tabular"
+                            style={{
+                              backgroundColor: 'var(--ui-bg-subtle)',
+                              color: 'var(--ui-fg-muted)',
+                            }}
+                          >
+                            +{skus.length - 3}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                   {/* Price & Stock Footer */}
                   <div

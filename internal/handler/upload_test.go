@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -223,5 +224,114 @@ func TestAdminImageUploadAndProductCoverImagePersistence(t *testing.T) {
 	}
 	if !strings.Contains(pubRec.Body.String(), uploadResp.Data.URL) {
 		t.Fatalf("expected public product response to contain cover_image %q, got %s", uploadResp.Data.URL, pubRec.Body.String())
+	}
+}
+
+func TestEmptySKUNameCreateUpdateAndOrder(t *testing.T) {
+	cfg, _, router, cookies, csrf := setupUploadTestEnv(t)
+	cfg.EnableMockPay = true
+
+	// 1. Create SKU with empty name
+	createSKUBody := bytes.NewBufferString(`{"name":"","price_fen":990,"max_per_order":5,"low_stock_threshold":2,"is_active":true}`)
+	createSKUReq := httptest.NewRequest(http.MethodPost, "/api/v1/admin/products/1/skus", createSKUBody)
+	createSKUReq.Header.Set("Content-Type", "application/json")
+	createSKUReq.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		createSKUReq.AddCookie(ck)
+	}
+	createSKURec := httptest.NewRecorder()
+	router.ServeHTTP(createSKURec, createSKUReq)
+	if createSKURec.Code != http.StatusOK {
+		t.Fatalf("CreateSKU with empty name failed: status=%d body=%s", createSKURec.Code, createSKURec.Body.String())
+	}
+
+	var skuResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			ID   int64  `json:"id"`
+			Name string `json:"name"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(createSKURec.Body.Bytes(), &skuResp); err != nil || !skuResp.Success || skuResp.Data.ID <= 0 || skuResp.Data.Name != "" {
+		t.Fatalf("unexpected CreateSKU response: %+v err=%v", skuResp, err)
+	}
+
+	// 2. Update SKU with whitespace-only name -> trims to ""
+	updPayload, _ := json.Marshal(map[string]any{
+		"name":                "   ",
+		"price_fen":           1200,
+		"max_per_order":       5,
+		"low_stock_threshold": 2,
+		"is_active":           true,
+	})
+	updURL := "/api/v1/admin/skus/" + strconv.FormatInt(skuResp.Data.ID, 10)
+	updSKUReq := httptest.NewRequest(http.MethodPut, updURL, bytes.NewReader(updPayload))
+	updSKUReq.Header.Set("Content-Type", "application/json")
+	updSKUReq.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		updSKUReq.AddCookie(ck)
+	}
+	updSKURec := httptest.NewRecorder()
+	router.ServeHTTP(updSKURec, updSKUReq)
+	if updSKURec.Code != http.StatusOK {
+		t.Fatalf("UpdateSKU with blank name failed: status=%d body=%s", updSKURec.Code, updSKURec.Body.String())
+	}
+
+	// 3. Import a card key for the blank-name SKU
+	impPayload, _ := json.Marshal(map[string]any{
+		"sku_id":     skuResp.Data.ID,
+		"raw_text":   "BLANK-SKU-CARD-0001\n",
+		"batch_note": "blank-sku-test",
+	})
+	impReq := httptest.NewRequest(http.MethodPost, "/api/v1/admin/cards/import", bytes.NewReader(impPayload))
+	impReq.Header.Set("Content-Type", "application/json")
+	impReq.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		impReq.AddCookie(ck)
+	}
+	impRec := httptest.NewRecorder()
+	router.ServeHTTP(impRec, impReq)
+	if impRec.Code != http.StatusOK {
+		t.Fatalf("ImportCards failed: status=%d body=%s", impRec.Code, impRec.Body.String())
+	}
+
+	// 4. Place an order on the blank-name SKU and pay via mock
+	ordPayload, _ := json.Marshal(map[string]any{
+		"sku_id":         skuResp.Data.ID,
+		"quantity":       1,
+		"buyer_email":    "blank@example.com",
+		"query_password": "pass1234",
+		"pay_channel":    "mock",
+	})
+	ordReq := httptest.NewRequest(http.MethodPost, "/api/v1/orders", bytes.NewReader(ordPayload))
+	ordReq.Header.Set("Content-Type", "application/json")
+	ordRec := httptest.NewRecorder()
+	router.ServeHTTP(ordRec, ordReq)
+	if ordRec.Code != http.StatusOK {
+		t.Fatalf("CreateOrder on blank-name SKU failed: status=%d body=%s", ordRec.Code, ordRec.Body.String())
+	}
+
+	var ordResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			OrderNo       string `json:"order_no"`
+			DeliveryToken string `json:"delivery_token"`
+			SKUName       string `json:"sku_name"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(ordRec.Body.Bytes(), &ordResp); err != nil || !ordResp.Success || ordResp.Data.SKUName != "" {
+		t.Fatalf("unexpected CreateOrder response: %+v err=%v", ordResp, err)
+	}
+
+	payPayload, _ := json.Marshal(map[string]any{
+		"order_no": ordResp.Data.OrderNo,
+		"token":    ordResp.Data.DeliveryToken,
+	})
+	payReq := httptest.NewRequest(http.MethodPost, "/api/v1/payments/mock/pay", bytes.NewReader(payPayload))
+	payReq.Header.Set("Content-Type", "application/json")
+	payRec := httptest.NewRecorder()
+	router.ServeHTTP(payRec, payReq)
+	if payRec.Code != http.StatusOK || !strings.Contains(payRec.Body.String(), "BLANK-SKU-CARD-0001") {
+		t.Fatalf("MockPay on blank-name SKU failed: status=%d body=%s", payRec.Code, payRec.Body.String())
 	}
 }

@@ -174,7 +174,10 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 
 	notifyURL := fmt.Sprintf("%s/api/v1/payments/notify/%s", s.cfg.BaseURL, providerName)
 	returnURL := fmt.Sprintf("%s/api/v1/payments/return/%s", s.cfg.BaseURL, providerName)
-	subject := fmt.Sprintf("%s - %s x%d", prod.Name, sku.Name, input.Quantity)
+	subject := fmt.Sprintf("%s x%d", prod.Name, input.Quantity)
+	if strings.TrimSpace(sku.Name) != "" {
+		subject = fmt.Sprintf("%s - %s x%d", prod.Name, sku.Name, input.Quantity)
+	}
 
 	payRes, err := provider.CreatePayment(ctx, payment.CreatePaymentRequest{
 		OrderNo:    orderNo,

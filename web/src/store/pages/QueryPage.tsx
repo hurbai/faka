@@ -370,7 +370,9 @@ export const QueryPage: React.FC = () => {
                         className="text-[14px] font-normal"
                         style={{ color: 'var(--ui-fg-secondary)' }}
                       >
-                        · {item.sku_name} × {item.quantity}
+                        {item.sku_name?.trim()
+                          ? `· ${item.sku_name.trim()} × ${item.quantity}`
+                          : `× ${item.quantity}`}
                       </span>
                     </h2>
 

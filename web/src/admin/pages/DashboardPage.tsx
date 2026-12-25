@@ -188,10 +188,14 @@ export const DashboardPage: React.FC = () => {
                       <span className="font-medium" style={{ color: 'var(--ui-fg)' }}>
                         {sku.product_name}
                       </span>
-                      <span className="mx-1.5" style={{ color: 'var(--ui-fg-faint)' }}>
-                        ·
-                      </span>
-                      <span style={{ color: 'var(--ui-fg-secondary)' }}>{sku.sku_name}</span>
+                      {sku.sku_name && (
+                        <>
+                          <span className="mx-1.5" style={{ color: 'var(--ui-fg-faint)' }}>
+                            ·
+                          </span>
+                          <span style={{ color: 'var(--ui-fg-secondary)' }}>{sku.sku_name}</span>
+                        </>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <StatusBadge
@@ -286,7 +290,7 @@ export const DashboardPage: React.FC = () => {
                           {order.product_name}
                         </div>
                         <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                          {order.sku_name} × {order.quantity}
+                          {order.sku_name ? `${order.sku_name} × ${order.quantity}` : `× ${order.quantity}`}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>

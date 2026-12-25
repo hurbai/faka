@@ -257,7 +257,7 @@ export const OrdersPage: React.FC = () => {
                             {order.product_name}
                           </div>
                           <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                            {order.sku_name} × {order.quantity}
+                            {order.sku_name ? `${order.sku_name} × ${order.quantity}` : `× ${order.quantity}`}
                           </div>
                         </td>
                         <td className="py-3.5 px-4" style={{ color: 'var(--ui-fg-secondary)' }}>
@@ -349,7 +349,7 @@ export const OrdersPage: React.FC = () => {
         title={deliverTarget ? `手动补单 · ${deliverTarget.order_no}` : '手动补单'}
         description={
           deliverTarget
-            ? `确认为订单 ${deliverTarget.order_no}（${deliverTarget.product_name} · ${deliverTarget.sku_name} × ${deliverTarget.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`
+            ? `确认为订单 ${deliverTarget.order_no}（${deliverTarget.product_name}${deliverTarget.sku_name ? ` · ${deliverTarget.sku_name}` : ''} × ${deliverTarget.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`
             : undefined
         }
         confirmLabel="确认补单发货"
@@ -405,7 +405,7 @@ export const OrdersPage: React.FC = () => {
                     label="手动补单发货"
                     confirmLabel="确认补单发货"
                     title={`手动补单 · ${selectedOrder.order_no}`}
-                    description={`确认为订单 ${selectedOrder.order_no}（${selectedOrder.product_name} · ${selectedOrder.sku_name} × ${selectedOrder.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`}
+                    description={`确认为订单 ${selectedOrder.order_no}（${selectedOrder.product_name}${selectedOrder.sku_name ? ` · ${selectedOrder.sku_name}` : ''} × ${selectedOrder.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`}
                     danger={false}
                     variant="primary"
                     className="h-[38px] px-4 text-[13.5px]"
@@ -430,7 +430,12 @@ export const OrdersPage: React.FC = () => {
                 })(),
               },
               { k: '商品名称', v: selectedOrder.product_name },
-              { k: '购买规格', v: `${selectedOrder.sku_name} × ${selectedOrder.quantity}` },
+              {
+                k: '购买规格',
+                v: selectedOrder.sku_name
+                  ? `${selectedOrder.sku_name} × ${selectedOrder.quantity}`
+                  : `默认规格 × ${selectedOrder.quantity}`,
+              },
               { k: '单价 / 总价', v: `${formatYuan(selectedOrder.unit_price_fen)} / ${formatYuan(selectedOrder.total_amount_fen)}` },
               { k: '买家邮箱', v: selectedOrder.buyer_email },
               {

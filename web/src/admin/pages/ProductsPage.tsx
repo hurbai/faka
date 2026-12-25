@@ -455,10 +455,6 @@ export const ProductsPage: React.FC = () => {
 
   const handleSaveSku = async () => {
     if (!editingProd) return;
-    if (!skuForm.name.trim()) {
-      showToast('请填写规格名称', 'error');
-      return;
-    }
     const priceFen = yuanInputToFen(skuForm.price_yuan);
     if (priceFen <= 0) {
       showToast('售价必须大于 0 元', 'error');
@@ -1187,7 +1183,7 @@ export const ProductsPage: React.FC = () => {
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[13.5px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
-                        {editingSku ? `编辑规格 · ${editingSku.name}` : '添加新规格'}
+                        {editingSku ? `编辑规格 · ${editingSku.name || '默认规格'}` : '添加新规格'}
                       </span>
                       <button
                         type="button"
@@ -1205,14 +1201,14 @@ export const ProductsPage: React.FC = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="sm:col-span-1">
                         <label className="block text-[12px] font-medium mb-1" style={{ color: 'var(--ui-fg-secondary)' }}>
-                          规格名称 *
+                          规格名称（可选）
                         </label>
                         <input
                           type="text"
                           value={skuForm.name}
                           onChange={(e) => setSkuForm({ ...skuForm, name: e.target.value })}
                           className="ui-input w-full h-[36px] px-3 text-[13px]"
-                          placeholder="如：月卡 30 天"
+                          placeholder="留空表示默认单规格"
                         />
                       </div>
                       <div>
@@ -1356,7 +1352,13 @@ export const ProductsPage: React.FC = () => {
                             return (
                               <tr key={sku.id} className="text-[13px]" style={{ borderColor: 'var(--ui-border)' }}>
                                 <td className="py-2.5 px-3.5 font-medium" style={{ color: 'var(--ui-fg)' }}>
-                                  <div>{sku.name}</div>
+                                  {sku.name.trim() ? (
+                                    <div>{sku.name}</div>
+                                  ) : (
+                                    <div className="font-normal" style={{ color: 'var(--ui-fg-muted)' }}>
+                                      默认规格
+                                    </div>
+                                  )}
                                   <div className="text-[11.5px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
                                     限购 {sku.max_per_order} 件
                                   </div>
@@ -1420,7 +1422,7 @@ export const ProductsPage: React.FC = () => {
                                     <ConfirmTextButton
                                       label="删除"
                                       confirmLabel="确认删除"
-                                      title={`删除规格「${sku.name}」`}
+                                      title={`删除规格「${sku.name || '默认规格'}」`}
                                       description="删除后买家将无法购买此规格，且该操作不可撤销。若该规格下仍有未售卡密，请先妥善处理。"
                                       onConfirm={() => handleDeleteSku(sku.id)}
                                     />

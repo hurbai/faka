@@ -405,9 +405,13 @@ export const OrderPage: React.FC = () => {
           }}
         >
           <div>
-            <span style={{ color: 'var(--ui-fg-muted)' }}>商品与规格：</span>
+            <span style={{ color: 'var(--ui-fg-muted)' }}>
+              {order.sku_name?.trim() ? '商品与规格：' : '商品名称：'}
+            </span>
             <span className="font-medium" style={{ color: 'var(--ui-fg)' }}>
-              {order.product_name} · {order.sku_name}
+              {order.sku_name?.trim()
+                ? `${order.product_name} · ${order.sku_name.trim()}`
+                : order.product_name}
             </span>
           </div>
           <div className="ui-tabular">

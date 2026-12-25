@@ -398,8 +398,8 @@ func (h *AdminHandler) CreateSKU(c *gin.Context) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
-	if req.Name == "" || req.PriceFen <= 0 {
-		fail(c, http.StatusBadRequest, "规格名称不能为空且价格必须大于 0 分")
+	if req.PriceFen <= 0 {
+		fail(c, http.StatusBadRequest, "价格必须大于 0 分")
 		return
 	}
 	if req.MaxPerOrder <= 0 {
@@ -449,8 +449,8 @@ func (h *AdminHandler) UpdateSKU(c *gin.Context) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
-	if req.Name == "" || req.PriceFen <= 0 {
-		fail(c, http.StatusBadRequest, "规格名称不能为空且价格必须大于 0 分")
+	if req.PriceFen <= 0 {
+		fail(c, http.StatusBadRequest, "价格必须大于 0 分")
 		return
 	}
 	if req.MaxPerOrder <= 0 {
