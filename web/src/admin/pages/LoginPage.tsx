@@ -13,7 +13,6 @@ export const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       return localStorage.getItem('faka_admin_theme') === 'dark';
@@ -44,9 +43,8 @@ export const LoginPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
     if (!username.trim() || !password) {
-      setErrorMsg('请输入管理员账号与密码');
+      showToast('请输入管理员账号与密码', 'error');
       return;
     }
     setSubmitting(true);
@@ -59,7 +57,7 @@ export const LoginPage: React.FC = () => {
       navigate('/admin', { replace: true });
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : '登录失败，请检查账号或密码';
-      setErrorMsg(msg);
+      showToast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -155,19 +153,6 @@ export const LoginPage: React.FC = () => {
                 placeholder="请输入密码"
               />
             </div>
-
-            {errorMsg && (
-              <div
-                className="px-3.5 py-2.5 rounded-[10px] text-[13px]"
-                style={{
-                  backgroundColor: 'var(--ui-danger-subtle)',
-                  color: 'var(--ui-danger)',
-                  border: '1px solid var(--ui-danger-border)',
-                }}
-              >
-                {errorMsg}
-              </div>
-            )}
 
             <button
               type="submit"

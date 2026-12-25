@@ -62,7 +62,6 @@ export const CardsPage: React.FC = () => {
   const [importRawText, setImportRawText] = useState('');
   const [importBatchNote, setImportBatchNote] = useState('');
   const [importing, setImporting] = useState(false);
-  const [lastImportResult, setLastImportResult] = useState<ImportResult | null>(null);
 
   const skuOptions = useMemo(() => {
     const list: Array<{ id: number; label: string; stock: number }> = [];
@@ -147,7 +146,6 @@ export const CardsPage: React.FC = () => {
     setImportSkuId(skuFilter || (skuOptions[0] ? String(skuOptions[0].id) : ''));
     setImportRawText('');
     setImportBatchNote('');
-    setLastImportResult(null);
     setImportOpen(true);
   };
 
@@ -170,9 +168,13 @@ export const CardsPage: React.FC = () => {
           batch_note: importBatchNote.trim(),
         }),
       });
-      setLastImportResult(res);
       setImportRawText('');
-      showToast(`成功入库 ${res.imported} 条卡密`, 'success');
+      setImportOpen(false);
+      const summary =
+        res.duplicates > 0
+          ? `成功入库 ${res.imported} 条，重复跳过 ${res.duplicates} 条`
+          : `成功入库 ${res.imported} 条卡密`;
+      showToast(summary, 'success');
       await Promise.all([loadCards(), loadProducts()]);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '导入卡密失败', 'error');
@@ -614,25 +616,6 @@ export const CardsPage: React.FC = () => {
               placeholder={'CARD-AAAA-BBBB-0001\nCARD-AAAA-BBBB-0002\nCARD-AAAA-BBBB-0003'}
             />
           </div>
-
-          {lastImportResult && (
-            <div
-              className="p-4 rounded-[12px] space-y-1.5 text-[13px]"
-              style={{
-                backgroundColor: 'var(--ui-success-subtle)',
-                color: 'var(--ui-fg)',
-              }}
-            >
-              <div className="font-semibold" style={{ color: 'var(--ui-success)' }}>
-                导入完成
-              </div>
-              <div className="ui-tabular flex flex-wrap gap-4 text-[12.5px]">
-                <span>成功入库：{lastImportResult.imported} 条</span>
-                <span>重复跳过：{lastImportResult.duplicates} 条</span>
-                <span>空行忽略：{lastImportResult.skipped_empty} 行</span>
-              </div>
-            </div>
-          )}
         </div>
       </Modal>
     </div>
