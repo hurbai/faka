@@ -174,25 +174,23 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Filter Pills & Search */}
+      {/* Segmented Category Tabs & Search */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 min-w-0">
+        <div
+          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] border border-[var(--ui-border-strong)] bg-[var(--ui-bg-subtle)] overflow-x-auto max-w-full no-scrollbar self-start"
+          role="tablist"
+          aria-label="商品分类"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={selectedCategoryId === null}
             onClick={() => setSelectedCategoryId(null)}
-            className="h-9 px-3.5 rounded-[10px] text-[13.5px] font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer"
-            style={{
-              backgroundColor:
-                selectedCategoryId === null ? 'var(--ui-primary)' : 'var(--ui-surface)',
-              color:
-                selectedCategoryId === null
-                  ? 'var(--ui-fg-on-primary)'
-                  : 'var(--ui-fg-secondary)',
-              border:
-                selectedCategoryId === null
-                  ? '1px solid var(--ui-primary)'
-                  : '1px solid var(--ui-border-strong)',
-            }}
+            className={`inline-flex items-center gap-1.5 h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+              selectedCategoryId === null
+                ? 'bg-[var(--ui-surface)] text-[var(--ui-fg)] font-medium shadow-[var(--ui-shadow-xs)]'
+                : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
+            }`}
           >
             全部商品
           </button>
@@ -202,19 +200,18 @@ export const HomePage: React.FC = () => {
               <button
                 key={cat.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setSelectedCategoryId(cat.id)}
-                className="h-9 px-3.5 rounded-[10px] text-[13.5px] font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--ui-primary)' : 'var(--ui-surface)',
-                  color: active ? 'var(--ui-fg-on-primary)' : 'var(--ui-fg-secondary)',
-                  border: active
-                    ? '1px solid var(--ui-primary)'
-                    : '1px solid var(--ui-border-strong)',
-                }}
+                className={`inline-flex items-center gap-1.5 h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-[var(--ui-surface)] text-[var(--ui-fg)] font-medium shadow-[var(--ui-shadow-xs)]'
+                    : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
+                }`}
               >
                 <span>{cat.name}</span>
                 {typeof cat.product_count === 'number' && (
-                  <span className="ml-1.5 text-[12px] ui-tabular opacity-75">
+                  <span className="ui-tabular text-[11.5px] opacity-65">
                     {cat.product_count}
                   </span>
                 )}
@@ -233,7 +230,7 @@ export const HomePage: React.FC = () => {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="搜索商品名称或简介…"
-            className="ui-input h-9 w-full pl-9 pr-8 text-[13.5px]"
+            className="ui-input h-[36px] rounded-[8px] w-full pl-9 pr-8 text-[13px]"
             aria-label="搜索商品"
           />
           {searchInput && (
