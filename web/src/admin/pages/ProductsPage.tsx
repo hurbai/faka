@@ -638,7 +638,7 @@ export const ProductsPage: React.FC = () => {
         <button
           type="button"
           onClick={openCreateProduct}
-          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
           style={{
             backgroundColor: 'var(--ui-primary)',
             color: 'var(--ui-fg-on-primary)',
@@ -662,7 +662,7 @@ export const ProductsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={openCreateProduct}
-                  className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
                   style={{
                     backgroundColor: 'var(--ui-primary)',
                     color: 'var(--ui-fg-on-primary)',
@@ -896,7 +896,7 @@ export const ProductsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+              className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
               style={{
                 border: '1px solid var(--ui-border-strong)',
                 backgroundColor: 'var(--ui-surface)',
@@ -1062,7 +1062,7 @@ export const ProductsPage: React.FC = () => {
                       type="button"
                       disabled={uploadingImage}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
                       style={{
                         border: '1px solid var(--ui-border-strong)',
                         backgroundColor: 'var(--ui-surface)',
@@ -1086,7 +1086,7 @@ export const ProductsPage: React.FC = () => {
                         type="button"
                         disabled={uploadingImage}
                         onClick={() => setProdForm((prev) => ({ ...prev, cover_image: '' }))}
-                        className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
                         style={{
                           color: 'var(--ui-danger)',
                           backgroundColor: 'var(--ui-danger-subtle)',
@@ -1117,7 +1117,7 @@ export const ProductsPage: React.FC = () => {
                       key={t.value}
                       type="button"
                       onClick={() => setProdForm({ ...prodForm, cover_tone: t.value })}
-                      className="h-[36px] px-3.5 rounded-[8px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                      className="h-[36px] px-3.5 rounded-[10px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                       style={{
                         backgroundColor: t.varName,
                         color: 'var(--ui-fg)',
@@ -1132,7 +1132,7 @@ export const ProductsPage: React.FC = () => {
                 })}
 
                 <div
-                  className="inline-flex items-center gap-1.5 h-[36px] pl-2 pr-2.5 rounded-[8px] transition-all"
+                  className="inline-flex items-center gap-1.5 h-[36px] pl-2 pr-2.5 rounded-[10px] transition-all"
                   style={{
                     backgroundColor: 'var(--ui-surface)',
                     border: !isPresetTone(prodForm.cover_tone)
@@ -1238,7 +1238,7 @@ export const ProductsPage: React.FC = () => {
                   }}
                   onDragLeave={() => setMdDragging(false)}
                   onDrop={handleMdDrop}
-                  className="ui-input ui-mono w-full !rounded-[8px] px-3 py-2.5 text-[12.5px] leading-relaxed resize-y"
+                  className="ui-input ui-mono w-full px-3 py-2.5 text-[12.5px] leading-relaxed resize-y"
                   style={
                     mdDragging
                       ? {
@@ -1251,7 +1251,7 @@ export const ProductsPage: React.FC = () => {
                 />
               ) : (
                 <div
-                  className="min-h-[148px] max-h-[320px] overflow-y-auto rounded-[8px] px-3.5 py-3 text-[13.5px] leading-relaxed [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-[10px] [&_img]:my-3 [&_img]:border [&_img]:border-[var(--ui-border)] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_h2]:font-semibold [&_h2]:text-[15px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h3]:font-semibold [&_h3]:mt-2.5 [&_h3]:mb-1 [&_p]:my-1.5 [&_code]:font-mono [&_code]:text-[12px] [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-[var(--ui-bg-subtle)]"
+                  className="min-h-[148px] max-h-[320px] overflow-y-auto rounded-[10px] px-3.5 py-3 text-[13.5px] leading-relaxed [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-[10px] [&_img]:my-3 [&_img]:border [&_img]:border-[var(--ui-border)] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_h2]:font-semibold [&_h2]:text-[15px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h3]:font-semibold [&_h3]:mt-2.5 [&_h3]:mb-1 [&_p]:my-1.5 [&_code]:font-mono [&_code]:text-[12px] [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-[var(--ui-bg-subtle)]"
                   style={{
                     backgroundColor: 'var(--ui-surface)',
                     border: '1px solid var(--ui-border-strong)',

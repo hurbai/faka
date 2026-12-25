@@ -280,7 +280,7 @@ export const OrderPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[12px] text-[13.5px] font-medium"
+            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] text-[13.5px] font-medium"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',
@@ -291,7 +291,7 @@ export const OrderPage: React.FC = () => {
           </Link>
           <Link
             to="/query"
-            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[12px] text-[13.5px] font-medium"
+            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] text-[13.5px] font-medium"
             style={{
               backgroundColor: 'var(--ui-bg-subtle)',
               color: 'var(--ui-fg)',
@@ -325,7 +325,7 @@ export const OrderPage: React.FC = () => {
           type="button"
           onClick={() => void fetchStatus(true)}
           disabled={refreshing}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[8px] text-[12.5px] font-medium cursor-pointer"
           style={{
             backgroundColor: 'var(--ui-surface)',
             color: 'var(--ui-fg-secondary)',
@@ -488,7 +488,7 @@ export const OrderPage: React.FC = () => {
                       href={payMeta.pay_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 h-11 px-6 rounded-[12px] text-[14px] font-medium"
+                      className="inline-flex items-center gap-2 h-11 px-6 rounded-[10px] text-[14px] font-medium"
                       style={{
                         backgroundColor: 'var(--ui-primary)',
                         color: 'var(--ui-fg-on-primary)',
@@ -500,7 +500,7 @@ export const OrderPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void fetchStatus(true)}
-                      className="inline-flex items-center gap-1.5 h-11 px-4 rounded-[12px] text-[13.5px] font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-11 px-4 rounded-[10px] text-[13.5px] font-medium cursor-pointer"
                       style={{
                         backgroundColor: 'var(--ui-surface)',
                         color: 'var(--ui-fg)',
@@ -540,7 +540,7 @@ export const OrderPage: React.FC = () => {
                       type="button"
                       onClick={handleMockPay}
                       disabled={mockPaying}
-                      className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-[12px] text-[14px] font-medium cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-[10px] text-[14px] font-medium cursor-pointer disabled:opacity-60"
                       style={{
                         backgroundColor: 'var(--ui-primary)',
                         color: 'var(--ui-fg-on-primary)',
@@ -676,7 +676,7 @@ export const OrderPage: React.FC = () => {
               </div>
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 h-10 px-5 rounded-[12px] text-[13.5px] font-medium"
+                className="inline-flex items-center gap-1.5 h-10 px-5 rounded-[10px] text-[13.5px] font-medium"
                 style={{
                   backgroundColor: 'var(--ui-primary)',
                   color: 'var(--ui-fg-on-primary)',

@@ -262,7 +262,7 @@ export const CardsPage: React.FC = () => {
           <button
             type="button"
             onClick={openImportDrawer}
-            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',
@@ -320,7 +320,7 @@ export const CardsPage: React.FC = () => {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="搜索卡密、订单号、备注或 #ID..."
             aria-label="搜索卡密"
-            className="ui-input w-full h-[36px] !rounded-[8px] pl-8 pr-8 text-[13px]"
+            className="ui-input w-full h-[36px] pl-8 pr-8 text-[13px]"
           />
           {searchInput && (
             <button
@@ -507,7 +507,7 @@ export const CardsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setImportOpen(false)}
-                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                 style={{
                   border: '1px solid var(--ui-border-strong)',
                   backgroundColor: 'var(--ui-surface)',
@@ -520,7 +520,7 @@ export const CardsPage: React.FC = () => {
                 type="button"
                 disabled={importing || !importSkuId || !importRawText.trim()}
                 onClick={handleImport}
-                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
                 style={{
                   backgroundColor:
                     importSkuId && importRawText.trim()

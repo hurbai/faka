@@ -378,7 +378,7 @@ export const AdminLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={handleRefreshPage}
-                className="w-9 h-9 rounded-[8px] flex items-center justify-center transition-all duration-150 cursor-pointer hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center transition-all duration-150 cursor-pointer hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
                 title="刷新当前页"
                 aria-label="刷新当前页"
               >
@@ -390,7 +390,7 @@ export const AdminLayout: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsDark((d) => !d)}
-                className="w-9 h-9 rounded-[8px] flex items-center justify-center transition-all duration-150 cursor-pointer hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center transition-all duration-150 cursor-pointer hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
                 title={isDark ? '切换浅色模式' : '切换深色模式'}
                 aria-label={isDark ? '切换浅色模式' : '切换深色模式'}
               >
@@ -404,7 +404,7 @@ export const AdminLayout: React.FC = () => {
                 href="/"
                 target="_blank"
                 rel="noreferrer"
-                className="w-9 h-9 rounded-[8px] flex items-center justify-center transition-all duration-150 hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
+                className="w-9 h-9 rounded-[10px] flex items-center justify-center transition-all duration-150 hover:bg-[var(--ui-sidebar-hover)] active:scale-[0.96] text-[var(--ui-fg-secondary)] hover:text-[var(--ui-fg)]"
                 title="打开前台商城"
                 aria-label="打开前台商城"
               >

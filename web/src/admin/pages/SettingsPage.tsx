@@ -454,7 +454,7 @@ export const SettingsPage: React.FC = () => {
                     type="text"
                     value={settings.site_name}
                     onChange={(e) => setSettings({ ...settings, site_name: e.target.value })}
-                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                     placeholder="大灰发卡"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -480,7 +480,7 @@ export const SettingsPage: React.FC = () => {
                     type="text"
                     value={settings.site_subtitle}
                     onChange={(e) => setSettings({ ...settings, site_subtitle: e.target.value })}
-                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                     placeholder="轻量、高安全自动发卡平台"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -506,7 +506,7 @@ export const SettingsPage: React.FC = () => {
                     rows={3}
                     value={settings.announcement}
                     onChange={(e) => setSettings({ ...settings, announcement: e.target.value })}
-                    className="ui-input w-full !rounded-[8px] px-3 py-2 text-[13px] resize-y"
+                    className="ui-input w-full !rounded-[10px] px-3 py-2 text-[13px] resize-y"
                     placeholder="全天 24 小时自动发卡，支付成功后自动展示卡密。"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -532,7 +532,7 @@ export const SettingsPage: React.FC = () => {
                     type="text"
                     value={settings.contact_info}
                     onChange={(e) => setSettings({ ...settings, contact_info: e.target.value })}
-                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                     placeholder="support@example.com / Telegram @..."
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -558,7 +558,7 @@ export const SettingsPage: React.FC = () => {
                     type="text"
                     value={settings.seo_keywords}
                     onChange={(e) => setSettings({ ...settings, seo_keywords: e.target.value })}
-                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                     placeholder="例如：自动发卡,数字商品,激活码商城（用英文逗号分隔）"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -744,7 +744,7 @@ export const SettingsPage: React.FC = () => {
                     type="text"
                     value={emailForm.host}
                     onChange={(e) => setEmailForm({ ...emailForm, host: e.target.value })}
-                    className="ui-input ui-mono w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    className="ui-input ui-mono w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                     placeholder="smtp.qq.com / smtp.exmail.qq.com / smtp.gmail.com"
                   />
                 </div>
@@ -771,7 +771,7 @@ export const SettingsPage: React.FC = () => {
                     onChange={(e) =>
                       setEmailForm({ ...emailForm, port: Number(e.target.value) || 465 })
                     }
-                    className="ui-input ui-mono ui-tabular w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    className="ui-input ui-mono ui-tabular w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                     placeholder="465"
                   />
                   <Select
@@ -813,7 +813,7 @@ export const SettingsPage: React.FC = () => {
                   autoComplete="off"
                   value={emailForm.username}
                   onChange={(e) => setEmailForm({ ...emailForm, username: e.target.value })}
-                  className="ui-input ui-mono w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  className="ui-input ui-mono w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                   placeholder="noreply@example.com"
                 />
               </div>
@@ -846,7 +846,7 @@ export const SettingsPage: React.FC = () => {
                   autoComplete="new-password"
                   value={emailForm.password}
                   onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })}
-                  className="ui-input ui-mono w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  className="ui-input ui-mono w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                   placeholder={
                     hasEmailPassword
                       ? '已加密保存，留空则保持不变'
@@ -871,7 +871,7 @@ export const SettingsPage: React.FC = () => {
                   type="text"
                   value={emailForm.from_name}
                   onChange={(e) => setEmailForm({ ...emailForm, from_name: e.target.value })}
-                  className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                   placeholder="选填，留空默认使用站点名称"
                 />
               </div>
@@ -892,7 +892,7 @@ export const SettingsPage: React.FC = () => {
                   type="email"
                   value={emailForm.from_email}
                   onChange={(e) => setEmailForm({ ...emailForm, from_email: e.target.value })}
-                  className="ui-input ui-mono w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  className="ui-input ui-mono w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                   placeholder="选填，留空默认与发信账号一致"
                 />
               </div>
@@ -915,14 +915,14 @@ export const SettingsPage: React.FC = () => {
                       type="email"
                       value={testEmailTo}
                       onChange={(e) => setTestEmailTo(e.target.value)}
-                      className="ui-input ui-mono flex-1 min-w-[200px] h-[36px] !rounded-[8px] px-3 text-[13px]"
+                      className="ui-input ui-mono flex-1 min-w-[200px] h-[36px] !rounded-[10px] px-3 text-[13px]"
                       placeholder="输入接收测试邮件的邮箱"
                     />
                     <button
                       type="button"
                       disabled={sendingTestEmail}
                       onClick={handleSendTestEmail}
-                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium shrink-0 transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium shrink-0 transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
                       style={{
                         border: '1px solid var(--ui-border-strong)',
                         backgroundColor: 'var(--ui-surface)',
@@ -993,7 +993,7 @@ export const SettingsPage: React.FC = () => {
                   autoComplete="current-password"
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
-                  className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                   placeholder="输入当前密码"
                 />
               </div>
@@ -1016,7 +1016,7 @@ export const SettingsPage: React.FC = () => {
                     autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                     placeholder="输入新密码（至少 8 位）"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -1042,7 +1042,7 @@ export const SettingsPage: React.FC = () => {
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  className="ui-input w-full h-[36px] !rounded-[10px] px-3 text-[13px]"
                   placeholder="再次输入新密码"
                 />
               </div>
@@ -1073,7 +1073,7 @@ export const SettingsPage: React.FC = () => {
               type="button"
               disabled={downloadingBackup}
               onClick={handleDownloadBackup}
-              className="inline-flex items-center justify-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium shrink-0 transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium shrink-0 transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
               style={{
                 backgroundColor: 'var(--ui-primary)',
                 color: 'var(--ui-fg-on-primary)',

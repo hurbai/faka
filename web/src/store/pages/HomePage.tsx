@@ -172,7 +172,7 @@ export const HomePage: React.FC = () => {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="搜索商品名称或简介…"
-            className="ui-input h-[36px] rounded-[8px] w-full pl-9 pr-8 text-[13px]"
+            className="ui-input h-[36px] rounded-[10px] w-full pl-9 pr-8 text-[13px]"
             aria-label="搜索商品"
           />
           {searchInput && (

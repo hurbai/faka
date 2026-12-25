@@ -79,7 +79,7 @@ export const DashboardPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <Link
             to="/admin/cards"
-            className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-opacity hover:opacity-90"
+            className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-opacity hover:opacity-90"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',

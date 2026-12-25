@@ -46,10 +46,10 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const sizeClass =
     size === 'sm'
-      ? 'h-[30px] px-2.5 text-[12px]'
+      ? 'h-[30px] px-2.5 text-[12px] rounded-[8px]'
       : size === 'lg'
-        ? 'h-[40px] px-5 text-[14px]'
-        : 'h-[36px] px-3.5 text-[13px]';
+        ? 'h-[40px] px-5 text-[14px] rounded-[10px]'
+        : 'h-[36px] px-3.5 text-[13px] rounded-[10px]';
 
   const variantStyle: React.CSSProperties =
     variant === 'primary'
@@ -77,7 +77,7 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] font-medium transition-all duration-150 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 font-medium transition-all duration-150 hover:opacity-90 active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass} ${className}`}
       style={{ ...variantStyle, ...style }}
       {...rest}
     />
@@ -363,7 +363,7 @@ export const Select: React.FC<SelectProps> = ({
         <div className={`relative inline-block ${className}`}>
           <ListboxButton
             aria-label={ariaLabel}
-            className={`w-full inline-flex items-center justify-between gap-2 rounded-[8px] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none ${sizeClasses}`}
+            className={`w-full inline-flex items-center justify-between gap-2 rounded-[10px] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none ${sizeClasses}`}
             style={{
               backgroundColor: 'var(--ui-surface)',
               border: `1px solid ${open ? 'var(--ui-focus-border)' : 'var(--ui-border-strong)'}`,
@@ -489,7 +489,7 @@ export const SaveButton: React.FC<SaveButtonProps> = ({
     type={type}
     onClick={onClick}
     disabled={!dirty || saving}
-    className={`inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed ${className}`}
+    className={`inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed ${className}`}
     style={{
       backgroundColor: dirty ? 'var(--ui-primary)' : 'var(--ui-disabled-bg)',
       color: dirty ? 'var(--ui-fg-on-primary)' : 'var(--ui-disabled-fg)',
@@ -569,7 +569,7 @@ export const Modal: React.FC<ModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-[8px] flex items-center justify-center transition-colors shrink-0 cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+              className="w-8 h-8 rounded-[10px] flex items-center justify-center transition-colors shrink-0 cursor-pointer hover:bg-[var(--ui-surface-hover)]"
               style={{ color: 'var(--ui-fg-muted)' }}
               aria-label="关闭弹窗"
             >
@@ -711,7 +711,7 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
 
   const btnSizeClass =
     size === 'md'
-      ? 'h-[36px] px-3.5 text-[13px] rounded-[8px]'
+      ? 'h-[36px] px-3.5 text-[13px] rounded-[10px]'
       : 'h-[30px] px-2.5 text-[12px] rounded-[8px]';
 
   const triggerButton =
@@ -918,7 +918,7 @@ export const Pagination: React.FC<PaginationProps> = ({ page, pageSize, total, o
           onClick={() => onPageChange(page - 1)}
           aria-label="上一页"
           title="上一页"
-          className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[8px] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--ui-surface-hover)]"
+          className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[10px] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--ui-surface-hover)]"
           style={{
             border: '1px solid var(--ui-border-strong)',
             color: 'var(--ui-fg)',
@@ -933,7 +933,7 @@ export const Pagination: React.FC<PaginationProps> = ({ page, pageSize, total, o
           onClick={() => onPageChange(page + 1)}
           aria-label="下一页"
           title="下一页"
-          className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[8px] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--ui-surface-hover)]"
+          className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[10px] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--ui-surface-hover)]"
           style={{
             border: '1px solid var(--ui-border-strong)',
             color: 'var(--ui-fg)',

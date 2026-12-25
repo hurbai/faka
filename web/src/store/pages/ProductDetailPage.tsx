@@ -366,7 +366,7 @@ export const ProductDetailPage: React.FC = () => {
         </h1>
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[12px] text-[13.5px] font-medium"
+          className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] text-[13.5px] font-medium"
           style={{
             backgroundColor: 'var(--ui-primary)',
             color: 'var(--ui-fg-on-primary)',
@@ -479,7 +479,7 @@ export const ProductDetailPage: React.FC = () => {
                         key={sku.id}
                         type="button"
                         onClick={() => handleSelectSku(sku)}
-                        className="text-left p-3 rounded-[12px] transition-colors duration-150 cursor-pointer"
+                        className="text-left p-3 rounded-[10px] transition-colors duration-150 cursor-pointer"
                         style={{
                           backgroundColor: active
                             ? 'var(--ui-bg-subtle)'
@@ -657,7 +657,7 @@ export const ProductDetailPage: React.FC = () => {
             </label>
             {channels.length === 0 ? (
               <div
-                className="rounded-[12px] p-3.5 text-[13px]"
+                className="rounded-[10px] p-3.5 text-[13px]"
                 style={{
                   backgroundColor: 'var(--ui-bg-subtle)',
                   border: '1px solid var(--ui-border)',
@@ -675,7 +675,7 @@ export const ProductDetailPage: React.FC = () => {
                       key={ch.code}
                       type="button"
                       onClick={() => setPayChannel(ch.code)}
-                      className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[12px] text-left transition-colors duration-150 cursor-pointer"
+                      className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] text-left transition-colors duration-150 cursor-pointer"
                       style={{
                         backgroundColor: active
                           ? 'var(--ui-bg-subtle)'
@@ -752,7 +752,7 @@ export const ProductDetailPage: React.FC = () => {
             <button
               type="submit"
               disabled={!canSubmit}
-              className="w-full h-11 rounded-[12px] text-[14.5px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="w-full h-11 rounded-[10px] text-[14.5px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
               style={{
                 backgroundColor: canSubmit
                   ? 'var(--ui-primary)'

@@ -149,7 +149,7 @@ export const OrdersPage: React.FC = () => {
           </div>
           <button
             type="submit"
-            className="h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium shrink-0 cursor-pointer"
+            className="h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium shrink-0 cursor-pointer"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',
@@ -181,7 +181,7 @@ export const OrdersPage: React.FC = () => {
                       setQuery('');
                       setPage(1);
                     }}
-                    className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                    className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                     style={{
                       border: '1px solid var(--ui-border-strong)',
                       color: 'var(--ui-fg)',
@@ -371,7 +371,7 @@ export const OrdersPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                  className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                   style={{
                     border: '1px solid var(--ui-border-strong)',
                     backgroundColor: 'var(--ui-surface)',

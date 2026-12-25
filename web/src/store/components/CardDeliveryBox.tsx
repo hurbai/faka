@@ -130,7 +130,7 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo
             <button
               type="button"
               onClick={() => handleCopySingle(card, idx)}
-              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[10px] text-[12px] font-medium shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[8px] text-[12px] font-medium shrink-0 transition-colors cursor-pointer"
               style={{
                 backgroundColor: 'var(--ui-bg-subtle)',
                 color: copiedIndex === idx ? 'var(--ui-success)' : 'var(--ui-fg-secondary)',

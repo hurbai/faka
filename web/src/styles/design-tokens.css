@@ -202,7 +202,7 @@ body {
   background-color: var(--ui-surface);
   border: 1px solid var(--ui-border-strong);
   color: var(--ui-fg);
-  border-radius: 8px;
+  border-radius: 10px;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 

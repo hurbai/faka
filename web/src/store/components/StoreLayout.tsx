@@ -115,7 +115,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={toggleColorMode}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-[10px] transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--ui-surface)',
                   color: 'var(--ui-fg-secondary)',

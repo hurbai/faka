@@ -433,7 +433,7 @@ export const PaymentsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveProvider(null)}
-                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
                 style={{
                   border: '1px solid var(--ui-border-strong)',
                   backgroundColor: 'var(--ui-surface)',
@@ -649,7 +649,7 @@ export const PaymentsPage: React.FC = () => {
                       key={ch.id}
                       type="button"
                       onClick={() => toggleEpayChannel(ch.id)}
-                      className="h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer transition-colors"
+                      className="h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors"
                       style={{
                         backgroundColor: checked ? 'var(--ui-accent-wash)' : 'var(--ui-bg-subtle)',
                         color: checked ? 'var(--ui-accent-fg)' : 'var(--ui-fg-secondary)',

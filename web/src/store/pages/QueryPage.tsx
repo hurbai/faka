@@ -361,7 +361,7 @@ export const QueryPage: React.FC = () => {
             <button
               type="submit"
               disabled={!canSubmit}
-              className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-[12px] text-[14px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-[10px] text-[14px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
               style={{
                 backgroundColor: canSubmit ? 'var(--ui-primary)' : 'var(--ui-disabled-bg)',
                 color: canSubmit ? 'var(--ui-fg-on-primary)' : 'var(--ui-disabled-fg)',
@@ -406,7 +406,7 @@ export const QueryPage: React.FC = () => {
             <button
               type="button"
               onClick={handleClearRecent}
-              className="h-8 px-3 rounded-[10px] text-[12.5px] shrink-0 cursor-pointer"
+              className="h-8 px-3 rounded-[8px] text-[12.5px] shrink-0 cursor-pointer"
               style={{
                 color: 'var(--ui-fg-muted)',
                 backgroundColor: 'var(--ui-bg-subtle)',
@@ -452,7 +452,7 @@ export const QueryPage: React.FC = () => {
                         type="button"
                         disabled={loadingOrderNo === rec.order_no}
                         onClick={() => void handleQuickView(rec)}
-                        className="h-8 px-3 rounded-[10px] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                        className="h-8 px-3 rounded-[8px] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                         style={{
                           backgroundColor: 'var(--ui-primary)',
                           color: 'var(--ui-fg-on-primary)',
@@ -467,7 +467,7 @@ export const QueryPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleFillRecent(rec)}
-                        className="h-8 px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+                        className="h-8 px-3 rounded-[8px] text-[12.5px] font-medium cursor-pointer"
                         style={{
                           backgroundColor: 'var(--ui-primary)',
                           color: 'var(--ui-fg-on-primary)',
@@ -479,7 +479,7 @@ export const QueryPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleRemoveRecent(rec.order_no)}
-                      className="w-8 h-8 rounded-[10px] inline-flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer"
                       style={{
                         color: 'var(--ui-fg-muted)',
                         backgroundColor: 'var(--ui-bg-subtle)',

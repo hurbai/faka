@@ -194,7 +194,7 @@ export const CategoriesPage: React.FC = () => {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[8px] text-[13px] font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
           style={{
             backgroundColor: 'var(--ui-primary)',
             color: 'var(--ui-fg-on-primary)',
@@ -217,7 +217,7 @@ export const CategoriesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openCreate}
-                className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
                 style={{
                   backgroundColor: 'var(--ui-primary)',
                   color: 'var(--ui-fg-on-primary)',
@@ -377,7 +377,7 @@ export const CategoriesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+              className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
               style={{
                 border: '1px solid var(--ui-border-strong)',
                 backgroundColor: 'var(--ui-surface)',
