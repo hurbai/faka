@@ -144,7 +144,25 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 		t.Fatalf("PUT /api/v1/admin/settings failed: %d %s", updRec.Code, updRec.Body.String())
 	}
 
-	// 1. Product page /product/cloud-notes-pro
+	// 1. Homepage / must contain SSR semantic body with h1, product links, summary, and price
+	hRec := httptest.NewRecorder()
+	router.ServeHTTP(hRec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if hRec.Code != http.StatusOK {
+		t.Fatalf("/ status=%d", hRec.Code)
+	}
+	hHTML := hRec.Body.String()
+	for _, want := range []string{
+		"<h1>大灰发卡</h1>",
+		`<a href="/query">订单查询</a>`,
+		`<a href="/product/cloud-notes-pro">云端笔记专业版</a>`,
+		"¥15.00",
+	} {
+		if !strings.Contains(hHTML, want) {
+			t.Fatalf("homepage HTML missing %q\ngot: %s", want, hHTML)
+		}
+	}
+
+	// 2. Product page /product/cloud-notes-pro (head meta + JSON-LD + semantic SSR body)
 	pRec := httptest.NewRecorder()
 	router.ServeHTTP(pRec, httptest.NewRequest(http.MethodGet, "/product/cloud-notes-pro", nil))
 	if pRec.Code != http.StatusOK {
@@ -160,13 +178,16 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 		`<script type="application/ld+json">`,
 		`"priceCurrency":"CNY"`,
 		`"https://schema.org/InStock"`,
+		"<h1>云端笔记专业版</h1>",
+		"月卡 30 天 — ¥15.00 (有货)",
+		"使用说明",
 	} {
 		if !strings.Contains(pHTML, want) {
 			t.Fatalf("product HTML missing %q\ngot: %s", want, pHTML)
 		}
 	}
 
-	// 2. /admin and /order/FK123 must include noindex, nofollow
+	// 3. /admin and /order/FK123 must include noindex, nofollow and keep #root empty
 	for _, privatePath := range []string{"/admin", "/admin/orders", "/order/FK202612250001"} {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, privatePath, nil))
@@ -175,6 +196,9 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 		}
 		if !strings.Contains(rec.Body.String(), `<meta name="robots" content="noindex, nofollow" />`) {
 			t.Fatalf("%s missing noindex meta tag: %s", privatePath, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), `<div id="root"></div>`) {
+			t.Fatalf("%s should keep #root empty, got: %s", privatePath, rec.Body.String())
 		}
 	}
 }

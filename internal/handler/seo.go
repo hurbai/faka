@@ -15,6 +15,7 @@ import (
 
 	"faka/internal/config"
 	"faka/internal/payment"
+	"faka/internal/repository"
 )
 
 var titleTagRe = regexp.MustCompile(`(?is)<title>.*?</title>`)
@@ -127,16 +128,16 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	var title string
 	var tags strings.Builder
 
-	// 1. Private/transactional routes: noindex, nofollow
+	// 1. Private/transactional routes: noindex, nofollow (leave #root empty)
 	if reqPath == "/admin" || strings.HasPrefix(reqPath, "/admin/") {
 		title = "管理后台 - " + siteName
 		tags.WriteString(`<meta name="robots" content="noindex, nofollow" />` + "\n")
-		return injectHeadSEO(rawHTML, title, tags.String())
+		return injectHeadSEO(rawHTML, title, tags.String(), "")
 	}
 	if reqPath == "/order" || strings.HasPrefix(reqPath, "/order/") {
 		title = "订单详情 - " + siteName
 		tags.WriteString(`<meta name="robots" content="noindex, nofollow" />` + "\n")
-		return injectHeadSEO(rawHTML, title, tags.String())
+		return injectHeadSEO(rawHTML, title, tags.String(), "")
 	}
 
 	// 2. Product detail route: /product/:slug
@@ -234,7 +235,7 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 					tags.WriteString(`<script type="application/ld+json">` + safeJSON + `</script>` + "\n")
 				}
 
-				return injectHeadSEO(rawHTML, title, tags.String())
+				return injectHeadSEO(rawHTML, title, tags.String(), renderProductBodyHTML(siteName, prod))
 			}
 		}
 	}
@@ -242,15 +243,19 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	// 3. Home (/), Query (/query), and general storefront pages
 	desc := siteSubtitle
 	canonical := baseURL + "/"
+	var bodyHTML string
 	if reqPath == "/query" {
 		title = "订单查询 - " + siteName
 		canonical = baseURL + "/query"
+		bodyHTML = renderQueryBodyHTML(siteName)
 	} else {
 		if siteSubtitle != "" {
 			title = siteName + " · " + siteSubtitle
 		} else {
 			title = siteName
 		}
+		products, _ := h.repo.ListProducts(ctx, true, 0, "")
+		bodyHTML = renderHomeBodyHTML(siteName, siteSubtitle, strings.TrimSpace(settings["announcement"]), products)
 	}
 
 	if desc != "" {
@@ -273,10 +278,10 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 		writeMeta(&tags, "twitter:description", desc)
 	}
 
-	return injectHeadSEO(rawHTML, title, tags.String())
+	return injectHeadSEO(rawHTML, title, tags.String(), bodyHTML)
 }
 
-func injectHeadSEO(rawHTML, title, metaTags string) string {
+func injectHeadSEO(rawHTML, title, metaTags, bodyHTML string) string {
 	escapedTitle := "<title>" + html.EscapeString(title) + "</title>"
 	out := rawHTML
 	if titleTagRe.MatchString(out) {
@@ -286,9 +291,87 @@ func injectHeadSEO(rawHTML, title, metaTags string) string {
 	}
 
 	if idx := strings.Index(strings.ToLower(out), "</head>"); idx >= 0 {
-		return out[:idx] + metaTags + out[idx:]
+		out = out[:idx] + metaTags + out[idx:]
+	}
+	if bodyHTML != "" {
+		out = strings.Replace(out, `<div id="root"></div>`, `<div id="root">`+bodyHTML+`</div>`, 1)
 	}
 	return out
+}
+
+const ssrMainStyle = `max-width:1160px;margin:0 auto;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC',sans-serif;color:#141413;background:#FAF9F5`
+
+func renderHomeBodyHTML(siteName, subtitle, announcement string, products []repository.Product) string {
+	var b strings.Builder
+	b.WriteString(`<main style="` + ssrMainStyle + `">`)
+	b.WriteString(`<header style="margin-bottom:24px;">`)
+	b.WriteString(`<h1>` + html.EscapeString(siteName) + `</h1>`)
+	if subtitle != "" {
+		b.WriteString(`<p>` + html.EscapeString(subtitle) + `</p>`)
+	}
+	if announcement != "" {
+		b.WriteString(`<p>` + html.EscapeString(announcement) + `</p>`)
+	}
+	b.WriteString(`<nav><a href="/query">订单查询</a></nav>`)
+	b.WriteString(`</header><section>`)
+	for _, p := range products {
+		href := "/product/" + url.PathEscape(p.Slug)
+		b.WriteString(`<article style="margin-bottom:20px;">`)
+		b.WriteString(`<h2><a href="` + html.EscapeString(href) + `">` + html.EscapeString(p.Name) + `</a></h2>`)
+		if strings.TrimSpace(p.Summary) != "" {
+			b.WriteString(`<p>` + html.EscapeString(p.Summary) + `</p>`)
+		}
+		if len(p.SKUs) > 0 {
+			minFen := p.SKUs[0].PriceFen
+			for _, s := range p.SKUs[1:] {
+				if s.PriceFen < minFen {
+					minFen = s.PriceFen
+				}
+			}
+			b.WriteString(`<p>¥` + html.EscapeString(payment.FenToYuan(minFen)) + `</p>`)
+		}
+		b.WriteString(`</article>`)
+	}
+	b.WriteString(`</section></main>`)
+	return b.String()
+}
+
+func renderProductBodyHTML(siteName string, prod *repository.Product) string {
+	var b strings.Builder
+	b.WriteString(`<main style="` + ssrMainStyle + `">`)
+	b.WriteString(`<nav style="margin-bottom:16px;"><a href="/">` + html.EscapeString(siteName) + `</a></nav>`)
+	b.WriteString(`<h1>` + html.EscapeString(prod.Name) + `</h1>`)
+	if strings.TrimSpace(prod.CoverImage) != "" {
+		b.WriteString(`<img src="` + html.EscapeString(prod.CoverImage) + `" alt="` + html.EscapeString(prod.Name) + `" style="max-width:320px;border-radius:12px;" />`)
+	}
+	if strings.TrimSpace(prod.Summary) != "" {
+		b.WriteString(`<p>` + html.EscapeString(prod.Summary) + `</p>`)
+	}
+	if len(prod.SKUs) > 0 {
+		b.WriteString(`<ul>`)
+		for _, s := range prod.SKUs {
+			stockText := "已售罄"
+			if s.Stock > 0 {
+				stockText = "有货"
+			}
+			b.WriteString(`<li>`)
+			if strings.TrimSpace(s.Name) != "" {
+				b.WriteString(html.EscapeString(s.Name) + ` — `)
+			}
+			b.WriteString(`¥` + html.EscapeString(payment.FenToYuan(s.PriceFen)) + ` (` + stockText + `)`)
+			b.WriteString(`</li>`)
+		}
+		b.WriteString(`</ul>`)
+	}
+	if strings.TrimSpace(prod.DescriptionMD) != "" {
+		b.WriteString(`<section style="white-space:pre-wrap;">` + html.EscapeString(prod.DescriptionMD) + `</section>`)
+	}
+	b.WriteString(`</main>`)
+	return b.String()
+}
+
+func renderQueryBodyHTML(siteName string) string {
+	return `<main style="` + ssrMainStyle + `"><h1>订单查询 - ` + html.EscapeString(siteName) + `</h1><p>输入订单号或邮箱及查单密码自助提取卡密。</p></main>`
 }
 
 func writeMeta(b *strings.Builder, name, content string) {
