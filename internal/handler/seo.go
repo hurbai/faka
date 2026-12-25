@@ -395,7 +395,7 @@ func buildBootPayload(settings map[string]string, themeID, colorMode string, pro
 func writeBootScript(tags *strings.Builder, payload bootPayload) {
 	if raw, err := json.Marshal(payload); err == nil {
 		safeJSON := strings.ReplaceAll(string(raw), "</", `<\/`)
-		tags.WriteString(`<script>window.__FAKA_BOOT__=` + safeJSON + `;(function(){try{var c=window.__FAKA_BOOT__.site_config;if(!c)return;var m=c.default_color_mode==='dark'?'dark':'light';if(c.allow_buyer_dark_toggle){var s=localStorage.getItem('faka_buyer_color_mode');if(s==='light'||s==='dark')m=s;}var r=document.documentElement;r.setAttribute('data-ui-preset',c.theme==='faka-minimal'?'faka-minimal':'faka-warm');r.setAttribute('data-theme',m);if(m==='dark')r.classList.add('dark');else r.classList.remove('dark');}catch(e){}})();</script>` + "\n")
+		tags.WriteString(`<script>window.__FAKA_BOOT__=` + safeJSON + `;(function(){try{var c=window.__FAKA_BOOT__.site_config;if(!c)return;var m=c.default_color_mode==='dark'?'dark':(c.default_color_mode==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):'light');if(c.allow_buyer_dark_toggle){var s=localStorage.getItem('faka_buyer_color_mode');if(s==='light'||s==='dark')m=s;}var r=document.documentElement;r.setAttribute('data-ui-preset',c.theme==='faka-minimal'?'faka-minimal':'faka-warm');r.setAttribute('data-theme',m);if(m==='dark')r.classList.add('dark');else r.classList.remove('dark');}catch(e){}})();</script>` + "\n")
 	}
 }
 

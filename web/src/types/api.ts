@@ -6,6 +6,7 @@ export interface ApiResponse<T> {
 
 export type StoreThemeId = 'faka-warm' | 'faka-minimal';
 export type ColorMode = 'light' | 'dark';
+export type DefaultColorMode = 'light' | 'dark' | 'system';
 
 export interface PaymentChannelInfo {
   code: string;
@@ -26,7 +27,7 @@ export interface SiteConfig {
   announcement: string;
   contact_info: string;
   theme: StoreThemeId;
-  default_color_mode?: ColorMode;
+  default_color_mode?: DefaultColorMode;
   allow_buyer_dark_toggle: boolean;
   payment_channels: PaymentChannelInfo[];
 }
@@ -220,7 +221,7 @@ export interface ThemeMeta {
 
 export interface AdminThemeConfig {
   theme: StoreThemeId;
-  default_color_mode?: ColorMode;
+  default_color_mode?: DefaultColorMode;
   allow_buyer_dark_toggle: boolean;
   available_themes: ThemeMeta[];
 }

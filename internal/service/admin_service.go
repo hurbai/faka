@@ -66,7 +66,7 @@ func ResolveThemeSettings(settings map[string]string) (string, string) {
 		theme = "faka-warm"
 	}
 
-	if rawMode == "light" || rawMode == "dark" {
+	if rawMode == "light" || rawMode == "dark" || rawMode == "system" {
 		mode = rawMode
 	}
 	return theme, mode

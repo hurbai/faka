@@ -18,7 +18,7 @@ interface SiteSettingsForm {
 
 interface ThemeSettingsForm {
   theme: 'faka-warm' | 'faka-minimal';
-  default_color_mode: 'light' | 'dark';
+  default_color_mode: 'light' | 'dark' | 'system';
   allow_buyer_dark_toggle: boolean;
 }
 
@@ -64,9 +64,10 @@ const THEME_OPTIONS: Array<{
   },
 ];
 
-const COLOR_MODE_OPTIONS: Array<{ value: 'light' | 'dark'; label: string }> = [
+const COLOR_MODE_OPTIONS: Array<{ value: 'light' | 'dark' | 'system'; label: string }> = [
   { value: 'light', label: '浅色 · 暖羊皮纸' },
   { value: 'dark', label: '深色 · 深炭夜色' },
+  { value: 'system', label: '跟随系统' },
 ];
 
 const EMPTY_SETTINGS: SiteSettingsForm = {
@@ -142,8 +143,12 @@ export const SettingsPage: React.FC = () => {
       const rawTheme = String(themeRes?.theme || '');
       const normalizedTheme: 'faka-warm' | 'faka-minimal' =
         rawTheme === 'faka-minimal' ? 'faka-minimal' : 'faka-warm';
-      const normalizedMode: 'light' | 'dark' =
-        themeRes?.default_color_mode === 'dark' || rawTheme === 'faka-dark' ? 'dark' : 'light';
+      const normalizedMode: 'light' | 'dark' | 'system' =
+        themeRes?.default_color_mode === 'system'
+          ? 'system'
+          : themeRes?.default_color_mode === 'dark' || rawTheme === 'faka-dark'
+            ? 'dark'
+            : 'light';
 
       const nextTheme: ThemeSettingsForm = {
         theme: normalizedTheme,

@@ -1,4 +1,4 @@
-import type { ColorMode, StoreThemeId } from '../types/api';
+import type { ColorMode, DefaultColorMode, StoreThemeId } from '../types/api';
 
 export interface StoreThemeDefinition {
   id: StoreThemeId;
@@ -38,17 +38,26 @@ export function normalizeThemeId(theme?: string | null): StoreThemeId {
 export function normalizeThemeAndMode(
   theme?: string | null,
   defaultColorMode?: string | null
-): { themeId: StoreThemeId; defaultColorMode: ColorMode } {
+): { themeId: StoreThemeId; defaultColorMode: DefaultColorMode } {
   if (theme === 'faka-dark') {
     return {
       themeId: 'faka-warm',
-      defaultColorMode: defaultColorMode === 'light' ? 'light' : 'dark',
+      defaultColorMode:
+        defaultColorMode === 'light' || defaultColorMode === 'system' ? defaultColorMode : 'dark',
     };
   }
   return {
     themeId: normalizeThemeId(theme),
-    defaultColorMode: defaultColorMode === 'dark' ? 'dark' : 'light',
+    defaultColorMode:
+      defaultColorMode === 'dark' || defaultColorMode === 'system' ? defaultColorMode : 'light',
   };
+}
+
+export function getSystemColorMode(): ColorMode {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return 'light';
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 export function getSavedBuyerMode(): ColorMode | null {
@@ -72,12 +81,16 @@ export function saveBuyerMode(mode: ColorMode): void {
 }
 
 export function resolveColorMode(
-  defaultColorMode: ColorMode,
+  defaultColorMode: DefaultColorMode,
   allowBuyerToggle: boolean,
-  buyerOverride: ColorMode | null
+  buyerOverride: ColorMode | null,
+  systemColorMode: ColorMode = 'light'
 ): ColorMode {
   if (allowBuyerToggle && buyerOverride) {
     return buyerOverride;
+  }
+  if (defaultColorMode === 'system') {
+    return systemColorMode;
   }
   return defaultColorMode;
 }

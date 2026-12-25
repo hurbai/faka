@@ -4,6 +4,7 @@ import type { Category, ColorMode, SiteConfig, StoreThemeId } from '../types/api
 import {
   applyStoreTheme,
   getSavedBuyerMode,
+  getSystemColorMode,
   normalizeThemeAndMode,
   resolveColorMode,
   saveBuyerMode,
@@ -214,6 +215,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [buyerOverride, setBuyerOverride] = useState<'light' | 'dark' | null>(() =>
     getSavedBuyerMode()
   );
+  const [systemMode, setSystemMode] = useState<ColorMode>(() => getSystemColorMode());
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => {
+      setSystemMode(e.matches ? 'dark' : 'light');
+    };
+    setSystemMode(mq.matches ? 'dark' : 'light');
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
 
   const refreshConfig = useCallback(async () => {
     try {
@@ -235,7 +252,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     siteConfig?.default_color_mode
   );
   const allowDarkToggle = siteConfig ? Boolean(siteConfig.allow_buyer_dark_toggle) : false;
-  const colorMode = resolveColorMode(defaultColorMode, allowDarkToggle, buyerOverride);
+  const colorMode = resolveColorMode(defaultColorMode, allowDarkToggle, buyerOverride, systemMode);
 
   useEffect(() => {
     applyStoreTheme(themeId, colorMode);
