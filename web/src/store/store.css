@@ -134,3 +134,13 @@
   color: var(--ui-fg);
   font-weight: 600;
 }
+
+.store-markdown img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+  margin: 14px 0;
+  border: 1px solid var(--ui-border);
+  background-color: var(--ui-bg-subtle);
+}

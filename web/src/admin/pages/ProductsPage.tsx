@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Layers, Pencil, Trash2, Upload, ImagePlus, Loader2, X } from 'lucide-react';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product, SKU } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -114,6 +116,13 @@ export const ProductsPage: React.FC = () => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Markdown editor state (image insert, paste/drop, preview)
+  const [mdMode, setMdMode] = useState<'edit' | 'preview'>('edit');
+  const [uploadingMdImage, setUploadingMdImage] = useState(false);
+  const [mdDragging, setMdDragging] = useState(false);
+  const mdTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const mdFileInputRef = useRef<HTMLInputElement | null>(null);
+
   // Inline SKU editor inside the product modal
   const [skuEditorOpen, setSkuEditorOpen] = useState(false);
   const [editingSku, setEditingSku] = useState<SKU | null>(null);
@@ -188,6 +197,7 @@ export const ProductsPage: React.FC = () => {
     setInitialProdForm(f);
     setSkuEditorOpen(false);
     setEditingSku(null);
+    setMdMode('edit');
     setModalOpen(true);
   };
 
@@ -209,6 +219,7 @@ export const ProductsPage: React.FC = () => {
     setInitialProdForm(f);
     setSkuEditorOpen(false);
     setEditingSku(null);
+    setMdMode('edit');
     setModalOpen(true);
   };
 
@@ -238,6 +249,100 @@ export const ProductsPage: React.FC = () => {
       setUploadingImage(false);
     }
   };
+
+  const uploadAndInsertMdImages = async (rawFiles: File[]) => {
+    const imageFiles = rawFiles.filter((f) => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) return;
+
+    const oversized = imageFiles.find((f) => f.size > 5 * 1024 * 1024);
+    if (oversized) {
+      showToast(`图片「${oversized.name}」超过 5MB 限制`, 'error');
+      return;
+    }
+
+    const textarea = mdTextareaRef.current;
+    const start = textarea ? textarea.selectionStart : prodForm.description_md.length;
+    const end = textarea ? textarea.selectionEnd : prodForm.description_md.length;
+
+    setUploadingMdImage(true);
+    try {
+      const snippets: string[] = [];
+      for (const file of imageFiles) {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await apiRequest<{ url: string }>('/api/v1/admin/uploads/image', {
+          method: 'POST',
+          body: formData,
+        });
+        if (res?.url) {
+          snippets.push(`![图片说明](${res.url})`);
+        }
+      }
+      if (snippets.length > 0) {
+        const insertion = `\n${snippets.join('\n')}\n`;
+        setProdForm((prev) => {
+          const cur = prev.description_md || '';
+          const safeStart = Math.min(start, cur.length);
+          const safeEnd = Math.min(end, cur.length);
+          return {
+            ...prev,
+            description_md: cur.slice(0, safeStart) + insertion + cur.slice(safeEnd),
+          };
+        });
+        showToast(
+          snippets.length > 1 ? `已插入 ${snippets.length} 张图片` : '图片已插入详情',
+          'success'
+        );
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '上传图片失败', 'error');
+    } finally {
+      setUploadingMdImage(false);
+    }
+  };
+
+  const handleMdFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = '';
+    if (files.length > 0) {
+      setMdMode('edit');
+      await uploadAndInsertMdImages(files);
+    }
+  };
+
+  const handleMdPaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = Array.from(e.clipboardData?.items || []);
+    const files: File[] = [];
+    for (const item of items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) files.push(file);
+      }
+    }
+    if (files.length > 0) {
+      e.preventDefault();
+      await uploadAndInsertMdImages(files);
+    }
+  };
+
+  const handleMdDrop = async (e: React.DragEvent<HTMLTextAreaElement>) => {
+    setMdDragging(false);
+    const files = Array.from(e.dataTransfer?.files || []).filter((f) =>
+      f.type.startsWith('image/')
+    );
+    if (files.length > 0) {
+      e.preventDefault();
+      await uploadAndInsertMdImages(files);
+    }
+  };
+
+  const mdPreviewHtml = useMemo(() => {
+    if (mdMode !== 'preview') return '';
+    const raw = prodForm.description_md || '';
+    if (!raw.trim()) return '';
+    const parsed = marked.parse(raw, { async: false });
+    return DOMPurify.sanitize(typeof parsed === 'string' ? parsed : '');
+  }, [mdMode, prodForm.description_md]);
 
   const prodDirty = useMemo(
     () => JSON.stringify(prodForm) !== JSON.stringify(initialProdForm),
@@ -886,16 +991,121 @@ export const ProductsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                商品详情 (Markdown)
-              </label>
-              <textarea
-                rows={4}
-                value={prodForm.description_md}
-                onChange={(e) => setProdForm({ ...prodForm, description_md: e.target.value })}
-                className="ui-input ui-mono w-full px-3 py-2.5 text-[12.5px] leading-relaxed resize-y"
-                placeholder={'## 使用说明\n- 支付完成后页面自动展示激活码\n- 支持邮箱+查询密码随时找回'}
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  商品详情 (Markdown)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={mdFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    onChange={handleMdFileSelect}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingMdImage}
+                    onClick={() => mdFileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                    style={{
+                      border: '1px solid var(--ui-border-strong)',
+                      backgroundColor: 'var(--ui-surface)',
+                      color: 'var(--ui-fg)',
+                    }}
+                  >
+                    {uploadingMdImage ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ImagePlus className="w-3.5 h-3.5" />
+                    )}
+                    {uploadingMdImage ? '上传中…' : '插入图片'}
+                  </button>
+
+                  <div
+                    className="inline-flex items-center h-[30px] p-[2px] rounded-[8px]"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      border: '1px solid var(--ui-border-strong)',
+                    }}
+                  >
+                    {(['edit', 'preview'] as const).map((mode) => {
+                      const active = mdMode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setMdMode(mode)}
+                          className={`inline-flex items-center h-full px-2.5 rounded-[6px] text-[12px] transition-all cursor-pointer ${
+                            active
+                              ? 'font-medium'
+                              : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
+                          }`}
+                          style={
+                            active
+                              ? {
+                                  backgroundColor: 'var(--ui-surface)',
+                                  color: 'var(--ui-fg)',
+                                  boxShadow: 'var(--ui-shadow-xs)',
+                                }
+                              : undefined
+                          }
+                        >
+                          {mode === 'edit' ? '编辑' : '预览'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {mdMode === 'edit' ? (
+                <textarea
+                  ref={mdTextareaRef}
+                  rows={6}
+                  value={prodForm.description_md}
+                  onChange={(e) => setProdForm({ ...prodForm, description_md: e.target.value })}
+                  onPaste={handleMdPaste}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setMdDragging(true);
+                  }}
+                  onDragLeave={() => setMdDragging(false)}
+                  onDrop={handleMdDrop}
+                  className="ui-input ui-mono w-full !rounded-[8px] px-3 py-2.5 text-[12.5px] leading-relaxed resize-y"
+                  style={
+                    mdDragging
+                      ? {
+                          borderColor: 'var(--ui-focus-border)',
+                          boxShadow: '0 0 0 3.5px var(--ui-ring)',
+                        }
+                      : undefined
+                  }
+                  placeholder={'## 使用说明\n- 支付完成后页面自动展示激活码\n- 支持邮箱+查询密码随时找回'}
+                />
+              ) : (
+                <div
+                  className="min-h-[148px] max-h-[320px] overflow-y-auto rounded-[8px] px-3.5 py-3 text-[13.5px] leading-relaxed [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-[10px] [&_img]:my-3 [&_img]:border [&_img]:border-[var(--ui-border)] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_h2]:font-semibold [&_h2]:text-[15px] [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h3]:font-semibold [&_h3]:mt-2.5 [&_h3]:mb-1 [&_p]:my-1.5 [&_code]:font-mono [&_code]:text-[12px] [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-[var(--ui-bg-subtle)]"
+                  style={{
+                    backgroundColor: 'var(--ui-surface)',
+                    border: '1px solid var(--ui-border-strong)',
+                    color: 'var(--ui-fg)',
+                  }}
+                >
+                  {mdPreviewHtml ? (
+                    <div dangerouslySetInnerHTML={{ __html: mdPreviewHtml }} />
+                  ) : (
+                    <span className="text-[13px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                      暂无详情内容
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                支持点击「插入图片」、拖拽或直接粘贴截图（Ctrl/Cmd+V）上传。
+              </p>
             </div>
 
             <div

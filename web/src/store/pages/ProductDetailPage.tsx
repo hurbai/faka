@@ -111,7 +111,9 @@ export const ProductDetailPage: React.FC = () => {
     const raw = product?.description_md || '';
     if (!raw.trim()) return '';
     const html = marked.parse(raw, { async: false }) as string;
-    return DOMPurify.sanitize(html);
+    return DOMPurify.sanitize(html, {
+      FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed'],
+    });
   }, [product?.description_md]);
 
   const outOfStock = !selectedSku || selectedSku.stock <= 0;
