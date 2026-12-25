@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
   Loader2,
   PackageOpen,
   Search,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
@@ -131,48 +129,6 @@ export const HomePage: React.FC = () => {
           <div className="min-w-0 flex-1 break-words">{announcement}</div>
         </div>
       )}
-
-      {/* Hero Intro */}
-      <section className="pt-1 sm:pt-3">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-          <div className="max-w-[40rem]">
-            <h1
-              className="ui-serif text-[30px] sm:text-[40px] font-medium tracking-tight leading-[1.18]"
-              style={{ color: 'var(--ui-fg)' }}
-            >
-              {siteConfig?.site_name || '大灰发卡'}
-            </h1>
-            {siteConfig?.site_subtitle && (
-              <p
-                className="mt-2.5 text-[15px] sm:text-[16px] leading-relaxed"
-                style={{ color: 'var(--ui-fg-secondary)' }}
-              >
-                {siteConfig.site_subtitle}
-              </p>
-            )}
-            <div
-              className="mt-3.5 inline-flex items-center gap-2 text-[13px]"
-              style={{ color: 'var(--ui-fg-muted)' }}
-            >
-              <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-olive)' }} />
-              <span>全天 24 小时自动发货 · 凭查单密码随时提取卡密</span>
-            </div>
-          </div>
-
-          <Link
-            to="/query"
-            className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[12px] text-[13.5px] font-medium self-start sm:self-auto shrink-0 transition-colors"
-            style={{
-              backgroundColor: 'var(--ui-surface)',
-              color: 'var(--ui-fg)',
-              border: '1px solid var(--ui-border-strong)',
-            }}
-          >
-            <span>已购订单查询</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-      </section>
 
       {/* Segmented Category Tabs & Search */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
