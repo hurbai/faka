@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Check, Copy, Mail, Moon, Search, Sun } from 'lucide-react';
+import { Check, Copy, Headset, Moon, Search, Sun } from 'lucide-react';
 import { BrandLogo, Modal, useToast } from '../../components/ui';
 import { useStore } from '../StoreContext';
 
@@ -106,8 +106,8 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
                   border: '1px solid var(--ui-border-strong)',
                 }}
               >
-                <Mail className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">联系支持</span>
+                <Headset className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">联系客服</span>
               </button>
             )}
 
@@ -166,7 +166,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
                 onClick={() => setContactOpen(true)}
                 className="hover:underline underline-offset-4 cursor-pointer"
               >
-                联系支持
+                联系客服
               </button>
             )}
             <Link to="/admin" className="hover:underline underline-offset-4 opacity-75">
@@ -180,7 +180,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
       <Modal
         open={contactOpen}
         onClose={() => setContactOpen(false)}
-        title="联系支持"
+        title="联系客服"
         subtitle="如遇支付未到账或卡密使用问题，请附带订单号联系我们。"
         width={420}
       >
