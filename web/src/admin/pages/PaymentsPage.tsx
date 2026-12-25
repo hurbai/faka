@@ -20,6 +20,8 @@ interface AlipayForm {
   enabled: boolean;
   display_name: string;
   icon_url: string;
+  fee_rate_percent: string;
+  fee_fixed_yuan: string;
   app_id: string;
   private_key: string;
   alipay_public_key: string;
@@ -31,6 +33,8 @@ interface EpayForm {
   enabled: boolean;
   display_name: string;
   icon_url: string;
+  fee_rate_percent: string;
+  fee_fixed_yuan: string;
   gateway_url: string;
   pid: string;
   key: string;
@@ -42,6 +46,8 @@ interface UsdtForm {
   enabled: boolean;
   display_name: string;
   icon_url: string;
+  fee_rate_percent: string;
+  fee_fixed_yuan: string;
   cny_rate: string;
   enable_trc20: boolean;
   trc20_address: string;
@@ -55,6 +61,8 @@ interface BinancePayForm {
   enabled: boolean;
   display_name: string;
   icon_url: string;
+  fee_rate_percent: string;
+  fee_fixed_yuan: string;
   cny_rate: string;
   binance_uid: string;
   qr_image: string;
@@ -67,6 +75,8 @@ interface MockForm {
   enabled: boolean;
   display_name: string;
   icon_url: string;
+  fee_rate_percent: string;
+  fee_fixed_yuan: string;
 }
 
 const EPAY_CHANNELS = [
@@ -84,6 +94,56 @@ const EPAY_CHANNEL_LABEL: Record<string, string> = {
 function strVal(obj: Record<string, unknown> | undefined, key: string): string {
   const v = obj?.[key];
   return typeof v === 'string' ? v : '';
+}
+
+function numVal(obj: Record<string, unknown> | undefined, key: string): number {
+  const v = obj?.[key];
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'string' && v.trim()) {
+    const n = Number(v.trim());
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+}
+
+function feeRateInputVal(obj: Record<string, unknown> | undefined): string {
+  const v = numVal(obj, 'fee_rate_percent');
+  return v > 0 ? String(v) : '';
+}
+
+function feeFixedYuanInputVal(obj: Record<string, unknown> | undefined): string {
+  const fen = numVal(obj, 'fee_fixed_fen');
+  return fen > 0 ? (fen / 100).toFixed(2) : '';
+}
+
+function formatChannelFee(ratePercent: number, fixedFen: number): string {
+  const parts: string[] = [];
+  if (ratePercent > 0) {
+    parts.push(`${ratePercent.toFixed(2)}%`);
+  }
+  if (fixedFen > 0) {
+    parts.push(`¥${(fixedFen / 100).toFixed(2)}`);
+  }
+  return parts.length > 0 ? parts.join(' + ') : '免费';
+}
+
+function parseFeeConfig(
+  rateStr: string,
+  fixedYuanStr: string
+): { ok: true; fee_rate_percent: number; fee_fixed_fen: number } | { ok: false; error: string } {
+  const rate = rateStr.trim() ? Number(rateStr.trim()) : 0;
+  if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+    return { ok: false, error: '百分比手续费必须在 0 到 100 之间' };
+  }
+  const fixedYuan = fixedYuanStr.trim() ? Number(fixedYuanStr.trim()) : 0;
+  if (!Number.isFinite(fixedYuan) || fixedYuan < 0) {
+    return { ok: false, error: '固定手续费不能为负数' };
+  }
+  return {
+    ok: true,
+    fee_rate_percent: Number(rate.toFixed(4)),
+    fee_fixed_fen: Math.round(fixedYuan * 100),
+  };
 }
 
 function rateVal(obj: Record<string, unknown> | undefined, key: string, fallback: string): string {
@@ -119,6 +179,8 @@ export const PaymentsPage: React.FC = () => {
     enabled: false,
     display_name: '支付宝当面付',
     icon_url: '',
+    fee_rate_percent: '',
+    fee_fixed_yuan: '',
     app_id: '',
     private_key: '',
     alipay_public_key: '',
@@ -131,6 +193,8 @@ export const PaymentsPage: React.FC = () => {
     enabled: false,
     display_name: '易支付',
     icon_url: '',
+    fee_rate_percent: '',
+    fee_fixed_yuan: '',
     gateway_url: '',
     pid: '',
     key: '',
@@ -143,6 +207,8 @@ export const PaymentsPage: React.FC = () => {
     enabled: false,
     display_name: 'USDT 链上收款',
     icon_url: '',
+    fee_rate_percent: '',
+    fee_fixed_yuan: '',
     cny_rate: '7.25',
     enable_trc20: true,
     trc20_address: '',
@@ -157,6 +223,8 @@ export const PaymentsPage: React.FC = () => {
     enabled: false,
     display_name: '币安站内转账',
     icon_url: '',
+    fee_rate_percent: '',
+    fee_fixed_yuan: '',
     cny_rate: '7.25',
     binance_uid: '',
     qr_image: '',
@@ -174,6 +242,8 @@ export const PaymentsPage: React.FC = () => {
     enabled: false,
     display_name: '测试模拟支付',
     icon_url: '',
+    fee_rate_percent: '',
+    fee_fixed_yuan: '',
   });
   const [initialMock, setInitialMock] = useState<MockForm>(mock);
 
@@ -192,6 +262,8 @@ export const PaymentsPage: React.FC = () => {
         enabled: Boolean(ali?.enabled),
         display_name: ali?.display_name || '支付宝当面付',
         icon_url: strVal(ali?.config, 'icon_url'),
+        fee_rate_percent: feeRateInputVal(ali?.config),
+        fee_fixed_yuan: feeFixedYuanInputVal(ali?.config),
         app_id: strVal(ali?.config, 'app_id'),
         private_key: '',
         alipay_public_key: strVal(ali?.config, 'alipay_public_key'),
@@ -207,6 +279,8 @@ export const PaymentsPage: React.FC = () => {
         enabled: Boolean(ep?.enabled),
         display_name: ep?.display_name || '易支付',
         icon_url: strVal(ep?.config, 'icon_url'),
+        fee_rate_percent: feeRateInputVal(ep?.config),
+        fee_fixed_yuan: feeFixedYuanInputVal(ep?.config),
         gateway_url: strVal(ep?.config, 'gateway_url'),
         pid: strVal(ep?.config, 'pid'),
         key: '',
@@ -221,6 +295,8 @@ export const PaymentsPage: React.FC = () => {
         enabled: Boolean(us?.enabled),
         display_name: us?.display_name || 'USDT 链上收款',
         icon_url: strVal(us?.config, 'icon_url'),
+        fee_rate_percent: feeRateInputVal(us?.config),
+        fee_fixed_yuan: feeFixedYuanInputVal(us?.config),
         cny_rate: rateVal(us?.config, 'cny_rate', '7.25'),
         enable_trc20: boolVal(us?.config, 'enable_trc20'),
         trc20_address: strVal(us?.config, 'trc20_address'),
@@ -237,6 +313,8 @@ export const PaymentsPage: React.FC = () => {
         enabled: Boolean(bp?.enabled),
         display_name: bp?.display_name || '币安站内转账',
         icon_url: strVal(bp?.config, 'icon_url'),
+        fee_rate_percent: feeRateInputVal(bp?.config),
+        fee_fixed_yuan: feeFixedYuanInputVal(bp?.config),
         cny_rate: rateVal(bp?.config, 'cny_rate', '7.25'),
         binance_uid: strVal(bp?.config, 'binance_uid'),
         qr_image: strVal(bp?.config, 'qr_image'),
@@ -252,6 +330,8 @@ export const PaymentsPage: React.FC = () => {
         enabled: Boolean(mk?.enabled),
         display_name: mk?.display_name || '测试模拟支付',
         icon_url: strVal(mk?.config, 'icon_url'),
+        fee_rate_percent: feeRateInputVal(mk?.config),
+        fee_fixed_yuan: feeFixedYuanInputVal(mk?.config),
       };
       setMock(mkForm);
       setInitialMock(mkForm);
@@ -374,6 +454,12 @@ export const PaymentsPage: React.FC = () => {
     setSaving(true);
     try {
       if (activeProvider === 'alipay_f2f') {
+        const fee = parseFeeConfig(alipay.fee_rate_percent, alipay.fee_fixed_yuan);
+        if (!fee.ok) {
+          showToast(fee.error, 'error');
+          setSaving(false);
+          return;
+        }
         const secrets: Record<string, string> = {};
         if (alipay.private_key.trim()) {
           secrets.private_key = alipay.private_key.trim();
@@ -385,6 +471,8 @@ export const PaymentsPage: React.FC = () => {
             enabled: alipay.enabled,
             config: {
               icon_url: alipay.icon_url.trim(),
+              fee_rate_percent: fee.fee_rate_percent,
+              fee_fixed_fen: fee.fee_fixed_fen,
               app_id: alipay.app_id.trim(),
               alipay_public_key: alipay.alipay_public_key.trim(),
               notify_base_url: alipay.notify_base_url.trim(),
@@ -395,6 +483,12 @@ export const PaymentsPage: React.FC = () => {
         });
         showToast('支付宝当面付配置已保存', 'success');
       } else if (activeProvider === 'epay') {
+        const fee = parseFeeConfig(epay.fee_rate_percent, epay.fee_fixed_yuan);
+        if (!fee.ok) {
+          showToast(fee.error, 'error');
+          setSaving(false);
+          return;
+        }
         const secrets: Record<string, string> = {};
         if (epay.key.trim()) {
           secrets.key = epay.key.trim();
@@ -406,6 +500,8 @@ export const PaymentsPage: React.FC = () => {
             enabled: epay.enabled,
             config: {
               icon_url: epay.icon_url.trim(),
+              fee_rate_percent: fee.fee_rate_percent,
+              fee_fixed_fen: fee.fee_fixed_fen,
               gateway_url: epay.gateway_url.trim(),
               pid: epay.pid.trim(),
               mode: epay.mode,
@@ -416,6 +512,12 @@ export const PaymentsPage: React.FC = () => {
         });
         showToast('易支付配置已保存', 'success');
       } else if (activeProvider === 'usdt') {
+        const fee = parseFeeConfig(usdt.fee_rate_percent, usdt.fee_fixed_yuan);
+        if (!fee.ok) {
+          showToast(fee.error, 'error');
+          setSaving(false);
+          return;
+        }
         const rateStr = usdt.cny_rate.trim() || '7.25';
         const rateNum = Number(rateStr);
         if (Number.isNaN(rateNum) || rateNum <= 0) {
@@ -437,6 +539,8 @@ export const PaymentsPage: React.FC = () => {
             enabled: usdt.enabled,
             config: {
               icon_url: usdt.icon_url.trim(),
+              fee_rate_percent: fee.fee_rate_percent,
+              fee_fixed_fen: fee.fee_fixed_fen,
               cny_rate: rateStr,
               enable_trc20: usdt.enable_trc20,
               trc20_address: usdt.trc20_address.trim(),
@@ -448,6 +552,12 @@ export const PaymentsPage: React.FC = () => {
         });
         showToast('USDT 链上收款配置已保存', 'success');
       } else if (activeProvider === 'binance_pay') {
+        const fee = parseFeeConfig(binancePay.fee_rate_percent, binancePay.fee_fixed_yuan);
+        if (!fee.ok) {
+          showToast(fee.error, 'error');
+          setSaving(false);
+          return;
+        }
         const rateStr = binancePay.cny_rate.trim() || '7.25';
         const rateNum = Number(rateStr);
         if (Number.isNaN(rateNum) || rateNum <= 0) {
@@ -469,6 +579,8 @@ export const PaymentsPage: React.FC = () => {
             enabled: binancePay.enabled,
             config: {
               icon_url: binancePay.icon_url.trim(),
+              fee_rate_percent: fee.fee_rate_percent,
+              fee_fixed_fen: fee.fee_fixed_fen,
               cny_rate: rateStr,
               binance_uid: binancePay.binance_uid.trim(),
               qr_image: binancePay.qr_image.trim(),
@@ -479,6 +591,12 @@ export const PaymentsPage: React.FC = () => {
         });
         showToast('币安站内转账配置已保存', 'success');
       } else if (activeProvider === 'mock') {
+        const fee = parseFeeConfig(mock.fee_rate_percent, mock.fee_fixed_yuan);
+        if (!fee.ok) {
+          showToast(fee.error, 'error');
+          setSaving(false);
+          return;
+        }
         await apiRequest('/api/v1/admin/payments/mock', {
           method: 'PUT',
           body: JSON.stringify({
@@ -486,6 +604,8 @@ export const PaymentsPage: React.FC = () => {
             enabled: mock.enabled,
             config: {
               icon_url: mock.icon_url.trim(),
+              fee_rate_percent: fee.fee_rate_percent,
+              fee_fixed_fen: fee.fee_fixed_fen,
             },
             secrets: {},
           }),
@@ -540,6 +660,10 @@ export const PaymentsPage: React.FC = () => {
         typePrimary: '官方直连',
         typeSecondary: '支付宝',
         interactionLabel: '二维码',
+        feeLabel: formatChannelFee(
+          numVal(aliItem?.config, 'fee_rate_percent'),
+          numVal(aliItem?.config, 'fee_fixed_fen')
+        ),
         credentialTone: hasAlipayPrivateKey ? ('success' as const) : ('neutral' as const),
         credentialLabel: hasAlipayPrivateKey ? '已加密存储' : '待配置密钥',
         enabled: Boolean(aliItem?.enabled),
@@ -555,6 +679,10 @@ export const PaymentsPage: React.FC = () => {
             ? epChannels.map((c) => EPAY_CHANNEL_LABEL[c] || c).join(' · ')
             : '未选子渠道',
         interactionLabel: epMode === 'mapi' ? '接口直连' : '页面跳转',
+        feeLabel: formatChannelFee(
+          numVal(epItem?.config, 'fee_rate_percent'),
+          numVal(epItem?.config, 'fee_fixed_fen')
+        ),
         credentialTone: hasEpayKey ? ('success' as const) : ('neutral' as const),
         credentialLabel: hasEpayKey ? '已加密存储' : '待配置密钥',
         enabled: Boolean(epItem?.enabled),
@@ -567,6 +695,10 @@ export const PaymentsPage: React.FC = () => {
         typePrimary: '链上直收',
         typeSecondary: usdtNetworks.length > 0 ? usdtNetworks.join(' · ') : '未选网络',
         interactionLabel: '链上二维码',
+        feeLabel: formatChannelFee(
+          numVal(usItem?.config, 'fee_rate_percent'),
+          numVal(usItem?.config, 'fee_fixed_fen')
+        ),
         credentialTone: hasUsdtNodeKey ? ('success' as const) : ('neutral' as const),
         credentialLabel: hasUsdtNodeKey ? '已配节点密钥' : '公开地址',
         enabled: Boolean(usItem?.enabled),
@@ -579,6 +711,10 @@ export const PaymentsPage: React.FC = () => {
         typePrimary: '个人只读 API',
         typeSecondary: '0 手续费秒到',
         interactionLabel: '币安转账',
+        feeLabel: formatChannelFee(
+          numVal(bpItem?.config, 'fee_rate_percent'),
+          numVal(bpItem?.config, 'fee_fixed_fen')
+        ),
         credentialTone: hasBinanceSecrets ? ('success' as const) : ('neutral' as const),
         credentialLabel: hasBinanceSecrets ? '已加密存储' : '待配置密钥',
         enabled: Boolean(bpItem?.enabled),
@@ -591,6 +727,10 @@ export const PaymentsPage: React.FC = () => {
         typePrimary: '测试通道',
         typeSecondary: '本地调试',
         interactionLabel: '模拟支付',
+        feeLabel: formatChannelFee(
+          numVal(mkItem?.config, 'fee_rate_percent'),
+          numVal(mkItem?.config, 'fee_fixed_fen')
+        ),
         credentialTone: mockEnvEnabled ? ('success' as const) : ('warning' as const),
         credentialLabel: mockEnvEnabled ? '环境变量已开启' : '环境变量未开启',
         enabled: Boolean(mkItem?.enabled),
@@ -624,90 +764,128 @@ export const PaymentsPage: React.FC = () => {
     onDisplayNameChange: (val: string) => void,
     iconUrl: string,
     onClearIcon: () => void,
+    feeRatePercent: string,
+    onFeeRateChange: (val: string) => void,
+    feeFixedYuan: string,
+    onFeeFixedChange: (val: string) => void,
     placeholder: string
   ) => (
-    <div
-      className="p-3.5 rounded-[12px] space-y-3.5"
-      style={{
-        border: '1px solid var(--ui-border)',
-        backgroundColor: 'var(--ui-surface)',
-      }}
-    >
-      <div>
-        <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-          通道名称
-        </label>
-        <input
-          type="text"
-          value={displayName}
-          onChange={(e) => onDisplayNameChange(e.target.value)}
-          className="ui-input w-full h-[36px] px-3 text-[13px]"
-          placeholder={placeholder}
-        />
-      </div>
+    <div className="space-y-4">
+      <div
+        className="p-3.5 rounded-[12px] space-y-3.5"
+        style={{
+          border: '1px solid var(--ui-border)',
+          backgroundColor: 'var(--ui-surface)',
+        }}
+      >
+        <div>
+          <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+            通道名称
+          </label>
+          <input
+            type="text"
+            value={displayName}
+            onChange={(e) => onDisplayNameChange(e.target.value)}
+            className="ui-input w-full h-[36px] px-3 text-[13px]"
+            placeholder={placeholder}
+          />
+        </div>
 
-      <div>
-        <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-          前台图标（选填）
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          {iconUrl ? (
-            <img
-              src={iconUrl}
-              alt="通道图标预览"
-              className="w-9 h-9 rounded-[8px] object-contain p-1 shrink-0"
-              style={{
-                border: '1px solid var(--ui-border-strong)',
-                backgroundColor: 'var(--ui-bg-subtle)',
-              }}
-            />
-          ) : (
-            <div
-              className="w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 text-[10.5px]"
-              style={{
-                border: '1px dashed var(--ui-border-strong)',
-                backgroundColor: 'var(--ui-bg-subtle)',
-                color: 'var(--ui-fg-muted)',
-              }}
-            >
-              默认
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={uploadingIcon}
-              onClick={() => iconFileInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--ui-surface-hover)] disabled:opacity-60"
-              style={{
-                border: '1px solid var(--ui-border-strong)',
-                backgroundColor: 'var(--ui-surface)',
-                color: 'var(--ui-fg)',
-              }}
-            >
-              <ImagePlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
-              {uploadingIcon ? '上传中...' : iconUrl ? '更换图标' : '上传图标'}
-            </button>
-            {iconUrl && (
+        <div>
+          <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+            前台图标（选填）
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            {iconUrl ? (
+              <img
+                src={iconUrl}
+                alt="通道图标预览"
+                className="w-9 h-9 rounded-[8px] object-contain p-1 shrink-0"
+                style={{
+                  border: '1px solid var(--ui-border-strong)',
+                  backgroundColor: 'var(--ui-bg-subtle)',
+                }}
+              />
+            ) : (
+              <div
+                className="w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 text-[10.5px]"
+                style={{
+                  border: '1px dashed var(--ui-border-strong)',
+                  backgroundColor: 'var(--ui-bg-subtle)',
+                  color: 'var(--ui-fg-muted)',
+                }}
+              >
+                默认
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={onClearIcon}
-                className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--ui-surface-hover)]"
+                disabled={uploadingIcon}
+                onClick={() => iconFileInputRef.current?.click()}
+                className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--ui-surface-hover)] disabled:opacity-60"
                 style={{
                   border: '1px solid var(--ui-border-strong)',
                   backgroundColor: 'var(--ui-surface)',
-                  color: 'var(--ui-danger)',
+                  color: 'var(--ui-fg)',
                 }}
               >
-                <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
-                移除
+                <ImagePlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                {uploadingIcon ? '上传中...' : iconUrl ? '更换图标' : '上传图标'}
               </button>
-            )}
+              {iconUrl && (
+                <button
+                  type="button"
+                  onClick={onClearIcon}
+                  className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--ui-surface-hover)]"
+                  style={{
+                    border: '1px solid var(--ui-border-strong)',
+                    backgroundColor: 'var(--ui-surface)',
+                    color: 'var(--ui-danger)',
+                  }}
+                >
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                  移除
+                </button>
+              )}
+            </div>
           </div>
+          <p className="text-[11.5px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+            显示在前台下单页支付方式左侧，留空则使用默认图标。
+          </p>
         </div>
-        <p className="text-[11.5px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
-          显示在前台下单页支付方式左侧，留空则使用默认图标。
-        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+            百分比手续费 (%) (选填)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            max="100"
+            value={feeRatePercent}
+            onChange={(e) => onFeeRateChange(e.target.value)}
+            className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+            placeholder="0"
+          />
+        </div>
+        <div>
+          <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+            固定手续费 (元) (选填)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            value={feeFixedYuan}
+            onChange={(e) => onFeeFixedChange(e.target.value)}
+            className="ui-input ui-mono w-full h-[36px] px-3 text-[13px]"
+            placeholder="0.00"
+          />
+        </div>
       </div>
     </div>
   );
@@ -742,7 +920,7 @@ export const PaymentsPage: React.FC = () => {
       {/* Structured Payment Providers Table Card */}
       <TableCard>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] table-fixed text-left border-collapse">
+          <table className="w-full min-w-[860px] table-fixed text-left border-collapse">
             <thead>
               <tr
                 className="h-[38px] text-[11px] font-medium tracking-wider"
@@ -752,12 +930,13 @@ export const PaymentsPage: React.FC = () => {
                   borderBottom: '1px solid var(--ui-border)',
                 }}
               >
-                <th className="px-4 font-medium w-[9%]">ID</th>
-                <th className="px-4 font-medium w-[22%]">名称</th>
-                <th className="px-4 font-medium w-[24%]">类型</th>
-                <th className="px-4 font-medium w-[12%]">交互</th>
-                <th className="px-4 font-medium w-[15%]">安全凭证</th>
-                <th className="px-4 font-medium w-[9%]">状态</th>
+                <th className="px-4 font-medium w-[7%]">ID</th>
+                <th className="px-4 font-medium w-[20%]">名称</th>
+                <th className="px-4 font-medium w-[20%]">类型</th>
+                <th className="px-4 font-medium w-[11%]">交互</th>
+                <th className="px-4 font-medium w-[12%]">手续费</th>
+                <th className="px-4 font-medium w-[13%]">安全凭证</th>
+                <th className="px-4 font-medium w-[8%]">状态</th>
                 <th className="px-4 font-medium text-right w-[9%]">操作</th>
               </tr>
             </thead>
@@ -804,6 +983,14 @@ export const PaymentsPage: React.FC = () => {
                   </td>
                   <td className="py-3.5 px-4 text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
                     {row.interactionLabel}
+                  </td>
+                  <td
+                    className="py-3.5 px-4 ui-mono ui-tabular text-[12.5px] whitespace-nowrap"
+                    style={{
+                      color: row.feeLabel === '免费' ? 'var(--ui-fg-muted)' : 'var(--ui-fg)',
+                    }}
+                  >
+                    {row.feeLabel}
                   </td>
                   <td className="py-3.5 px-4">
                     <StatusBadge
@@ -912,6 +1099,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setAlipay({ ...alipay, display_name: val }),
               alipay.icon_url,
               () => setAlipay((prev) => ({ ...prev, icon_url: '' })),
+              alipay.fee_rate_percent,
+              (val) => setAlipay({ ...alipay, fee_rate_percent: val }),
+              alipay.fee_fixed_yuan,
+              (val) => setAlipay({ ...alipay, fee_fixed_yuan: val }),
               '支付宝当面付'
             )}
 
@@ -1025,6 +1216,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setEpay({ ...epay, display_name: val }),
               epay.icon_url,
               () => setEpay((prev) => ({ ...prev, icon_url: '' })),
+              epay.fee_rate_percent,
+              (val) => setEpay({ ...epay, fee_rate_percent: val }),
+              epay.fee_fixed_yuan,
+              (val) => setEpay({ ...epay, fee_fixed_yuan: val }),
               '易支付'
             )}
 
@@ -1153,6 +1348,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setUsdt({ ...usdt, display_name: val }),
               usdt.icon_url,
               () => setUsdt((prev) => ({ ...prev, icon_url: '' })),
+              usdt.fee_rate_percent,
+              (val) => setUsdt({ ...usdt, fee_rate_percent: val }),
+              usdt.fee_fixed_yuan,
+              (val) => setUsdt({ ...usdt, fee_fixed_yuan: val }),
               'USDT 链上收款'
             )}
 
@@ -1325,6 +1524,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setBinancePay({ ...binancePay, display_name: val }),
               binancePay.icon_url,
               () => setBinancePay((prev) => ({ ...prev, icon_url: '' })),
+              binancePay.fee_rate_percent,
+              (val) => setBinancePay({ ...binancePay, fee_rate_percent: val }),
+              binancePay.fee_fixed_yuan,
+              (val) => setBinancePay({ ...binancePay, fee_fixed_yuan: val }),
               '币安站内转账'
             )}
 
@@ -1522,6 +1725,10 @@ export const PaymentsPage: React.FC = () => {
               (val) => setMock({ ...mock, display_name: val }),
               mock.icon_url,
               () => setMock((prev) => ({ ...prev, icon_url: '' })),
+              mock.fee_rate_percent,
+              (val) => setMock({ ...mock, fee_rate_percent: val }),
+              mock.fee_fixed_yuan,
+              (val) => setMock({ ...mock, fee_fixed_yuan: val }),
               '测试模拟支付'
             )}
 

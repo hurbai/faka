@@ -683,14 +683,14 @@ func (r *Repository) CreateOrder(ctx context.Context, o *Order) error {
 	res, err := r.db.ExecContext(ctx, `
 		INSERT INTO orders (
 			order_no, product_id, sku_id, product_name, sku_name,
-			quantity, unit_price_fen, total_amount_fen,
+			quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 			buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 			trade_no, pay_url, qr_code,
 			crypto_amount, crypto_currency, crypto_network, crypto_address,
 			status, client_ip, expires_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		o.OrderNo, o.ProductID, o.SKUID, o.ProductName, o.SKUName,
-		o.Quantity, o.UnitPriceFen, o.TotalAmountFen,
+		o.Quantity, o.UnitPriceFen, o.FeeAmountFen, o.TotalAmountFen,
 		o.BuyerEmail, o.QueryPwdHash, o.QueryPwdCiphertext, o.PayChannel, o.PayProvider,
 		o.TradeNo, o.PayURL, o.QRCode,
 		o.CryptoAmount, o.CryptoCurrency, o.CryptoNetwork, o.CryptoAddress,
@@ -716,7 +716,7 @@ func (r *Repository) UpdateOrderPaymentInfo(ctx context.Context, orderNo, tradeN
 func (r *Repository) GetOrderByNo(ctx context.Context, orderNo string) (*Order, error) {
 	row := r.db.QueryRowContext(ctx, `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
-		       quantity, unit_price_fen, total_amount_fen,
+		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
@@ -727,7 +727,7 @@ func (r *Repository) GetOrderByNo(ctx context.Context, orderNo string) (*Order, 
 func (r *Repository) ListOrdersByEmail(ctx context.Context, email string) ([]Order, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
-		       quantity, unit_price_fen, total_amount_fen,
+		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
@@ -773,7 +773,7 @@ func (r *Repository) ListOrdersAdmin(ctx context.Context, status, q string, page
 	offset := (page - 1) * pageSize
 	query := `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
-		       quantity, unit_price_fen, total_amount_fen,
+		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
@@ -826,7 +826,7 @@ func (r *Repository) ExpireStaleOrders(ctx context.Context) (int64, error) {
 func (r *Repository) ListPendingCryptoOrders(ctx context.Context) ([]Order, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
-		       quantity, unit_price_fen, total_amount_fen,
+		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
@@ -944,7 +944,7 @@ func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo st
 
 	row := conn.QueryRowContext(ctx, `
 		SELECT id, order_no, product_id, sku_id, product_name, sku_name,
-		       quantity, unit_price_fen, total_amount_fen,
+		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
@@ -1254,7 +1254,7 @@ func scanOrder(s rowScanner) (*Order, error) {
 	var paidAt, deliveredAt sql.NullTime
 	err := s.Scan(
 		&o.ID, &o.OrderNo, &o.ProductID, &o.SKUID, &o.ProductName, &o.SKUName,
-		&o.Quantity, &o.UnitPriceFen, &o.TotalAmountFen,
+		&o.Quantity, &o.UnitPriceFen, &o.FeeAmountFen, &o.TotalAmountFen,
 		&o.BuyerEmail, &o.QueryPwdHash, &o.QueryPwdCiphertext, &o.PayChannel, &o.PayProvider,
 		&o.TradeNo, &o.PayURL, &o.QRCode, &o.CryptoAmount, &o.CryptoCurrency, &o.CryptoNetwork, &o.CryptoAddress, &o.Status, &o.ClientIP,
 		&o.ExpiresAt, &paidAt, &deliveredAt, &o.CreatedAt, &o.UpdatedAt,

@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS orders (
     sku_name TEXT NOT NULL,
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     unit_price_fen INTEGER NOT NULL CHECK (unit_price_fen > 0),
+    fee_amount_fen INTEGER NOT NULL DEFAULT 0,
     total_amount_fen INTEGER NOT NULL CHECK (total_amount_fen > 0),
     buyer_email TEXT NOT NULL,
     query_pwd_hash TEXT NOT NULL,   -- salted hash (scrypt/argon2/bcrypt) of buyer query password

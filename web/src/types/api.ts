@@ -13,6 +13,8 @@ export interface PaymentChannelInfo {
   name: string;
   mode: 'qrcode' | 'redirect' | 'crypto' | 'binance' | 'mock';
   icon_url?: string;
+  fee_rate_percent?: number;
+  fee_fixed_fen?: number;
 }
 
 export interface SiteConfig {
@@ -82,6 +84,7 @@ export interface CreateOrderResponse {
   sku_name: string;
   quantity: number;
   unit_price_fen: number;
+  fee_amount_fen?: number;
   total_amount_fen: number;
   pay_channel: string;
   pay_mode: 'qrcode' | 'redirect' | 'crypto' | 'binance' | 'mock';
@@ -103,6 +106,7 @@ export interface OrderStatusResponse {
   sku_name: string;
   quantity: number;
   unit_price_fen: number;
+  fee_amount_fen?: number;
   total_amount_fen: number;
   buyer_email?: string;
   pay_channel: string;
@@ -152,6 +156,7 @@ export interface AdminOrder {
   sku_name: string;
   quantity: number;
   unit_price_fen: number;
+  fee_amount_fen?: number;
   total_amount_fen: number;
   buyer_email: string;
   query_password?: string;

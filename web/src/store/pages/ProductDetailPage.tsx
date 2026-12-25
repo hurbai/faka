@@ -37,6 +37,25 @@ function getChannelModeLabel(mode: string): string {
   return '测试模拟';
 }
 
+function calcChannelFeeFen(subtotalFen: number, ratePercent = 0, fixedFen = 0): number {
+  const rateBps = Math.round(Math.max(0, ratePercent) * 100);
+  const pctFee = Math.floor((subtotalFen * rateBps + 5000) / 10000);
+  return pctFee + Math.max(0, Math.round(fixedFen));
+}
+
+function formatChannelFeeTag(ratePercent = 0, fixedFen = 0): string {
+  const parts: string[] = [];
+  if (ratePercent > 0) {
+    const formattedRate = Number(ratePercent.toFixed(2)).toString();
+    parts.push(`${formattedRate}%`);
+  }
+  if (fixedFen > 0) {
+    parts.push(formatYuan(fixedFen));
+  }
+  if (parts.length === 0) return '';
+  return `手续费 ${parts.join(' + ')}`;
+}
+
 interface ProductDetailContentProps {
   product: Product;
 }
@@ -269,7 +288,17 @@ export const ProductDetailPage: React.FC = () => {
   };
 
   const outOfStock = !selectedSku || selectedSku.stock <= 0;
-  const totalFen = (selectedSku?.price_fen || 0) * quantity;
+  const subtotalFen = (selectedSku?.price_fen || 0) * quantity;
+  const selectedChannel = useMemo(
+    () => channels.find((c) => c.code === payChannel) || null,
+    [channels, payChannel]
+  );
+  const feeFen = calcChannelFeeFen(
+    subtotalFen,
+    selectedChannel?.fee_rate_percent,
+    selectedChannel?.fee_fixed_fen
+  );
+  const payableFen = subtotalFen + feeFen;
   const savedFen =
     selectedSku && selectedSku.original_price_fen > selectedSku.price_fen
       ? (selectedSku.original_price_fen - selectedSku.price_fen) * quantity
@@ -680,6 +709,7 @@ export const ProductDetailPage: React.FC = () => {
               <div className="space-y-2">
                 {channels.map((ch) => {
                   const active = payChannel === ch.code;
+                  const feeTag = formatChannelFeeTag(ch.fee_rate_percent, ch.fee_fixed_fen);
                   return (
                     <button
                       key={ch.code}
@@ -714,12 +744,22 @@ export const ProductDetailPage: React.FC = () => {
                         ) : (
                           <CreditCard className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-secondary)' }} />
                         )}
-                        <span
-                          className="text-[13.5px] font-medium truncate"
-                          style={{ color: 'var(--ui-fg)' }}
-                        >
-                          {ch.name}
-                        </span>
+                        <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className="text-[13.5px] font-medium truncate"
+                            style={{ color: 'var(--ui-fg)' }}
+                          >
+                            {ch.name}
+                          </span>
+                          {feeTag && (
+                            <span
+                              className="text-[11px] ui-tabular shrink-0"
+                              style={{ color: 'var(--ui-fg-muted)' }}
+                            >
+                              {feeTag}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <span
                         className="text-[11.5px] px-2 py-0.5 rounded-full shrink-0"
@@ -741,9 +781,18 @@ export const ProductDetailPage: React.FC = () => {
 
           {/* Total & Primary Submit Button */}
           <div
-            className="pt-4 space-y-3.5"
+            className="pt-4 space-y-3"
             style={{ borderTop: '1px solid var(--ui-border)' }}
           >
+            {feeFen > 0 && (
+              <div className="flex items-center justify-between gap-2 text-[13px]">
+                <span style={{ color: 'var(--ui-fg-muted)' }}>渠道手续费</span>
+                <span className="ui-tabular font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  +{formatYuan(feeFen)}
+                </span>
+              </div>
+            )}
+
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[13.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
                 应付总额
@@ -764,7 +813,7 @@ export const ProductDetailPage: React.FC = () => {
                   className="ui-serif ui-tabular text-[26px] font-semibold"
                   style={{ color: 'var(--ui-fg)' }}
                 >
-                  {formatYuan(totalFen)}
+                  {formatYuan(payableFen)}
                 </span>
               </div>
             </div>

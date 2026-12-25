@@ -433,6 +433,14 @@ export const OrderPage: React.FC = () => {
             >
               {formatYuan(order.total_amount_fen)}
             </div>
+            {(order.fee_amount_fen ?? 0) > 0 && (
+              <div
+                className="mt-0.5 text-[12px] ui-tabular"
+                style={{ color: 'var(--ui-fg-muted)' }}
+              >
+                （含手续费 {formatYuan(order.fee_amount_fen!)}）
+              </div>
+            )}
           </div>
         </div>
 

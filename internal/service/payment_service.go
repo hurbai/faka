@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,11 +17,33 @@ import (
 )
 
 type PaymentChannelDTO struct {
-	Code     string `json:"code"`
-	Provider string `json:"provider"`
-	Name     string `json:"name"`
-	Mode     string `json:"mode"` // qrcode | redirect | crypto | binance | mock
-	IconURL  string `json:"icon_url,omitempty"`
+	Code           string  `json:"code"`
+	Provider       string  `json:"provider"`
+	Name           string  `json:"name"`
+	Mode           string  `json:"mode"` // qrcode | redirect | crypto | binance | mock
+	IconURL        string  `json:"icon_url,omitempty"`
+	FeeRatePercent float64 `json:"fee_rate_percent"`
+	FeeFixedFen    int64   `json:"fee_fixed_fen"`
+}
+
+// CalculateChannelFeeFen computes exact integer channel fee in fen without floating-point drift.
+func CalculateChannelFeeFen(subtotalFen int64, feeRatePercent float64, feeFixedFen int64) int64 {
+	if subtotalFen <= 0 {
+		return 0
+	}
+	if feeRatePercent < 0 || math.IsNaN(feeRatePercent) || math.IsInf(feeRatePercent, 0) {
+		feeRatePercent = 0
+	}
+	if feeFixedFen < 0 {
+		feeFixedFen = 0
+	}
+	rateBps := int64(math.Round(feeRatePercent * 100))
+	pctFee := (subtotalFen*rateBps + 5000) / 10000
+	total := pctFee + feeFixedFen
+	if total < 0 {
+		return 0
+	}
+	return total
 }
 
 type AdminPaymentConfigDTO struct {
@@ -88,6 +112,7 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 			_ = json.Unmarshal([]byte(pc.ConfigJSON), &rawCfg)
 		}
 		iconURL := strings.TrimSpace(asString(rawCfg["icon_url"]))
+		feeRate, feeFixed := extractFeeConfig(rawCfg)
 		dn := strings.TrimSpace(pc.DisplayName)
 
 		switch pc.Provider {
@@ -96,11 +121,13 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 				dn = "支付宝当面付"
 			}
 			channels = append(channels, PaymentChannelDTO{
-				Code:     "alipay_f2f",
-				Provider: "alipay_f2f",
-				Name:     dn,
-				Mode:     "qrcode",
-				IconURL:  iconURL,
+				Code:           "alipay_f2f",
+				Provider:       "alipay_f2f",
+				Name:           dn,
+				Mode:           "qrcode",
+				IconURL:        iconURL,
+				FeeRatePercent: feeRate,
+				FeeFixedFen:    feeFixed,
 			})
 		case "epay":
 			if dn == "" {
@@ -120,15 +147,15 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 				switch ch {
 				case "alipay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_alipay", Provider: "epay", Name: dn + " · 支付宝", Mode: mode, IconURL: iconURL,
+						Code: "epay_alipay", Provider: "epay", Name: dn + " · 支付宝", Mode: mode, IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
 					})
 				case "wxpay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_wxpay", Provider: "epay", Name: dn + " · 微信", Mode: mode, IconURL: iconURL,
+						Code: "epay_wxpay", Provider: "epay", Name: dn + " · 微信", Mode: mode, IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
 					})
 				case "qqpay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_qqpay", Provider: "epay", Name: dn + " · QQ", Mode: mode, IconURL: iconURL,
+						Code: "epay_qqpay", Provider: "epay", Name: dn + " · QQ", Mode: mode, IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
 					})
 				}
 			}
@@ -139,12 +166,12 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 			uc := parseUSDTConfig(pc.ConfigJSON, nil)
 			if uc.EnableTRC20 && uc.TRC20Address != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "usdt_trc20", Provider: "usdt", Name: dn + " · TRC20", Mode: "crypto", IconURL: iconURL,
+					Code: "usdt_trc20", Provider: "usdt", Name: dn + " · TRC20", Mode: "crypto", IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
 				})
 			}
 			if uc.EnableBEP20 && uc.BEP20Address != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "usdt_bep20", Provider: "usdt", Name: dn + " · BEP20", Mode: "crypto", IconURL: iconURL,
+					Code: "usdt_bep20", Provider: "usdt", Name: dn + " · BEP20", Mode: "crypto", IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
 				})
 			}
 		case "binance_pay":
@@ -155,7 +182,7 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 			bc := parseBinancePayConfig(pc.ConfigJSON, secrets)
 			if bc.BinanceUID != "" && bc.APIKey != "" && bc.APISecret != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "binance_c2c", Provider: "binance_pay", Name: dn, Mode: "binance", IconURL: iconURL,
+					Code: "binance_c2c", Provider: "binance_pay", Name: dn, Mode: "binance", IconURL: iconURL, FeeRatePercent: feeRate, FeeFixedFen: feeFixed,
 				})
 			}
 		case "mock":
@@ -164,11 +191,13 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 					dn = "测试模拟支付"
 				}
 				channels = append(channels, PaymentChannelDTO{
-					Code:     "mock",
-					Provider: "mock",
-					Name:     dn,
-					Mode:     "mock",
-					IconURL:  iconURL,
+					Code:           "mock",
+					Provider:       "mock",
+					Name:           dn,
+					Mode:           "mock",
+					IconURL:        iconURL,
+					FeeRatePercent: feeRate,
+					FeeFixedFen:    feeFixed,
 				})
 			}
 		}
@@ -333,6 +362,20 @@ func (s *PaymentService) UpdateAdminPayment(ctx context.Context, provider string
 		}
 		input.Config["qr_image"] = qrURL
 	}
+	if rawRate, ok := input.Config["fee_rate_percent"]; ok {
+		rate, err := parseNonNegFloat(rawRate)
+		if err != nil || rate < 0 || rate > 100 {
+			return errors.New("百分比手续费必须在 0 到 100 之间")
+		}
+		input.Config["fee_rate_percent"] = rate
+	}
+	if rawFixed, ok := input.Config["fee_fixed_fen"]; ok {
+		fixed, err := parseNonNegInt64(rawFixed)
+		if err != nil || fixed < 0 {
+			return errors.New("固定手续费不能为负数")
+		}
+		input.Config["fee_fixed_fen"] = fixed
+	}
 
 	cfgBytes, err := json.Marshal(input.Config)
 	if err != nil {
@@ -453,6 +496,87 @@ func asString(v any) string {
 func asBool(v any) bool {
 	b, _ := v.(bool)
 	return b
+}
+
+// GetProviderFeeConfig loads (fee_rate_percent, fee_fixed_fen) for the given provider.
+func (s *PaymentService) GetProviderFeeConfig(ctx context.Context, providerName string) (float64, int64) {
+	pc, err := s.repo.GetPaymentConfig(ctx, providerName)
+	if err != nil || pc == nil || strings.TrimSpace(pc.ConfigJSON) == "" {
+		return 0, 0
+	}
+	raw := make(map[string]any)
+	if err := json.Unmarshal([]byte(pc.ConfigJSON), &raw); err != nil {
+		return 0, 0
+	}
+	return extractFeeConfig(raw)
+}
+
+func extractFeeConfig(raw map[string]any) (float64, int64) {
+	var rate float64
+	if v, ok := raw["fee_rate_percent"]; ok {
+		if parsed, err := parseNonNegFloat(v); err == nil && parsed >= 0 && parsed <= 100 {
+			rate = parsed
+		}
+	}
+	var fixed int64
+	if v, ok := raw["fee_fixed_fen"]; ok {
+		if parsed, err := parseNonNegInt64(v); err == nil && parsed >= 0 {
+			fixed = parsed
+		}
+	}
+	return rate, fixed
+}
+
+func parseNonNegFloat(v any) (float64, error) {
+	switch x := v.(type) {
+	case nil:
+		return 0, nil
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return 0, errors.New("invalid float")
+		}
+		return x, nil
+	case int:
+		return float64(x), nil
+	case int64:
+		return float64(x), nil
+	case string:
+		s := strings.TrimSpace(x)
+		if s == "" {
+			return 0, nil
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return 0, errors.New("invalid float string")
+		}
+		return f, nil
+	default:
+		return 0, errors.New("unsupported float type")
+	}
+}
+
+func parseNonNegInt64(v any) (int64, error) {
+	switch x := v.(type) {
+	case nil:
+		return 0, nil
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return 0, errors.New("invalid int")
+		}
+		return int64(math.Round(x)), nil
+	case int:
+		return int64(x), nil
+	case int64:
+		return x, nil
+	case string:
+		s := strings.TrimSpace(x)
+		if s == "" {
+			return 0, nil
+		}
+		return strconv.ParseInt(s, 10, 64)
+	default:
+		return 0, errors.New("unsupported int type")
+	}
 }
 
 func (s *PaymentService) decryptSecrets(ciphertext string) (map[string]string, error) {

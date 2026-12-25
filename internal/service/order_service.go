@@ -31,6 +31,7 @@ type CreateOrderResult struct {
 	SKUName        string    `json:"sku_name"`
 	Quantity       int       `json:"quantity"`
 	UnitPriceFen   int64     `json:"unit_price_fen"`
+	FeeAmountFen   int64     `json:"fee_amount_fen"`
 	TotalAmountFen int64     `json:"total_amount_fen"`
 	PayChannel     string    `json:"pay_channel"`
 	PayMode        string    `json:"pay_mode"`
@@ -52,6 +53,7 @@ type OrderStatusResult struct {
 	SKUName        string     `json:"sku_name"`
 	Quantity       int        `json:"quantity"`
 	UnitPriceFen   int64      `json:"unit_price_fen"`
+	FeeAmountFen   int64      `json:"fee_amount_fen"`
 	TotalAmountFen int64      `json:"total_amount_fen"`
 	PayChannel     string     `json:"pay_channel"`
 	PayURL         string     `json:"pay_url,omitempty"`
@@ -195,7 +197,10 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		return nil, fmt.Errorf("加密查询密码失败: %w", err)
 	}
 
-	totalFen := sku.PriceFen * int64(input.Quantity)
+	subtotalFen := sku.PriceFen * int64(input.Quantity)
+	feeRate, feeFixed := s.paymentSvc.GetProviderFeeConfig(ctx, providerName)
+	feeFen := CalculateChannelFeeFen(subtotalFen, feeRate, feeFixed)
+	totalFen := subtotalFen + feeFen
 	expiresAt := time.Now().Add(time.Duration(s.cfg.OrderExpireMin) * time.Minute)
 
 	var cryptoAmount, cryptoCurrency, cryptoNetwork, cryptoAddress, binanceUID, binanceQRImage string
@@ -240,6 +245,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		SKUName:            sku.Name,
 		Quantity:           input.Quantity,
 		UnitPriceFen:       sku.PriceFen,
+		FeeAmountFen:       feeFen,
 		TotalAmountFen:     totalFen,
 		BuyerEmail:         input.BuyerEmail,
 		QueryPwdHash:       pwdHash,
@@ -306,6 +312,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		SKUName:        order.SKUName,
 		Quantity:       order.Quantity,
 		UnitPriceFen:   order.UnitPriceFen,
+		FeeAmountFen:   order.FeeAmountFen,
 		TotalAmountFen: order.TotalAmountFen,
 		PayChannel:     order.PayChannel,
 		PayMode:        payMode,
@@ -373,6 +380,7 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 		SKUName:        order.SKUName,
 		Quantity:       order.Quantity,
 		UnitPriceFen:   order.UnitPriceFen,
+		FeeAmountFen:   order.FeeAmountFen,
 		TotalAmountFen: order.TotalAmountFen,
 		PayChannel:     order.PayChannel,
 		PayURL:         order.PayURL,
@@ -444,6 +452,7 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 			SKUName:        o.SKUName,
 			Quantity:       o.Quantity,
 			UnitPriceFen:   o.UnitPriceFen,
+			FeeAmountFen:   o.FeeAmountFen,
 			TotalAmountFen: o.TotalAmountFen,
 			PayChannel:     o.PayChannel,
 			PaidAt:         o.PaidAt,

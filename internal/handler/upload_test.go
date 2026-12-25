@@ -625,3 +625,82 @@ func TestPaymentCustomDisplayNameAndIconURL(t *testing.T) {
 		t.Fatalf("expected mock channel in site config, got %+v", siteResp.Data.PaymentChannels)
 	}
 }
+
+func TestPaymentChannelFeeEndToEnd(t *testing.T) {
+	cfg, _, router, cookies, csrf := setupUploadTestEnv(t)
+	cfg.EnableMockPay = true
+
+	// Configure 2.5% + ¥0.50 (50 fen) fee on mock provider
+	b, _ := json.Marshal(map[string]any{
+		"display_name": "测试模拟支付",
+		"enabled":      true,
+		"config": map[string]any{
+			"fee_rate_percent": 2.5,
+			"fee_fixed_fen":    50,
+		},
+		"secrets": map[string]string{},
+	})
+	putReq := httptest.NewRequest(http.MethodPut, "/api/v1/admin/payments/mock", bytes.NewReader(b))
+	putReq.Header.Set("Content-Type", "application/json")
+	putReq.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		putReq.AddCookie(ck)
+	}
+	putRec := httptest.NewRecorder()
+	router.ServeHTTP(putRec, putReq)
+	if putRec.Code != http.StatusOK {
+		t.Fatalf("PUT mock fee config failed: %d %s", putRec.Code, putRec.Body.String())
+	}
+
+	// Verify GET /api/v1/site/config exposes fee_rate_percent and fee_fixed_fen
+	cfgRec := httptest.NewRecorder()
+	router.ServeHTTP(cfgRec, httptest.NewRequest(http.MethodGet, "/api/v1/site/config", nil))
+	if !strings.Contains(cfgRec.Body.String(), `"fee_rate_percent":2.5`) || !strings.Contains(cfgRec.Body.String(), `"fee_fixed_fen":50`) {
+		t.Fatalf("expected fee config in site/config, got: %s", cfgRec.Body.String())
+	}
+
+	// Create order on SKU 1 (price 1500 fen * 1 = 1500; fee = round(1500*2.5%) + 50 = 38 + 50 = 88; total = 1588)
+	ordBody, _ := json.Marshal(map[string]any{
+		"sku_id":         1,
+		"quantity":       1,
+		"buyer_email":    "fee@example.com",
+		"query_password": "feepassword",
+		"pay_channel":    "mock",
+	})
+	ordReq := httptest.NewRequest(http.MethodPost, "/api/v1/orders", bytes.NewReader(ordBody))
+	ordReq.Header.Set("Content-Type", "application/json")
+	ordRec := httptest.NewRecorder()
+	router.ServeHTTP(ordRec, ordReq)
+	if ordRec.Code != http.StatusOK {
+		t.Fatalf("CreateOrder failed: %d %s", ordRec.Code, ordRec.Body.String())
+	}
+	var ordResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			OrderNo        string `json:"order_no"`
+			DeliveryToken  string `json:"delivery_token"`
+			UnitPriceFen   int64  `json:"unit_price_fen"`
+			FeeAmountFen   int64  `json:"fee_amount_fen"`
+			TotalAmountFen int64  `json:"total_amount_fen"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(ordRec.Body.Bytes(), &ordResp); err != nil {
+		t.Fatalf("unmarshal order: %v", err)
+	}
+	if ordResp.Data.FeeAmountFen != 88 || ordResp.Data.TotalAmountFen != 1588 {
+		t.Fatalf("expected fee=88 total=1588, got %+v", ordResp.Data)
+	}
+
+	// Pay via mock and verify status response also returns fee_amount_fen=88 & total=1588
+	payBody, _ := json.Marshal(map[string]string{
+		"order_no": ordResp.Data.OrderNo,
+		"token":    ordResp.Data.DeliveryToken,
+	})
+	payReq := httptest.NewRequest(http.MethodPost, "/api/v1/payments/mock/pay", bytes.NewReader(payBody))
+	payReq.Header.Set("Content-Type", "application/json")
+	payRec := httptest.NewRecorder()
+	router.ServeHTTP(payRec, payReq)
+	if payRec.Code != http.StatusOK || !strings.Contains(payRec.Body.String(), `"fee_amount_fen":88`) || !strings.Contains(payRec.Body.String(), `"total_amount_fen":1588`) {
+		t.Fatalf("MockPay response mismatch: status=%d body=%s", payRec.Code, payRec.Body.String())
+	}
+}

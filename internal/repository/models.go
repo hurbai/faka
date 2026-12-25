@@ -81,8 +81,9 @@ type Order struct {
 	ProductName    string     `json:"product_name"`
 	SKUName        string     `json:"sku_name"`
 	Quantity       int        `json:"quantity"`
-	UnitPriceFen   int64      `json:"unit_price_fen"`
-	TotalAmountFen int64      `json:"total_amount_fen"`
+	UnitPriceFen       int64      `json:"unit_price_fen"`
+	FeeAmountFen       int64      `json:"fee_amount_fen"`
+	TotalAmountFen     int64      `json:"total_amount_fen"`
 	BuyerEmail         string     `json:"buyer_email,omitempty"`
 	QueryPwdHash       string     `json:"-"`
 	QueryPwdCiphertext string     `json:"-"`

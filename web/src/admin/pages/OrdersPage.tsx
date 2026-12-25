@@ -416,7 +416,13 @@ export const OrdersPage: React.FC = () => {
                   ? `${selectedOrder.sku_name} × ${selectedOrder.quantity}`
                   : `默认规格 × ${selectedOrder.quantity}`,
               },
-              { k: '单价 / 总价', v: `${formatYuan(selectedOrder.unit_price_fen)} / ${formatYuan(selectedOrder.total_amount_fen)}` },
+              ...(selectedOrder.fee_amount_fen && selectedOrder.fee_amount_fen > 0
+                ? [{ k: '渠道手续费', v: formatYuan(selectedOrder.fee_amount_fen) }]
+                : []),
+              {
+                k: '订单金额',
+                v: `${formatYuan(selectedOrder.total_amount_fen)}（单价 ${formatYuan(selectedOrder.unit_price_fen)}）`,
+              },
               { k: '买家邮箱', v: selectedOrder.buyer_email },
               {
                 k: '查单密码',

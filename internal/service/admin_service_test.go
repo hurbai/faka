@@ -160,3 +160,25 @@ func TestAdminService_ImportCardsAllowDuplicates(t *testing.T) {
 		}
 	}
 }
+
+func TestCalculateChannelFeeFen(t *testing.T) {
+	cases := []struct {
+		subtotal int64
+		rate     float64
+		fixed    int64
+		want     int64
+	}{
+		{1500, 0, 0, 0},
+		{1500, 2.5, 0, 38},     // 1500 * 250 / 10000 = 37.5 -> half-up = 38 fen
+		{1500, 2.5, 50, 88},    // 38 + 50 = 88 fen
+		{1000, 1.0, 20, 30},    // 10 + 20 = 30 fen
+		{99, 0.5, 0, 0},        // 99 * 50 = 4950 < 5000 -> 0 fen
+		{100, 0.5, 0, 1},       // 100 * 50 = 5000 -> 1 fen
+		{1500, -5, -10, 0},     // negative clamped to 0
+	}
+	for _, tc := range cases {
+		if got := CalculateChannelFeeFen(tc.subtotal, tc.rate, tc.fixed); got != tc.want {
+			t.Fatalf("CalculateChannelFeeFen(%d, %v, %d) = %d, want %d", tc.subtotal, tc.rate, tc.fixed, got, tc.want)
+		}
+	}
+}
