@@ -587,7 +587,7 @@ export const ProductsPage: React.FC = () => {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left border-collapse">
+              <table className="w-full min-w-[860px] text-left border-collapse">
                 <thead>
                   <tr
                     className="h-[38px] text-[11px] font-medium tracking-wider"
@@ -597,13 +597,14 @@ export const ProductsPage: React.FC = () => {
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="px-4 font-medium w-[100px]">ID</th>
+                    <th className="px-4 font-medium w-[92px]">ID</th>
                     <th className="px-4 font-medium">名称</th>
-                    <th className="px-4 font-medium w-[150px]">价格</th>
-                    <th className="px-4 font-medium w-[130px]">分类</th>
-                    <th className="px-4 font-medium w-[78px]">排序</th>
-                    <th className="px-4 font-medium w-[92px]">状态</th>
-                    <th className="px-4 font-medium text-right w-[140px]">操作</th>
+                    <th className="px-4 font-medium w-[145px]">价格</th>
+                    <th className="px-4 font-medium w-[150px]">库存</th>
+                    <th className="px-4 font-medium w-[124px]">分类</th>
+                    <th className="px-4 font-medium w-[72px]">排序</th>
+                    <th className="px-4 font-medium w-[86px]">状态</th>
+                    <th className="px-4 font-medium text-right w-[144px]">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
@@ -614,12 +615,6 @@ export const ProductsPage: React.FC = () => {
                     const skuCount = prod.skus?.length || 0;
                     const catName =
                       prod.category_name || categoryNameMap.get(prod.category_id) || '未分类';
-                    const stockTone =
-                      stockInfo.state === 'sold_out'
-                        ? { bg: 'var(--ui-danger-subtle)', color: 'var(--ui-danger)' }
-                        : stockInfo.state === 'low_stock'
-                          ? { bg: 'var(--ui-warning-subtle)', color: 'var(--ui-warning)' }
-                          : { bg: 'var(--ui-success-subtle)', color: 'var(--ui-success)' };
 
                     return (
                       <tr
@@ -627,20 +622,20 @@ export const ProductsPage: React.FC = () => {
                         className="text-[13.5px] transition-colors hover:bg-[var(--ui-surface-hover)]"
                         style={{ borderColor: 'var(--ui-border)' }}
                       >
-                        <td className="py-3.5 px-4 align-middle" style={{ color: 'var(--ui-fg-muted)' }}>
+                        <td className="py-3 px-4 align-middle" style={{ color: 'var(--ui-fg-muted)' }}>
                           <CopyMonoText value={String(prod.id)} display={`#${prod.id}`} />
                         </td>
-                        <td className="py-3.5 px-4 align-middle">
+                        <td className="py-3 px-4 align-middle">
                           <div className="flex items-center gap-3 min-w-0">
                             {prod.cover_image ? (
                               <img
                                 src={prod.cover_image}
                                 alt={prod.name}
-                                className="w-11 h-11 rounded-[10px] object-cover border border-[var(--ui-border)] shrink-0"
+                                className="w-[38px] h-[38px] rounded-[8px] object-cover border border-[var(--ui-border)] shrink-0"
                               />
                             ) : (
                               <span
-                                className="w-11 h-11 rounded-[10px] shrink-0 flex items-center justify-center ui-serif text-[15px] font-semibold select-none"
+                                className="w-[38px] h-[38px] rounded-[8px] shrink-0 flex items-center justify-center ui-serif text-[14px] font-semibold select-none"
                                 style={{
                                   backgroundColor: toneObj.varName,
                                   color: 'var(--ui-fg)',
@@ -650,10 +645,10 @@ export const ProductsPage: React.FC = () => {
                                 {prod.name.slice(0, 1)}
                               </span>
                             )}
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex items-center gap-2 min-w-0">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0">
                                 <span
-                                  className="font-medium text-[14px] truncate"
+                                  className="font-medium text-[13.5px] leading-snug truncate"
                                   style={{ color: 'var(--ui-fg)' }}
                                 >
                                   {prod.name}
@@ -661,62 +656,55 @@ export const ProductsPage: React.FC = () => {
                                 {prod.badge && <StatusBadge tone="accent" label={prod.badge} />}
                               </div>
                               <div
-                                className="ui-mono text-[12px] truncate"
+                                className="ui-mono text-[12px] leading-snug truncate mt-0.5"
                                 style={{ color: 'var(--ui-fg-muted)' }}
                               >
                                 {prod.slug}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                <span
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium"
-                                  style={{
-                                    backgroundColor: 'var(--ui-bg-subtle)',
-                                    color: 'var(--ui-fg-secondary)',
-                                  }}
-                                >
-                                  自动发卡
-                                </span>
-                                <span
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium ui-tabular"
-                                  style={{
-                                    backgroundColor: 'var(--ui-bg-subtle)',
-                                    color: 'var(--ui-fg-secondary)',
-                                  }}
-                                >
-                                  {skuCount} 个规格
-                                </span>
-                                <span
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[11px] font-medium ui-tabular"
-                                  style={{
-                                    backgroundColor: stockTone.bg,
-                                    color: stockTone.color,
-                                  }}
-                                >
-                                  库存 {stockInfo.totalStock}
-                                </span>
                               </div>
                             </div>
                           </div>
                         </td>
                         <td
-                          className="py-3.5 px-4 align-middle ui-mono ui-tabular font-medium whitespace-nowrap text-[13px]"
+                          className="py-3 px-4 align-middle ui-mono ui-tabular font-medium whitespace-nowrap text-[13px]"
                           style={{ color: 'var(--ui-fg)' }}
                         >
                           {getProductPriceRange(prod)}
                         </td>
-                        <td className="py-3.5 px-4 align-middle">
+                        <td className="py-3 px-4 align-middle whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            {skuCount === 0 ? (
+                              <StatusBadge tone="neutral" label="未设规格" />
+                            ) : stockInfo.totalStock === 0 ? (
+                              <StatusBadge tone="danger" label="缺货 0" />
+                            ) : (
+                              <StatusBadge
+                                tone={stockInfo.state === 'low_stock' ? 'warning' : 'success'}
+                                label={`有货 ${stockInfo.totalStock}`}
+                              />
+                            )}
+                            {skuCount > 1 && (
+                              <span
+                                className="text-[12px] ui-tabular"
+                                style={{ color: 'var(--ui-fg-muted)' }}
+                              >
+                                · {skuCount} 规格
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 align-middle">
                           <TagChip label={catName} />
                         </td>
-                        <td className="py-3.5 px-4 align-middle ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
+                        <td className="py-3 px-4 align-middle ui-mono ui-tabular text-[13px]" style={{ color: 'var(--ui-fg-secondary)' }}>
                           {prod.sort_order}
                         </td>
-                        <td className="py-3.5 px-4 align-middle">
+                        <td className="py-3 px-4 align-middle">
                           <StatusBadge
                             tone={prod.is_active ? 'success' : 'neutral'}
                             label={prod.is_active ? '上架' : '下架'}
                           />
                         </td>
-                        <td className="py-3.5 px-4 align-middle text-right whitespace-nowrap">
+                        <td className="py-3 px-4 align-middle text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
