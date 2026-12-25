@@ -425,30 +425,71 @@ type skeletonOptions struct {
 	ShowSKUChips bool
 }
 
+func estimateAnnouncementLines(text string) int {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return 0
+	}
+	lines := 0
+	for _, rawLine := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		n := len([]rune(strings.TrimSpace(rawLine)))
+		if n == 0 {
+			lines++
+			continue
+		}
+		wrapped := (n + 69) / 70
+		if wrapped < 1 {
+			wrapped = 1
+		}
+		lines += wrapped
+	}
+	if lines < 1 {
+		lines = 1
+	}
+	if lines > 6 {
+		lines = 6
+	}
+	return lines
+}
+
+func estimateTabWidthPx(label string) int {
+	units := 0.0
+	for _, r := range strings.TrimSpace(label) {
+		if r > 127 {
+			units += 1.0
+		} else if r == ' ' {
+			units += 0.35
+		} else {
+			units += 0.58
+		}
+	}
+	w := int(units*13.0+0.5) + 28 // px-3.5 (14px * 2)
+	if w < 56 {
+		w = 56
+	}
+	if w > 180 {
+		w = 180
+	}
+	return w
+}
+
 func renderSkeletonHTML(opts skeletonOptions) string {
-	bg := "#FAF9F5"
-	surface := "#FFFFFF"
-	shimmer := "#F3F1EB"
-	border := "#E8E5DD"
-	borderStrong := "#DFDBD0"
-	fgPrimary := "#141413"
-	fgSecondary := "#5A5852"
-	tabTrack := "#F0EEE6"
-	tabActive := "#FFFFFF"
-	accent := "#D97757"
-	accentFg := "#B85C3C"
+	bg := "var(--ui-bg, #FAF9F5)"
+	surface := "var(--ui-surface, #FFFFFF)"
+	shimmer := "var(--ui-bg-subtle, #F3F1EB)"
+	border := "var(--ui-border, #E8E5DD)"
+	borderStrong := "var(--ui-border-strong, #DFDBD0)"
+	tabTrack := "var(--ui-tab-track, #F0EEE6)"
+	tabActive := "var(--ui-tab-active, #FFFFFF)"
+	accent := "var(--ui-accent, #D97757)"
 	if opts.ColorMode == "dark" {
-		bg = "#1C1B18"
-		surface = "#24231F"
-		shimmer = "#272622"
-		border = "#33312B"
-		borderStrong = "#3F3D36"
-		fgPrimary = "#F5F3EC"
-		fgSecondary = "#B8B4A8"
-		tabTrack = "#252420"
-		tabActive = "#35332D"
-		accent = "#D97757"
-		accentFg = "#E59276"
+		bg = "var(--ui-bg, #1C1B18)"
+		surface = "var(--ui-surface, #24231F)"
+		shimmer = "var(--ui-bg-subtle, #272622)"
+		border = "var(--ui-border, #33312B)"
+		borderStrong = "var(--ui-border-strong, #3F3D36)"
+		tabTrack = "var(--ui-tab-track, #252420)"
+		tabActive = "var(--ui-tab-active, #35332D)"
 	}
 
 	var b strings.Builder
@@ -482,16 +523,36 @@ func renderSkeletonHTML(opts skeletonOptions) string {
 	case "query":
 		b.WriteString(fmt.Sprintf(`<div style="max-width:640px;margin:16px auto;background:%s;border:1px solid %s;border-radius:14px;padding:28px;"><div class="faka-sk" style="width:140px;height:24px;border-radius:6px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:40px;border-radius:10px;background:%s;margin-bottom:12px;"></div><div class="faka-sk" style="height:40px;border-radius:10px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:42px;border-radius:10px;background:%s;"></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer))
 	default:
-		// Render real announcement box with exact HomePage padding/typography for 0px layout shift
-		if ann := strings.TrimSpace(opts.Announcement); ann != "" {
-			b.WriteString(fmt.Sprintf(`<aside class="faka-sk-gap" style="border-radius:10px;padding:14px 16px;background:%s;border:1px solid %s;border-left:3px solid %s;box-sizing:border-box;"><div style="font-size:12px;font-weight:600;letter-spacing:0.025em;color:%s;margin-bottom:6px;line-height:1.33;">站点公告</div><div style="font-size:13.5px;line-height:1.7;color:%s;white-space:pre-line;word-break:break-word;">%s</div></aside>`, shimmer, border, accent, accentFg, fgSecondary, html.EscapeString(ann)))
+		// Pure-shimmer announcement skeleton matching exact HomePage announcement height (no raw text flash)
+		if lines := estimateAnnouncementLines(opts.Announcement); lines > 0 {
+			b.WriteString(fmt.Sprintf(`<aside class="faka-sk-gap" style="border-radius:10px;padding:14px 16px;background:%s;border:1px solid %s;border-left:3px solid %s;box-sizing:border-box;"><div class="faka-sk" style="width:62px;height:14px;border-radius:5px;background:%s;margin-bottom:8px;"></div>`, shimmer, border, accent, borderStrong))
+			for i := 0; i < lines; i++ {
+				w := "82%"
+				if i == lines-1 && lines > 1 {
+					w = "54%"
+				} else if lines == 1 {
+					w = "52%"
+				}
+				mb := "0"
+				if i < lines-1 {
+					mb = "9px"
+				}
+				b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:%s;height:15px;border-radius:5px;background:%s;margin-bottom:%s;"></div>`, w, borderStrong, mb))
+			}
+			b.WriteString(`</aside>`)
 		}
-		// Segmented category tabs + search toolbar: render exact SegmentedTabs for 0px horizontal jump
+		// Pure-shimmer segmented category tabs matching exact SegmentedTabs width & height (no raw text flash)
 		b.WriteString(`<div class="faka-sk-gap" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">`)
 		b.WriteString(fmt.Sprintf(`<div style="display:inline-flex;align-items:center;height:36px;padding:3.5px;border-radius:12px;background:%s;border:1px solid %s;box-sizing:border-box;max-width:100%%;overflow:hidden;">`, tabTrack, borderStrong))
-		b.WriteString(fmt.Sprintf(`<span style="display:inline-flex;align-items:center;height:100%%;padding:0 14px;border-radius:9px;background:%s;color:%s;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px rgba(20,20,19,0.06);">全部商品</span>`, tabActive, fgPrimary))
+		allW := estimateTabWidthPx("全部商品")
+		b.WriteString(fmt.Sprintf(`<span style="display:inline-flex;align-items:center;justify-content:center;width:%dpx;height:100%%;border-radius:9px;background:%s;box-shadow:0 1px 2px rgba(20,20,19,0.06);flex-shrink:0;"><span class="faka-sk" style="width:%dpx;height:12px;border-radius:5px;background:%s;"></span></span>`, allW, tabActive, allW-28, shimmer))
 		for _, cat := range opts.Categories {
-			b.WriteString(fmt.Sprintf(`<span style="display:inline-flex;align-items:center;height:100%%;padding:0 14px;border-radius:9px;color:%s;font-size:13px;font-weight:500;white-space:nowrap;">%s</span>`, fgSecondary, html.EscapeString(cat.Name)))
+			cw := estimateTabWidthPx(cat.Name)
+			innerW := cw - 28
+			if innerW < 28 {
+				innerW = 28
+			}
+			b.WriteString(fmt.Sprintf(`<span style="display:inline-flex;align-items:center;justify-content:center;width:%dpx;height:100%%;border-radius:9px;flex-shrink:0;"><span class="faka-sk" style="width:%dpx;height:12px;border-radius:5px;background:%s;"></span></span>`, cw, innerW, borderStrong))
 		}
 		b.WriteString(`</div>`)
 		b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:260px;max-width:100%%;height:36px;border-radius:10px;background:%s;"></div></div>`, shimmer))
