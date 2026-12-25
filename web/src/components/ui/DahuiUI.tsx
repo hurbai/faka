@@ -228,6 +228,10 @@ export function SegmentedTabs<T extends string = string>({
 
   useLayoutEffect(() => {
     measure();
+    if (animate) {
+      const btn = btnRefs.current.get(value);
+      btn?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, options.length, fullWidth, size]);
 
@@ -257,16 +261,18 @@ export function SegmentedTabs<T extends string = string>({
   }, [value, options.length]);
 
   const heightClass = size === 'sm' ? 'h-[30px]' : 'h-[36px]';
-  const paddingClass = size === 'sm' ? 'p-[2px]' : 'p-[3px]';
-  const pillInsetClass = size === 'sm' ? 'top-[2px] bottom-[2px]' : 'top-[3px] bottom-[3px]';
-  const btnSizeClass = size === 'sm' ? 'px-2.5 text-[12px]' : 'px-3 text-[13px]';
+  const trackRadiusClass = size === 'sm' ? 'rounded-[9px]' : 'rounded-[12px]';
+  const innerRadiusClass = size === 'sm' ? 'rounded-[6.5px]' : 'rounded-[9px]';
+  const paddingClass = size === 'sm' ? 'p-[2.5px]' : 'p-[3.5px]';
+  const pillInsetClass = size === 'sm' ? 'top-[2.5px] bottom-[2.5px]' : 'top-[3.5px] bottom-[3.5px]';
+  const btnSizeClass = size === 'sm' ? 'px-2.5 text-[12px]' : 'px-3.5 text-[13px]';
 
   return (
     <div
       ref={trackRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative rounded-[8px] ${heightClass} ${paddingClass} ${
+      className={`relative ${trackRadiusClass} ${heightClass} ${paddingClass} ${
         fullWidth
           ? 'grid w-full'
           : 'inline-flex items-center overflow-x-auto max-w-full no-scrollbar'
@@ -281,13 +287,13 @@ export function SegmentedTabs<T extends string = string>({
     >
       <span
         aria-hidden="true"
-        className={`absolute ${pillInsetClass} left-0 rounded-[6px] pointer-events-none`}
+        className={`absolute ${pillInsetClass} left-0 ${innerRadiusClass} pointer-events-none`}
         style={{
           transform: `translateX(${indicator.left}px)`,
           width: `${indicator.width}px`,
           opacity: indicator.ready ? 1 : 0,
           transition: animate
-            ? 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1)'
+            ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1)'
             : 'none',
           backgroundColor: 'var(--ui-tab-active)',
           boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
@@ -306,7 +312,7 @@ export function SegmentedTabs<T extends string = string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 h-full rounded-[6px] whitespace-nowrap cursor-pointer transition-colors duration-200 ${btnSizeClass} ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 h-full ${innerRadiusClass} whitespace-nowrap cursor-pointer transition-all duration-200 active:scale-[0.98] ${btnSizeClass} ${
               active
                 ? 'font-medium text-[var(--ui-fg)]'
                 : 'font-normal text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
