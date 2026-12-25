@@ -125,7 +125,7 @@ export const OrdersPage: React.FC = () => {
         <div
           className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] overflow-x-auto max-w-full no-scrollbar"
           style={{
-            backgroundColor: 'var(--ui-bg-subtle)',
+            backgroundColor: 'var(--ui-tab-track)',
             border: '1px solid var(--ui-border-strong)',
           }}
         >
@@ -147,9 +147,9 @@ export const OrdersPage: React.FC = () => {
                 style={
                   active
                     ? {
-                        backgroundColor: 'var(--ui-surface)',
+                        backgroundColor: 'var(--ui-tab-active)',
                         color: 'var(--ui-fg)',
-                        boxShadow: 'var(--ui-shadow-xs)',
+                        boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
                       }
                     : undefined
                 }

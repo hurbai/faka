@@ -16,6 +16,9 @@
   --ui-sidebar-bg: #F4F2EC;
   --ui-sidebar-active: #E7E4DB;
   --ui-sidebar-hover: rgba(20, 20, 19, 0.045);
+  --ui-tab-track: #F3F1EB;
+  --ui-tab-active: #FFFFFF;
+  --ui-tab-active-border: rgba(20, 20, 19, 0.08);
 
   --ui-fg: #141413;
   --ui-fg-secondary: #4A4944;
@@ -119,6 +122,9 @@
   --ui-sidebar-bg: #151412;
   --ui-sidebar-active: #272622;
   --ui-sidebar-hover: rgba(244, 242, 236, 0.05);
+  --ui-tab-track: #161513;
+  --ui-tab-active: #34322D;
+  --ui-tab-active-border: rgba(245, 242, 232, 0.14);
 
   --ui-fg: #F4F2EC;
   --ui-fg-secondary: #C2C0B8;

@@ -1214,7 +1214,7 @@ export const ProductsPage: React.FC = () => {
                   <div
                     className="inline-flex items-center h-[30px] p-[2px] rounded-[8px]"
                     style={{
-                      backgroundColor: 'var(--ui-bg-subtle)',
+                      backgroundColor: 'var(--ui-tab-track)',
                       border: '1px solid var(--ui-border-strong)',
                     }}
                   >
@@ -1233,9 +1233,9 @@ export const ProductsPage: React.FC = () => {
                           style={
                             active
                               ? {
-                                  backgroundColor: 'var(--ui-surface)',
+                                  backgroundColor: 'var(--ui-tab-active)',
                                   color: 'var(--ui-fg)',
-                                  boxShadow: 'var(--ui-shadow-xs)',
+                                  boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
                                 }
                               : undefined
                           }

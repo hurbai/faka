@@ -148,7 +148,8 @@ export const HomePage: React.FC = () => {
       {/* Segmented Category Tabs & Search */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div
-          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] border border-[var(--ui-border-strong)] bg-[var(--ui-bg-subtle)] overflow-x-auto max-w-full no-scrollbar self-start"
+          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] border border-[var(--ui-border-strong)] overflow-x-auto max-w-full no-scrollbar self-start"
+          style={{ backgroundColor: 'var(--ui-tab-track)' }}
           role="tablist"
           aria-label="商品分类"
         >
@@ -159,9 +160,17 @@ export const HomePage: React.FC = () => {
             onClick={() => setSelectedCategoryId(null)}
             className={`inline-flex items-center gap-1.5 h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all shrink-0 cursor-pointer ${
               selectedCategoryId === null
-                ? 'bg-[var(--ui-surface)] text-[var(--ui-fg)] font-medium shadow-[var(--ui-shadow-xs)]'
+                ? 'text-[var(--ui-fg)] font-medium'
                 : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
             }`}
+            style={
+              selectedCategoryId === null
+                ? {
+                    backgroundColor: 'var(--ui-tab-active)',
+                    boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
+                  }
+                : undefined
+            }
           >
             全部商品
           </button>
@@ -176,9 +185,17 @@ export const HomePage: React.FC = () => {
                 onClick={() => setSelectedCategoryId(cat.id)}
                 className={`inline-flex items-center gap-1.5 h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-[var(--ui-surface)] text-[var(--ui-fg)] font-medium shadow-[var(--ui-shadow-xs)]'
+                    ? 'text-[var(--ui-fg)] font-medium'
                     : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
                 }`}
+                style={
+                  active
+                    ? {
+                        backgroundColor: 'var(--ui-tab-active)',
+                        boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
+                      }
+                    : undefined
+                }
               >
                 <span>{cat.name}</span>
               </button>

@@ -243,20 +243,23 @@ export const QueryPage: React.FC = () => {
       >
         {/* Two-Factor Mode Switch */}
         <div
-          className="grid grid-cols-2 gap-2 p-1 rounded-[12px] mb-5"
+          className="grid grid-cols-2 gap-1.5 p-[3px] rounded-[10px] mb-5"
           style={{
-            backgroundColor: 'var(--ui-bg-subtle)',
-            border: '1px solid var(--ui-border)',
+            backgroundColor: 'var(--ui-tab-track)',
+            border: '1px solid var(--ui-border-strong)',
           }}
         >
           <button
             type="button"
             onClick={() => setMode('order_no')}
-            className="h-9 rounded-[10px] inline-flex items-center justify-center gap-1.5 text-[13.5px] font-medium transition-colors cursor-pointer"
+            className="h-9 rounded-[8px] inline-flex items-center justify-center gap-1.5 text-[13.5px] font-medium transition-all cursor-pointer"
             style={{
-              backgroundColor: mode === 'order_no' ? 'var(--ui-surface)' : 'transparent',
+              backgroundColor: mode === 'order_no' ? 'var(--ui-tab-active)' : 'transparent',
               color: mode === 'order_no' ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-              boxShadow: mode === 'order_no' ? 'var(--ui-shadow-xs)' : 'none',
+              boxShadow:
+                mode === 'order_no'
+                  ? '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)'
+                  : 'none',
             }}
           >
             <ReceiptText className="w-4 h-4 shrink-0" />
@@ -266,11 +269,14 @@ export const QueryPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setMode('email')}
-            className="h-9 rounded-[10px] inline-flex items-center justify-center gap-1.5 text-[13.5px] font-medium transition-colors cursor-pointer"
+            className="h-9 rounded-[8px] inline-flex items-center justify-center gap-1.5 text-[13.5px] font-medium transition-all cursor-pointer"
             style={{
-              backgroundColor: mode === 'email' ? 'var(--ui-surface)' : 'transparent',
+              backgroundColor: mode === 'email' ? 'var(--ui-tab-active)' : 'transparent',
               color: mode === 'email' ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-              boxShadow: mode === 'email' ? 'var(--ui-shadow-xs)' : 'none',
+              boxShadow:
+                mode === 'email'
+                  ? '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)'
+                  : 'none',
             }}
           >
             <Mail className="w-4 h-4 shrink-0" />
