@@ -3,6 +3,7 @@ import { apiRequest } from '../lib/api';
 import type { Category, ColorMode, SiteConfig, StoreThemeId } from '../types/api';
 import {
   applyStoreTheme,
+  clearBuyerMode,
   getSavedBuyerMode,
   getSystemColorMode,
   normalizeThemeAndMode,
@@ -222,6 +223,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = (e: MediaQueryListEvent) => {
       setSystemMode(e.matches ? 'dark' : 'light');
+      // When the user actively switches OS appearance, follow it immediately.
+      setBuyerOverride(null);
+      clearBuyerMode();
     };
     setSystemMode(mq.matches ? 'dark' : 'light');
     if (typeof mq.addEventListener === 'function') {
@@ -261,9 +265,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toggleColorMode = useCallback(() => {
     if (!allowDarkToggle) return;
     const next: ColorMode = colorMode === 'dark' ? 'light' : 'dark';
+    if (defaultColorMode === 'system' && next === systemMode) {
+      setBuyerOverride(null);
+      clearBuyerMode();
+      return;
+    }
     setBuyerOverride(next);
     saveBuyerMode(next);
-  }, [allowDarkToggle, colorMode]);
+  }, [allowDarkToggle, colorMode, defaultColorMode, systemMode]);
 
   const value = useMemo<StoreContextValue>(
     () => ({

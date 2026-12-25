@@ -82,6 +82,14 @@ export function saveBuyerMode(mode: ColorMode): void {
   }
 }
 
+export function clearBuyerMode(): void {
+  try {
+    window.localStorage.removeItem(BUYER_MODE_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function resolveColorMode(
   defaultColorMode: DefaultColorMode,
   allowBuyerToggle: boolean,
