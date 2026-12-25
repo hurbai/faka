@@ -259,7 +259,7 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 					tags.WriteString(`<script type="application/ld+json">` + safeJSON + `</script>` + "\n")
 				}
 
-				writeBootScript(&tags, buildBootPayload(settings, themeID, colorMode, 0, true))
+				writeBootScript(&tags, buildBootPayload(settings, themeID, colorMode, 0, true, nil))
 
 				semanticHTML := renderProductBodyHTML(siteName, prod)
 				if crawler {
@@ -296,7 +296,9 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 		} else {
 			title = siteName
 		}
+		categories, _ := h.repo.ListCategories(ctx, true)
 		products, _ := h.repo.ListProducts(ctx, true, 0, "")
+		skeletonOpts.Categories = categories
 		skeletonOpts.ProductCount = len(products)
 		skeletonOpts.ShowSKUChips = productsHaveVisibleSKUChips(products)
 		semanticHTML = renderHomeBodyHTML(siteName, siteSubtitle, skeletonOpts.Announcement, products)
@@ -322,7 +324,7 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 		writeMeta(&tags, "twitter:description", desc)
 	}
 
-	writeBootScript(&tags, buildBootPayload(settings, themeID, colorMode, skeletonOpts.ProductCount, skeletonOpts.ShowSKUChips))
+	writeBootScript(&tags, buildBootPayload(settings, themeID, colorMode, skeletonOpts.ProductCount, skeletonOpts.ShowSKUChips, skeletonOpts.Categories))
 
 	if crawler {
 		return injectHeadSEO(rawHTML, title, tags.String(), semanticHTML, "")
@@ -363,12 +365,13 @@ type bootSiteConfig struct {
 }
 
 type bootPayload struct {
-	SiteConfig   *bootSiteConfig `json:"site_config"`
-	ProductCount int             `json:"product_count,omitempty"`
-	ShowSKUChips bool            `json:"show_sku_chips"`
+	SiteConfig   *bootSiteConfig       `json:"site_config"`
+	Categories   []repository.Category `json:"categories,omitempty"`
+	ProductCount int                   `json:"product_count,omitempty"`
+	ShowSKUChips bool                  `json:"show_sku_chips"`
 }
 
-func buildBootPayload(settings map[string]string, themeID, colorMode string, productCount int, showSKUChips bool) bootPayload {
+func buildBootPayload(settings map[string]string, themeID, colorMode string, productCount int, showSKUChips bool, categories []repository.Category) bootPayload {
 	allowToggle := true
 	if raw, ok := settings["allow_buyer_dark_toggle"]; ok && strings.TrimSpace(raw) != "" {
 		allowToggle = strings.EqualFold(strings.TrimSpace(raw), "true") || strings.TrimSpace(raw) == "1"
@@ -383,6 +386,7 @@ func buildBootPayload(settings map[string]string, themeID, colorMode string, pro
 			DefaultColorMode:     colorMode,
 			AllowBuyerDarkToggle: allowToggle,
 		},
+		Categories:   categories,
 		ProductCount: productCount,
 		ShowSKUChips: showSKUChips,
 	}
@@ -416,6 +420,7 @@ type skeletonOptions struct {
 	ThemeID      string
 	ColorMode    string
 	Announcement string
+	Categories   []repository.Category
 	ProductCount int
 	ShowSKUChips bool
 }
@@ -426,7 +431,10 @@ func renderSkeletonHTML(opts skeletonOptions) string {
 	shimmer := "#F3F1EB"
 	border := "#E8E5DD"
 	borderStrong := "#DFDBD0"
+	fgPrimary := "#141413"
 	fgSecondary := "#5A5852"
+	tabTrack := "#F0EEE6"
+	tabActive := "#FFFFFF"
 	accent := "#D97757"
 	accentFg := "#B85C3C"
 	if opts.ColorMode == "dark" {
@@ -435,7 +443,10 @@ func renderSkeletonHTML(opts skeletonOptions) string {
 		shimmer = "#272622"
 		border = "#33312B"
 		borderStrong = "#3F3D36"
+		fgPrimary = "#F5F3EC"
 		fgSecondary = "#B8B4A8"
+		tabTrack = "#252420"
+		tabActive = "#35332D"
 		accent = "#D97757"
 		accentFg = "#E59276"
 	}
@@ -475,12 +486,15 @@ func renderSkeletonHTML(opts skeletonOptions) string {
 		if ann := strings.TrimSpace(opts.Announcement); ann != "" {
 			b.WriteString(fmt.Sprintf(`<aside class="faka-sk-gap" style="border-radius:10px;padding:14px 16px;background:%s;border:1px solid %s;border-left:3px solid %s;box-sizing:border-box;"><div style="font-size:12px;font-weight:600;letter-spacing:0.025em;color:%s;margin-bottom:6px;line-height:1.33;">站点公告</div><div style="font-size:13.5px;line-height:1.7;color:%s;white-space:pre-line;word-break:break-word;">%s</div></aside>`, shimmer, border, accent, accentFg, fgSecondary, html.EscapeString(ann)))
 		}
-		// Filter tabs + search toolbar skeleton: exact 38px height + responsive gap
-		b.WriteString(`<div class="faka-sk-gap" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><div style="display:flex;gap:8px;">`)
-		for i := 0; i < 3; i++ {
-			b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:76px;height:38px;border-radius:10px;background:%s;"></div>`, shimmer))
+		// Segmented category tabs + search toolbar: render exact SegmentedTabs for 0px horizontal jump
+		b.WriteString(`<div class="faka-sk-gap" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">`)
+		b.WriteString(fmt.Sprintf(`<div style="display:inline-flex;align-items:center;height:36px;padding:3.5px;border-radius:12px;background:%s;border:1px solid %s;box-sizing:border-box;max-width:100%%;overflow:hidden;">`, tabTrack, borderStrong))
+		b.WriteString(fmt.Sprintf(`<span style="display:inline-flex;align-items:center;height:100%%;padding:0 14px;border-radius:9px;background:%s;color:%s;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px rgba(20,20,19,0.06);">全部商品</span>`, tabActive, fgPrimary))
+		for _, cat := range opts.Categories {
+			b.WriteString(fmt.Sprintf(`<span style="display:inline-flex;align-items:center;height:100%%;padding:0 14px;border-radius:9px;color:%s;font-size:13px;font-weight:500;white-space:nowrap;">%s</span>`, fgSecondary, html.EscapeString(cat.Name)))
 		}
-		b.WriteString(fmt.Sprintf(`</div><div class="faka-sk" style="width:260px;max-width:100%%;height:36px;border-radius:10px;background:%s;"></div></div>`, shimmer))
+		b.WriteString(`</div>`)
+		b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:260px;max-width:100%%;height:36px;border-radius:10px;background:%s;"></div></div>`, shimmer))
 
 		n := opts.ProductCount
 		if n < 1 {

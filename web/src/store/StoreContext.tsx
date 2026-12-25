@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../lib/api';
-import type { ColorMode, SiteConfig, StoreThemeId } from '../types/api';
+import type { Category, ColorMode, SiteConfig, StoreThemeId } from '../types/api';
 import {
   applyStoreTheme,
   getSavedBuyerMode,
@@ -170,6 +170,7 @@ const StoreContext = createContext<StoreContextValue>({
 
 interface FakaBootPayload {
   site_config?: Partial<SiteConfig>;
+  categories?: Category[];
   product_count?: number;
   show_sku_chips?: boolean;
 }
@@ -189,6 +190,11 @@ function readInitialSiteConfig(): SiteConfig | null {
     ...boot,
     payment_channels: [],
   };
+}
+
+export function getStoreBootCategories(): Category[] {
+  const cats = readBootPayload()?.categories;
+  return Array.isArray(cats) ? cats : [];
 }
 
 export function getStoreBootMeta(): { productCount: number; showSkuChips: boolean } {

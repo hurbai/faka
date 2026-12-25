@@ -9,7 +9,7 @@ import {
 import { apiRequest, formatYuan } from '../../lib/api';
 import { SegmentedTabs } from '../../components/ui';
 import type { Category, Product } from '../../types/api';
-import { getStoreBootMeta, useStore } from '../StoreContext';
+import { getStoreBootCategories, getStoreBootMeta, useStore } from '../StoreContext';
 import { setPageMeta } from '../seo';
 import { ToneIllustration, resolveCoverBg } from '../components/ToneIllustration';
 
@@ -43,7 +43,7 @@ function getProductPriceRange(product: Product): {
 
 export const HomePage: React.FC = () => {
   const { siteConfig, themeId } = useStore();
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<Category[]>(() => getStoreBootCategories());
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [searchInput, setSearchInput] = useState('');
