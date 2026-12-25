@@ -52,7 +52,7 @@ function formatChannelFeeTag(ratePercent = 0, fixedFen = 0): string {
   if (fixedFen > 0) {
     parts.push(formatYuan(fixedFen));
   }
-  if (parts.length === 0) return '';
+  if (parts.length === 0) return '免手续费';
   return `手续费 ${parts.join(' + ')}`;
 }
 

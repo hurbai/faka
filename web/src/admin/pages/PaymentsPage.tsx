@@ -124,7 +124,7 @@ function formatChannelFee(ratePercent: number, fixedFen: number): string {
   if (fixedFen > 0) {
     parts.push(`¥${(fixedFen / 100).toFixed(2)}`);
   }
-  return parts.length > 0 ? parts.join(' + ') : '免费';
+  return parts.length > 0 ? parts.join(' + ') : '免手续费';
 }
 
 function parseFeeConfig(
@@ -987,7 +987,7 @@ export const PaymentsPage: React.FC = () => {
                   <td
                     className="py-3.5 px-4 ui-mono ui-tabular text-[12.5px] whitespace-nowrap"
                     style={{
-                      color: row.feeLabel === '免费' ? 'var(--ui-fg-muted)' : 'var(--ui-fg)',
+                      color: row.feeLabel === '免手续费' ? 'var(--ui-fg-muted)' : 'var(--ui-fg)',
                     }}
                   >
                     {row.feeLabel}
