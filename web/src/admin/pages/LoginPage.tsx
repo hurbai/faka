@@ -51,14 +51,11 @@ export const LoginPage: React.FC = () => {
     }
     setSubmitting(true);
     try {
-      const profile = await apiRequest<AdminProfile>('/api/v1/admin/login', {
+      await apiRequest<AdminProfile>('/api/v1/admin/login', {
         method: 'POST',
         body: JSON.stringify({ username: username.trim(), password }),
       });
-      showToast(
-        profile.must_change_password ? '登录成功，请尽快修改初始密码' : '欢迎回到管理控制台',
-        'success'
-      );
+      showToast('欢迎回到管理控制台', 'success');
       navigate('/admin', { replace: true });
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : '登录失败，请检查账号或密码';
