@@ -9,7 +9,6 @@ import {
   EmptyState,
   Modal,
   SaveButton,
-  StatusBadge,
   TableCard,
   TableLoading,
   TagChip,
@@ -45,6 +44,7 @@ export const CategoriesPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [sortDrafts, setSortDrafts] = useState<Record<number, string>>({});
   const [savingSortId, setSavingSortId] = useState<number | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -160,6 +160,29 @@ export const CategoriesPage: React.FC = () => {
       showToast(err instanceof Error ? err.message : '更新排序失败', 'error');
     } finally {
       setSavingSortId(null);
+    }
+  };
+
+  const handleQuickToggle = async (cat: Category, nextActive: boolean) => {
+    if (togglingId === cat.id) return;
+    setTogglingId(cat.id);
+    try {
+      await apiRequest(`/api/v1/admin/categories/${cat.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: cat.name,
+          slug: cat.slug,
+          description: cat.description || '',
+          sort_order: cat.sort_order,
+          is_active: nextActive,
+        }),
+      });
+      showToast(`${nextActive ? '已启用' : '已停用'} ${cat.name}`, 'success');
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '更新分类状态失败', 'error');
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -310,11 +333,21 @@ export const CategoriesPage: React.FC = () => {
                         className="w-[64px] h-[30px] px-2 rounded-[8px] ui-input ui-mono ui-tabular text-[13px] text-center disabled:opacity-50"
                       />
                     </td>
-                    <td className="py-3.5 px-4">
-                      <StatusBadge
-                        tone={cat.is_active ? 'success' : 'neutral'}
-                        label={cat.is_active ? '已启用' : '已停用'}
-                      />
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <ToggleSwitch
+                          checked={cat.is_active}
+                          disabled={togglingId === cat.id}
+                          onChange={(next) => handleQuickToggle(cat, next)}
+                          label={`切换 ${cat.name} 启用状态`}
+                        />
+                        <span
+                          className="text-[12px] font-medium"
+                          style={{ color: cat.is_active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)' }}
+                        >
+                          {cat.is_active ? '启用' : '停用'}
+                        </span>
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">

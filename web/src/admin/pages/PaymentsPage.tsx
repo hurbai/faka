@@ -213,6 +213,7 @@ export const PaymentsPage: React.FC = () => {
   // Active modal provider
   const [activeProvider, setActiveProvider] = useState<ProviderKey | null>(null);
   const [saving, setSaving] = useState(false);
+  const [togglingProvider, setTogglingProvider] = useState<ProviderKey | null>(null);
 
   // Forms
   const [alipay, setAlipay] = useState<AlipayForm>({
@@ -724,6 +725,30 @@ export const PaymentsPage: React.FC = () => {
     });
   };
 
+  const handleQuickToggle = async (providerKey: ProviderKey, fallbackName: string, nextEnabled: boolean) => {
+    if (togglingProvider === providerKey) return;
+    const item = providersMap[providerKey];
+    const displayName = item?.display_name || fallbackName;
+    setTogglingProvider(providerKey);
+    try {
+      await apiRequest(`/api/v1/admin/payments/${providerKey}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          enabled: nextEnabled,
+          display_name: displayName,
+          config: item?.config || {},
+          secrets: {},
+        }),
+      });
+      showToast(`${nextEnabled ? '已启用' : '已停用'} ${displayName}`, 'success');
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '更新支付通道状态失败', 'error');
+    } finally {
+      setTogglingProvider(null);
+    }
+  };
+
   const hasAlipayPrivateKey = Boolean(providersMap.alipay_f2f?.secret_fields?.private_key);
   const hasEpayKey = Boolean(providersMap.epay?.secret_fields?.key);
   const hasTrongridKey = Boolean(providersMap.usdt?.secret_fields?.trongrid_api_key);
@@ -1067,11 +1092,11 @@ export const PaymentsPage: React.FC = () => {
               >
                 <th className="px-4 font-medium w-[7%]">ID</th>
                 <th className="px-4 font-medium w-[20%]">名称</th>
-                <th className="px-4 font-medium w-[20%]">类型</th>
+                <th className="px-4 font-medium w-[18%]">类型</th>
                 <th className="px-4 font-medium w-[11%]">交互</th>
                 <th className="px-4 font-medium w-[12%]">手续费</th>
                 <th className="px-4 font-medium w-[13%]">安全凭证</th>
-                <th className="px-4 font-medium w-[8%]">状态</th>
+                <th className="px-4 font-medium w-[10%]">状态</th>
                 <th className="px-4 font-medium text-right w-[9%]">操作</th>
               </tr>
             </thead>
@@ -1133,11 +1158,21 @@ export const PaymentsPage: React.FC = () => {
                       label={row.credentialLabel}
                     />
                   </td>
-                  <td className="py-3.5 px-4">
-                    <StatusBadge
-                      tone={row.enabled ? 'success' : 'neutral'}
-                      label={row.enabled ? '启用' : '停用'}
-                    />
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <div className="inline-flex items-center gap-2">
+                      <ToggleSwitch
+                        checked={row.enabled}
+                        disabled={togglingProvider === row.key}
+                        onChange={(next) => handleQuickToggle(row.key, row.name, next)}
+                        label={`切换 ${row.name} 启用状态`}
+                      />
+                      <span
+                        className="text-[12px] font-medium"
+                        style={{ color: row.enabled ? 'var(--ui-fg)' : 'var(--ui-fg-muted)' }}
+                      >
+                        {row.enabled ? '启用' : '停用'}
+                      </span>
+                    </div>
                   </td>
                   <td className="py-3.5 px-4 text-right whitespace-nowrap">
                     <button

@@ -147,6 +147,7 @@ export const ProductsPage: React.FC = () => {
   });
   const [initialProdForm, setInitialProdForm] = useState<ProductForm>(prodForm);
   const [savingProd, setSavingProd] = useState(false);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
   const [badgeCustomMode, setBadgeCustomMode] = useState(false);
   const [customHexDraft, setCustomHexDraft] = useState('#E8F4FD');
   const [defaultPriceYuan, setDefaultPriceYuan] = useState('');
@@ -513,6 +514,34 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
+  const handleQuickToggle = async (prod: Product, nextActive: boolean) => {
+    if (togglingId === prod.id) return;
+    setTogglingId(prod.id);
+    try {
+      await apiRequest(`/api/v1/admin/products/${prod.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          category_id: prod.category_id,
+          name: prod.name,
+          slug: prod.slug,
+          summary: prod.summary || '',
+          description_md: prod.description_md || '',
+          cover_tone: prod.cover_tone || 'oat',
+          cover_image: prod.cover_image || '',
+          badge: prod.badge || '',
+          sort_order: prod.sort_order,
+          is_active: nextActive,
+        }),
+      });
+      showToast(`${nextActive ? '已上架' : '已下架'} ${prod.name}`, 'success');
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '更新商品状态失败', 'error');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   const handleDeleteProduct = async (id: number) => {
     try {
       await apiRequest(`/api/v1/admin/products/${id}`, { method: 'DELETE' });
@@ -686,7 +715,7 @@ export const ProductsPage: React.FC = () => {
                     }}
                   >
                     <th className="px-4 font-medium w-[7%]">ID</th>
-                    <th className="px-4 font-medium w-[28%]">名称</th>
+                    <th className="px-4 font-medium w-[25%]">名称</th>
                     <th className="px-4 font-medium w-[15%]">价格</th>
                     <th className="px-4 font-medium w-[14%]">库存</th>
                     <th className="px-4 font-medium w-[12%]">分类</th>
@@ -696,7 +725,7 @@ export const ProductsPage: React.FC = () => {
                     >
                       排序
                     </th>
-                    <th className="px-4 font-medium w-[6%]">状态</th>
+                    <th className="px-4 font-medium w-[9%]">状态</th>
                     <th className="px-4 font-medium text-right w-[10%]">操作</th>
                   </tr>
                 </thead>
@@ -819,11 +848,21 @@ export const ProductsPage: React.FC = () => {
                             className="w-[64px] h-[30px] px-2 rounded-[8px] ui-input ui-mono ui-tabular text-[13px] text-center disabled:opacity-50"
                           />
                         </td>
-                        <td className="py-3 px-4 align-middle">
-                          <StatusBadge
-                            tone={prod.is_active ? 'success' : 'neutral'}
-                            label={prod.is_active ? '上架' : '下架'}
-                          />
+                        <td className="py-3 px-4 align-middle whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <ToggleSwitch
+                              checked={prod.is_active}
+                              disabled={togglingId === prod.id}
+                              onChange={(next) => handleQuickToggle(prod, next)}
+                              label={`切换 ${prod.name} 上架状态`}
+                            />
+                            <span
+                              className="text-[12px] font-medium"
+                              style={{ color: prod.is_active ? 'var(--ui-fg)' : 'var(--ui-fg-muted)' }}
+                            >
+                              {prod.is_active ? '上架' : '下架'}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3 px-4 align-middle text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
