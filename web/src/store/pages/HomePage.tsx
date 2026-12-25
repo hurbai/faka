@@ -114,7 +114,7 @@ export const HomePage: React.FC = () => {
       {/* Announcement Bar */}
       {announcement && (
         <div
-          className="rounded-[16px] px-4 py-3 flex items-start gap-2.5 text-[13.5px] leading-relaxed"
+          className="rounded-[12px] px-4 py-3 flex items-start gap-2.5 text-[13.5px] leading-relaxed"
           style={{
             backgroundColor: 'var(--ui-surface)',
             border: '1px solid var(--ui-border-strong)',
@@ -122,11 +122,13 @@ export const HomePage: React.FC = () => {
           }}
         >
           <span
-            className="w-2 h-2 rounded-full mt-2 shrink-0"
+            className="w-2 h-2 rounded-full mt-[7px] shrink-0"
             style={{ backgroundColor: 'var(--ui-accent)' }}
             aria-hidden="true"
           />
-          <div className="min-w-0 flex-1 break-words">{announcement}</div>
+          <div className="min-w-0 flex-1 whitespace-pre-line break-words leading-relaxed">
+            {announcement}
+          </div>
         </div>
       )}
 
