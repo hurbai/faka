@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -894,6 +895,140 @@ func (h *AdminHandler) UploadImage(c *gin.Context) {
 		fmt.Sprintf("size=%d mime=%s", len(data), mimeType), c.ClientIP())
 
 	ok(c, gin.H{"url": "/uploads/" + filename})
+}
+
+type uploadedImageItem struct {
+	Filename  string    `json:"filename"`
+	URL       string    `json:"url"`
+	SizeBytes int64     `json:"size_bytes"`
+	CreatedAt time.Time `json:"created_at"`
+	UsedBy    []string  `json:"used_by"`
+}
+
+func isAllowedImageExt(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".jpg", ".jpeg", ".png", ".webp", ".gif":
+		return true
+	default:
+		return false
+	}
+}
+
+func isSafeUploadFilename(name string) bool {
+	if name == "" || name == "." || name == ".." {
+		return false
+	}
+	if strings.Contains(name, "/") || strings.Contains(name, "\\") || strings.Contains(name, "..") || strings.ContainsRune(name, '\x00') {
+		return false
+	}
+	return filepath.Base(name) == name
+}
+
+func (h *AdminHandler) ListUploadedImages(c *gin.Context) {
+	dir := uploadsDir(h.cfg.DBPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			ok(c, []uploadedImageItem{})
+			return
+		}
+		fail(c, http.StatusInternalServerError, "读取上传目录失败")
+		return
+	}
+
+	ctx := c.Request.Context()
+	products, _ := h.repo.ListProducts(ctx, false, 0, "")
+	payConfigs, _ := h.repo.ListPaymentConfigs(ctx)
+
+	items := make([]uploadedImageItem, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if !isSafeUploadFilename(name) || !isAllowedImageExt(name) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+
+		imgURL := "/uploads/" + name
+		usedBy := make([]string, 0)
+		for _, p := range products {
+			if strings.TrimSpace(p.CoverImage) == imgURL {
+				usedBy = append(usedBy, "商品封面："+p.Name)
+			}
+			if strings.Contains(p.DescriptionMD, imgURL) {
+				usedBy = append(usedBy, "商品详情："+p.Name)
+			}
+		}
+		for _, pc := range payConfigs {
+			if strings.Contains(pc.ConfigJSON, imgURL) {
+				usedBy = append(usedBy, "支付收款码")
+				break
+			}
+		}
+
+		items = append(items, uploadedImageItem{
+			Filename:  name,
+			URL:       imgURL,
+			SizeBytes: info.Size(),
+			CreatedAt: info.ModTime(),
+			UsedBy:    usedBy,
+		})
+	}
+
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].CreatedAt.Equal(items[j].CreatedAt) {
+			return items[i].Filename > items[j].Filename
+		}
+		return items[i].CreatedAt.After(items[j].CreatedAt)
+	})
+
+	ok(c, items)
+}
+
+func (h *AdminHandler) DeleteUploadedImage(c *gin.Context) {
+	name := c.Param("filename")
+	if !isSafeUploadFilename(name) {
+		fail(c, http.StatusBadRequest, "无效的文件名")
+		return
+	}
+
+	dir, err := filepath.Abs(uploadsDir(h.cfg.DBPath))
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "解析上传目录失败")
+		return
+	}
+	target := filepath.Clean(filepath.Join(dir, name))
+	if !strings.HasPrefix(target, dir+string(os.PathSeparator)) {
+		fail(c, http.StatusBadRequest, "无效的文件路径")
+		return
+	}
+
+	info, err := os.Stat(target)
+	if err != nil {
+		if os.IsNotExist(err) {
+			fail(c, http.StatusNotFound, "图片不存在")
+			return
+		}
+		fail(c, http.StatusInternalServerError, "读取图片信息失败")
+		return
+	}
+	if info.IsDir() {
+		fail(c, http.StatusBadRequest, "不能删除目录")
+		return
+	}
+
+	if err := os.Remove(target); err != nil {
+		fail(c, http.StatusInternalServerError, "删除图片失败")
+		return
+	}
+
+	_ = h.repo.InsertAuditLog(c.Request.Context(), currentAdmin(c), "image_delete", name, "deleted uploaded image", c.ClientIP())
+	ok(c, gin.H{"deleted": true})
 }
 
 // ---------- Email (SMTP) ----------

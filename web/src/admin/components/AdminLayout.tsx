@@ -5,6 +5,7 @@ import {
   Package,
   FolderTree,
   KeyRound,
+  Image as ImageIcon,
   ReceiptText,
   CreditCard,
   ShieldCheck,
@@ -61,6 +62,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/admin/products', label: '商品管理', icon: Package },
       { to: '/admin/categories', label: '分类管理', icon: FolderTree },
       { to: '/admin/cards', label: '卡密库存', icon: KeyRound },
+      { to: '/admin/images', label: '图片管理', icon: ImageIcon },
     ],
   },
   {

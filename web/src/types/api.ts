@@ -234,3 +234,11 @@ export interface EmailConfig {
   tls_mode: 'ssl' | 'starttls' | 'none';
   has_password: boolean;
 }
+
+export interface UploadedImageItem {
+  filename: string;
+  url: string;
+  size_bytes: number;
+  created_at: string;
+  used_by: string[];
+}

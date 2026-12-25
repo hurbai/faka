@@ -438,3 +438,118 @@ func TestAdminEmailConfigEncryptionAndPasswordPreservation(t *testing.T) {
 		t.Fatalf("expected 400 for invalid test email, got %d", badTestRec.Code)
 	}
 }
+
+func TestAdminUploadedImagesListReferencesAndDelete(t *testing.T) {
+	_, repo, router, cookies, csrf := setupUploadTestEnv(t)
+
+	// Upload a valid 1x1 PNG
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	img.Set(0, 0, color.RGBA{R: 50, G: 120, B: 80, A: 255})
+	var pngBuf bytes.Buffer
+	if err := png.Encode(&pngBuf, img); err != nil {
+		t.Fatalf("png.Encode: %v", err)
+	}
+
+	upReq := makeMultipartFileRequest(t, "/api/v1/admin/uploads/image", "file", "ref.png", pngBuf.Bytes(), cookies, csrf)
+	upRec := httptest.NewRecorder()
+	router.ServeHTTP(upRec, upReq)
+	if upRec.Code != http.StatusOK {
+		t.Fatalf("upload failed: %d %s", upRec.Code, upRec.Body.String())
+	}
+	var upResp struct {
+		Data struct {
+			URL string `json:"url"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(upRec.Body.Bytes(), &upResp)
+	imgURL := upResp.Data.URL
+	filename := strings.TrimPrefix(imgURL, "/uploads/")
+
+	// Reference the uploaded image in product cover + markdown description + binance_pay qr_image
+	prod, err := repo.GetProductBySlug(context.Background(), "cloud-notes-pro", true)
+	if err != nil {
+		t.Fatalf("GetProductBySlug: %v", err)
+	}
+	prod.CoverImage = imgURL
+	prod.DescriptionMD = "![preview](" + imgURL + ")"
+	if err := repo.UpdateProduct(context.Background(), prod); err != nil {
+		t.Fatalf("UpdateProduct: %v", err)
+	}
+	pc, _ := repo.GetPaymentConfig(context.Background(), "binance_pay")
+	pc.ConfigJSON = `{"binance_uid":"123","qr_image":"` + imgURL + `","cny_rate":"7.25"}`
+	_ = repo.UpsertPaymentConfig(context.Background(), pc)
+
+	// 1. GET /api/v1/admin/uploads detects all 3 references
+	listReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/uploads", nil)
+	for _, ck := range cookies {
+		listReq.AddCookie(ck)
+	}
+	listRec := httptest.NewRecorder()
+	router.ServeHTTP(listRec, listReq)
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/admin/uploads failed: %d %s", listRec.Code, listRec.Body.String())
+	}
+	var listResp struct {
+		Success bool                `json:"success"`
+		Data    []uploadedImageItem `json:"data"`
+	}
+	if err := json.Unmarshal(listRec.Body.Bytes(), &listResp); err != nil || len(listResp.Data) != 1 {
+		t.Fatalf("unexpected list response: %+v err=%v", listResp, err)
+	}
+	item := listResp.Data[0]
+	if item.Filename != filename || item.URL != imgURL || len(item.UsedBy) != 3 {
+		t.Fatalf("expected 3 used_by refs for %s, got %+v", filename, item)
+	}
+
+	// 2. Path traversal attempts on DELETE must be rejected (400 from handler on ".." and 400/404 on encoded slash)
+	travReq := httptest.NewRequest(http.MethodDelete, "/api/v1/admin/uploads/..evil.png", nil)
+	travReq.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		travReq.AddCookie(ck)
+	}
+	travRec := httptest.NewRecorder()
+	router.ServeHTTP(travRec, travReq)
+	if travRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for '..' traversal filename, got %d", travRec.Code)
+	}
+
+	travReq2 := httptest.NewRequest(http.MethodDelete, "/api/v1/admin/uploads/..%2Fupload-test.db", nil)
+	travReq2.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		travReq2.AddCookie(ck)
+	}
+	travRec2 := httptest.NewRecorder()
+	router.ServeHTTP(travRec2, travReq2)
+	if travRec2.Code != http.StatusBadRequest && travRec2.Code != http.StatusNotFound {
+		t.Fatalf("expected 400 or 404 for encoded slash traversal, got %d", travRec2.Code)
+	}
+
+	// 3. Valid DELETE removes file and logs image_delete audit entry
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/v1/admin/uploads/"+filename, nil)
+	delReq.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		delReq.AddCookie(ck)
+	}
+	delRec := httptest.NewRecorder()
+	router.ServeHTTP(delRec, delReq)
+	if delRec.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/v1/admin/uploads/%s failed: %d %s", filename, delRec.Code, delRec.Body.String())
+	}
+
+	// 4. Second DELETE returns 404
+	delRec2 := httptest.NewRecorder()
+	delReq2 := httptest.NewRequest(http.MethodDelete, "/api/v1/admin/uploads/"+filename, nil)
+	delReq2.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		delReq2.AddCookie(ck)
+	}
+	router.ServeHTTP(delRec2, delReq2)
+	if delRec2.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on deleting non-existent image, got %d", delRec2.Code)
+	}
+
+	logs, _, err := repo.ListAuditLogs(context.Background(), "image_delete", 1, 10)
+	if err != nil || len(logs) == 0 || logs[0].Target != filename {
+		t.Fatalf("expected image_delete audit log for %s, got %+v err=%v", filename, logs, err)
+	}
+}
