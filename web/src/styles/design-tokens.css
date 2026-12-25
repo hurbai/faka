@@ -206,6 +206,12 @@ body {
   box-shadow: 0 0 0 3.5px var(--ui-ring);
 }
 
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--ui-focus-border);
+  outline-offset: 2px;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

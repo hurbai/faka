@@ -113,6 +113,8 @@ export const ProductsPage: React.FC = () => {
   });
   const [initialProdForm, setInitialProdForm] = useState<ProductForm>(prodForm);
   const [savingProd, setSavingProd] = useState(false);
+  const [defaultPriceYuan, setDefaultPriceYuan] = useState('');
+  const [defaultOrigPriceYuan, setDefaultOrigPriceYuan] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -195,6 +197,8 @@ export const ProductsPage: React.FC = () => {
     setEditingProdId(null);
     setProdForm(f);
     setInitialProdForm(f);
+    setDefaultPriceYuan('');
+    setDefaultOrigPriceYuan('');
     setSkuEditorOpen(false);
     setEditingSku(null);
     setMdMode('edit');
@@ -384,7 +388,26 @@ export const ProductsPage: React.FC = () => {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        showToast('商品已创建，可继续添加规格 SKU', 'success');
+        const defPriceFen = yuanInputToFen(defaultPriceYuan);
+        if (created?.id && defPriceFen > 0) {
+          await apiRequest(`/api/v1/admin/products/${created.id}/skus`, {
+            method: 'POST',
+            body: JSON.stringify({
+              name: '',
+              price_fen: defPriceFen,
+              original_price_fen: yuanInputToFen(defaultOrigPriceYuan),
+              max_per_order: 10,
+              low_stock_threshold: 5,
+              sort_order: 0,
+              is_active: true,
+            }),
+          });
+          showToast('商品及默认规格已创建，可直接导入卡密', 'success');
+        } else {
+          showToast('商品已创建，可继续添加规格 SKU', 'success');
+        }
+        setDefaultPriceYuan('');
+        setDefaultOrigPriceYuan('');
         await load();
         if (created?.id) {
           setEditingProdId(created.id);
@@ -1103,6 +1126,56 @@ export const ProductsPage: React.FC = () => {
                 支持点击「插入图片」、拖拽或直接粘贴截图（Ctrl/Cmd+V）上传。
               </p>
             </div>
+
+            {!editingProd && (
+              <div
+                className="rounded-[12px] p-4 space-y-3"
+                style={{
+                  backgroundColor: 'var(--ui-bg-subtle)',
+                  border: '1px solid var(--ui-border)',
+                }}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label
+                      className="block text-[13px] font-medium mb-1.5"
+                      style={{ color: 'var(--ui-fg-secondary)' }}
+                    >
+                      默认售价（元）
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={defaultPriceYuan}
+                      onChange={(e) => setDefaultPriceYuan(e.target.value)}
+                      className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
+                      placeholder="如：19.90（选填）"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      className="block text-[13px] font-medium mb-1.5"
+                      style={{ color: 'var(--ui-fg-secondary)' }}
+                    >
+                      划线原价（元）
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={defaultOrigPriceYuan}
+                      onChange={(e) => setDefaultOrigPriceYuan(e.target.value)}
+                      className="ui-input ui-tabular w-full h-[38px] px-3 text-[13.5px]"
+                      placeholder="0.00（选填）"
+                    />
+                  </div>
+                </div>
+                <p className="text-[12px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                  填写后创建商品时自动生成默认单规格，可直接导入卡密；多规格商品可留空并在创建后添加。
+                </p>
+              </div>
+            )}
 
             <div
               className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"

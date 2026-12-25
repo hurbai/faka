@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Upload, Eye, EyeOff, Ban, Search, X } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
@@ -67,16 +67,23 @@ export const CardsPage: React.FC = () => {
   const skuOptions = useMemo(() => {
     const list: Array<{ id: number; label: string; stock: number }> = [];
     products.forEach((p) => {
-      (p.skus || []).forEach((s) => {
+      const skus = p.skus || [];
+      skus.forEach((s) => {
+        const isSingleDefault = skus.length === 1 && !s.name.trim();
         list.push({
           id: s.id,
-          label: `${p.name} · ${s.name.trim() || '默认规格'}`,
+          label: isSingleDefault ? p.name : `${p.name} · ${s.name.trim() || '默认规格'}`,
           stock: s.stock,
         });
       });
     });
     return list;
   }, [products]);
+
+  const productsWithoutSku = useMemo(
+    () => products.filter((p) => !p.skus || p.skus.length === 0),
+    [products]
+  );
 
   const loadProducts = useCallback(async () => {
     try {
@@ -244,6 +251,7 @@ export const CardsPage: React.FC = () => {
             title="清理全部已作废卡密"
             description="将永久删除当前筛选范围内所有状态为「已作废」的卡密记录，此操作不可撤销并会记入审计日志。"
             variant="soft"
+            size="md"
             onConfirm={handlePurgeVoid}
           />
           <button
@@ -565,6 +573,20 @@ export const CardsPage: React.FC = () => {
               ]}
               className="w-full h-[38px]"
             />
+            {productsWithoutSku.length > 0 && (
+              <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                以下商品尚未设置售价规格，请先前往
+                <Link
+                  to="/admin/products"
+                  onClick={() => setImportOpen(false)}
+                  className="mx-1 underline underline-offset-2 font-medium"
+                  style={{ color: 'var(--ui-accent-fg)' }}
+                >
+                  商品管理
+                </Link>
+                编辑添加价格后再导入卡密：{productsWithoutSku.map((p) => p.name).join('、')}
+              </p>
+            )}
           </div>
 
           <div>

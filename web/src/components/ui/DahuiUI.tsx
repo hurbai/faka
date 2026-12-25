@@ -541,6 +541,7 @@ export interface ConfirmTextButtonProps {
   onConfirm: () => void | Promise<void>;
   disabled?: boolean;
   variant?: 'text' | 'soft' | 'primary';
+  size?: 'sm' | 'md';
   className?: string;
 }
 
@@ -553,9 +554,15 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
   onConfirm,
   disabled = false,
   variant = 'text',
+  size = 'sm',
   className = '',
 }) => {
   const [open, setOpen] = useState(false);
+
+  const btnSizeClass =
+    size === 'md'
+      ? 'h-[36px] px-3.5 text-[13px] rounded-[8px]'
+      : 'h-[30px] px-2.5 text-[12px] rounded-[8px]';
 
   const triggerButton =
     variant === 'primary' ? (
@@ -563,7 +570,7 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center justify-center h-[32px] px-3 rounded-[8px] text-[12.5px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50 ${className}`}
+        className={`inline-flex items-center justify-center font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50 ${btnSizeClass} ${className}`}
         style={{
           backgroundColor: 'var(--ui-primary)',
           color: 'var(--ui-fg-on-primary)',
@@ -576,7 +583,7 @@ export const ConfirmTextButton: React.FC<ConfirmTextButtonProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center justify-center h-[32px] px-3 rounded-[8px] text-[12.5px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${className}`}
+        className={`inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 ${btnSizeClass} ${className}`}
         style={{
           color: 'var(--ui-danger)',
           backgroundColor: 'var(--ui-danger-subtle)',
