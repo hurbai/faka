@@ -88,7 +88,7 @@
   --ui-text-base: 14px;
 }
 
-/* Storefront Preset: faka-minimal (Oatmeal & Sage Ultra-Clean List) */
+/* Storefront Preset: faka-minimal (Oatmeal Ultra-Clean List, unified terracotta accent) */
 [data-ui-preset="faka-minimal"] {
   --ui-bg: #F6F5F0;
   --ui-bg-subtle: #EDEBE3;
@@ -98,13 +98,6 @@
   --ui-surface-hover: #F3F1EA;
   --ui-surface-muted: #E3E0D6;
   --ui-surface-overlay: rgba(246, 245, 240, 0.92);
-  --ui-accent: #528A5B;
-  --ui-accent-strong: #3F6E47;
-  --ui-accent-wash: #E6EFE7;
-  --ui-accent-subtle: rgba(82, 138, 91, 0.13);
-  --ui-accent-fg: #3F6E47;
-  --ui-focus-border: #D97757;
-  --ui-ring: #F6E7DF;
 }
 
 /* Dark Mode — Authentic Warm Espresso Charcoal (#1C1B18 / #24231F) */
