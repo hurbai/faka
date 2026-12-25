@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Upload, Eye, EyeOff, Ban, Search, X, Trash2, Copy } from 'lucide-react';
-import { apiRequest, formatDateTime } from '../../lib/api';
+import { apiRequest, copyToClipboard, formatDateTime } from '../../lib/api';
 import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -250,30 +250,7 @@ export const CardsPage: React.FC = () => {
   };
 
   const handleCopyDuplicateKeys = async () => {
-    const text = duplicateKeys.join('\n');
-    let ok = false;
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-        ok = true;
-      }
-    } catch {
-      // fallback below
-    }
-    if (!ok) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch {
-        ok = false;
-      }
-    }
+    const ok = await copyToClipboard(duplicateKeys.join('\n'));
     if (ok) {
       showToast('已复制全部重复卡密', 'success');
     } else {

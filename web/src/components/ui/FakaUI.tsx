@@ -26,6 +26,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useToast } from './Toast';
+import { copyToClipboard } from '../../lib/api';
 
 /* ---------- Unified Faka UI Button ---------- */
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
@@ -830,12 +831,12 @@ export const CopyMonoText: React.FC<{ value: string; display?: string; className
   const { showToast } = useToast();
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyToClipboard(value);
+    if (ok) {
       setCopied(true);
       showToast('已复制到剪贴板', 'success');
       window.setTimeout(() => setCopied(false), 1600);
-    } catch {
+    } else {
       showToast('复制失败，请手动复制', 'error');
     }
   };

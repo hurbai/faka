@@ -1,34 +1,11 @@
 import React, { useState } from 'react';
 import { Check, Copy, KeyRound } from 'lucide-react';
+import { copyToClipboard } from '../../lib/api';
 import { useToast } from '../../components/ui/Toast';
 
 interface CardDeliveryBoxProps {
   cards: string[];
   orderNo?: string;
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // fallback below
-  }
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
-  }
 }
 
 export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo }) => {
@@ -37,7 +14,7 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo
   const [copiedAll, setCopiedAll] = useState(false);
 
   const handleCopySingle = async (card: string, idx: number) => {
-    const ok = await copyText(card);
+    const ok = await copyToClipboard(card);
     if (ok) {
       setCopiedIndex(idx);
       showToast('已复制该条卡密', 'success');
@@ -48,7 +25,7 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo
   };
 
   const handleCopyAll = async () => {
-    const ok = await copyText(cards.join('\n'));
+    const ok = await copyToClipboard(cards.join('\n'));
     if (ok) {
       setCopiedAll(true);
       showToast(`已复制全部 ${cards.length} 条卡密`, 'success');

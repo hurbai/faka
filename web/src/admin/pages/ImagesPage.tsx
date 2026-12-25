@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Eye, Loader2, Trash2, Upload } from 'lucide-react';
-import { apiRequest, formatDateTime } from '../../lib/api';
+import { apiRequest, copyToClipboard, formatDateTime } from '../../lib/api';
 import type { UploadedImageItem } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
@@ -30,30 +30,6 @@ function formatShortDate(iso: string): string {
   if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-async function copyTextToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // fallback below
-  }
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    return ok;
-  } catch {
-    return false;
-  }
 }
 
 export const ImagesPage: React.FC = () => {
@@ -142,7 +118,7 @@ export const ImagesPage: React.FC = () => {
   };
 
   const handleCopy = async (text: string, label: string) => {
-    const ok = await copyTextToClipboard(text);
+    const ok = await copyToClipboard(text);
     if (ok) {
       showToast(`${label}已复制`, 'success');
     } else {

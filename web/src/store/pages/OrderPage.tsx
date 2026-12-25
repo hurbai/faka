@@ -15,7 +15,7 @@ import {
   Sparkles,
   XCircle,
 } from 'lucide-react';
-import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
+import { apiRequest, copyToClipboard, formatDateTime, formatYuan } from '../../lib/api';
 import { useToast } from '../../components/ui/Toast';
 import type { OrderStatusResponse } from '../../types/api';
 import {
@@ -227,24 +227,24 @@ export const OrderPage: React.FC = () => {
 
   const handleCopyField = async (key: string, value: string, label: string) => {
     if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyToClipboard(value);
+    if (ok) {
       setCopiedField(key);
       showToast(`${label}已复制`, 'success');
       window.setTimeout(() => setCopiedField((cur) => (cur === key ? null : cur)), 1800);
-    } catch {
+    } else {
       showToast('复制失败，请手动选中复制', 'error');
     }
   };
 
   const handleCopyOrderNo = async () => {
     if (!orderNo) return;
-    try {
-      await navigator.clipboard.writeText(orderNo);
+    const ok = await copyToClipboard(orderNo);
+    if (ok) {
       setCopiedOrderNo(true);
       showToast('订单号已复制', 'success');
       window.setTimeout(() => setCopiedOrderNo(false), 1800);
-    } catch {
+    } else {
       showToast('复制失败，请手动复制', 'error');
     }
   };

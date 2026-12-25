@@ -74,3 +74,50 @@ export function formatDateTime(iso?: string | null): string {
     hour12: false,
   });
 }
+
+/**
+ * Copies text to clipboard reliably on BOTH HTTPS/localhost (Clipboard API)
+ * and plain HTTP IP deployments (execCommand fallback mounted inside the active
+ * dialog if present so Headless UI focus traps never block selection).
+ */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+  try {
+    const activeDialog =
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement.closest('[role="dialog"]')
+        : null) || document.querySelector('[role="dialog"]');
+    const container = activeDialog instanceof HTMLElement ? activeDialog : document.body;
+
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    ta.style.pointerEvents = 'none';
+    container.appendChild(ta);
+
+    const prevFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+
+    const ok = document.execCommand('copy');
+    container.removeChild(ta);
+    if (prevFocused && prevFocused.isConnected) {
+      prevFocused.focus({ preventScroll: true });
+    }
+    return ok;
+  } catch {
+    return false;
+  }
+}

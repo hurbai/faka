@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Check, Copy, Headset, Moon, Search, Sun } from 'lucide-react';
+import { copyToClipboard } from '../../lib/api';
 import { BrandLogo, Modal, useToast } from '../../components/ui';
 import { useStore } from '../StoreContext';
 
@@ -19,12 +20,12 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
 
   const handleCopyContact = async () => {
     if (!contactInfo) return;
-    try {
-      await navigator.clipboard.writeText(contactInfo);
+    const ok = await copyToClipboard(contactInfo);
+    if (ok) {
       setCopiedContact(true);
       showToast('联系方式已复制', 'success');
       window.setTimeout(() => setCopiedContact(false), 1800);
-    } catch {
+    } else {
       showToast('复制失败，请手动选中复制', 'error');
     }
   };
