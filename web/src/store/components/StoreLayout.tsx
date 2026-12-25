@@ -170,9 +170,6 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
                 联系客服
               </button>
             )}
-            <Link to="/admin" className="hover:underline underline-offset-4 opacity-75">
-              管理入口
-            </Link>
           </div>
         </div>
       </footer>
