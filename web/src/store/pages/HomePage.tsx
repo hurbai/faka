@@ -181,11 +181,6 @@ export const HomePage: React.FC = () => {
                 }`}
               >
                 <span>{cat.name}</span>
-                {typeof cat.product_count === 'number' && (
-                  <span className="ui-tabular text-[11.5px] opacity-65">
-                    {cat.product_count}
-                  </span>
-                )}
               </button>
             );
           })}
