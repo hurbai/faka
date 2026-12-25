@@ -361,7 +361,7 @@ export const QueryPage: React.FC = () => {
             <button
               type="submit"
               disabled={!canSubmit}
-              className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-[10px] text-[14px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-[10px] text-[14px] leading-none font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
               style={{
                 backgroundColor: canSubmit ? 'var(--ui-primary)' : 'var(--ui-disabled-bg)',
                 color: canSubmit ? 'var(--ui-fg-on-primary)' : 'var(--ui-disabled-fg)',

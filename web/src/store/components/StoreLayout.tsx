@@ -85,7 +85,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
             {/* Mobile quick link to order lookup */}
             <NavLink
               to="/query"
-              className="sm:hidden inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[10px] text-[13px] font-medium whitespace-nowrap transition-colors"
+              className="sm:hidden inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[10px] text-[13px] leading-none font-medium whitespace-nowrap transition-colors"
               style={({ isActive }) => ({
                 backgroundColor: isActive ? 'var(--ui-primary)' : 'var(--ui-surface)',
                 color: isActive ? 'var(--ui-fg-on-primary)' : 'var(--ui-fg-secondary)',
@@ -100,7 +100,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
               <button
                 type="button"
                 onClick={() => setContactOpen(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[13px] leading-none font-medium transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--ui-surface)',
                   color: 'var(--ui-fg-secondary)',
@@ -203,7 +203,7 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
           <button
             type="button"
             onClick={handleCopyContact}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[13px] font-medium shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[13px] leading-none font-medium shrink-0 cursor-pointer"
             style={{
               backgroundColor: 'var(--ui-primary)',
               color: 'var(--ui-fg-on-primary)',

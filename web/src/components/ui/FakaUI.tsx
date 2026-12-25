@@ -47,10 +47,10 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const sizeClass =
     size === 'sm'
-      ? 'h-[30px] px-2.5 text-[12px] rounded-[8px]'
+      ? 'h-[30px] px-2.5 text-[12px] leading-none rounded-[8px]'
       : size === 'lg'
-        ? 'h-[40px] px-5 text-[14px] rounded-[10px]'
-        : 'h-[36px] px-3.5 text-[13px] rounded-[10px]';
+        ? 'h-[40px] px-5 text-[14px] leading-none rounded-[10px]'
+        : 'h-[36px] px-3.5 text-[13px] leading-none rounded-[10px]';
 
   const variantStyle: React.CSSProperties =
     variant === 'primary'
