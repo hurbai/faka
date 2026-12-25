@@ -52,13 +52,16 @@ func (h *PublicHandler) GetSiteConfig(c *gin.Context) {
 		return
 	}
 
+	theme, defaultColorMode := service.ResolveThemeSettings(settings)
+
 	ok(c, gin.H{
 		"site_name":               settings["site_name"],
 		"site_subtitle":           settings["site_subtitle"],
 		"announcement":            settings["announcement"],
 		"contact_info":            settings["contact_info"],
 		"seo_keywords":            settings["seo_keywords"],
-		"theme":                   defaultStr(settings["theme"], "dahui-warm"),
+		"theme":                   theme,
+		"default_color_mode":      defaultColorMode,
 		"allow_buyer_dark_toggle": strings.EqualFold(defaultStr(settings["allow_buyer_dark_toggle"], "true"), "true"),
 		"payment_channels":        channels,
 	})

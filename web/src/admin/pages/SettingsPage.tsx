@@ -17,7 +17,8 @@ interface SiteSettingsForm {
 }
 
 interface ThemeSettingsForm {
-  theme: StoreThemeId;
+  theme: 'dahui-warm' | 'dahui-minimal';
+  default_color_mode: 'light' | 'dark';
   allow_buyer_dark_toggle: boolean;
 }
 
@@ -46,22 +47,26 @@ const TLS_MODE_OPTIONS = [
   { value: 'none', label: '不加密（25）' },
 ];
 
-const THEME_OPTIONS: Array<{ value: StoreThemeId; label: string; description: string }> = [
+const THEME_OPTIONS: Array<{
+  value: 'dahui-warm' | 'dahui-minimal';
+  label: string;
+  description: string;
+}> = [
   {
     value: 'dahui-warm',
-    label: '大灰暖羊皮纸 (dahui-warm)',
-    description: '暖羊皮纸画布 (#FAF9F5) 搭配纯白卡片、思源宋体标题与陶土微点缀，温润克制。',
-  },
-  {
-    value: 'dahui-dark',
-    label: '意式深炭夜色 (dahui-dark)',
-    description: '暖深炭画布 (#1C1B18) 搭配暖炭卡片 (#24231F) 与暖米白主按钮，夜间浏览护眼沉静。',
+    label: '卡片网格',
+    description: '三列暖羊皮纸商品卡片网格，支持封面图与矿物粉彩插画，兼顾深浅双色模式。',
   },
   {
     value: 'dahui-minimal',
-    label: '燕麦极简直购 (dahui-minimal)',
-    description: '柔和燕麦底色 (#F6F5F0) 搭配鼠尾草绿点缀 (#528A5B)，一屏清爽直购陈列。',
+    label: '极简列表',
+    description: '单列清爽商品列表，点击直达详情选购，同样支持深浅双色模式。',
   },
+];
+
+const COLOR_MODE_OPTIONS: Array<{ value: 'light' | 'dark'; label: string }> = [
+  { value: 'light', label: '浅色 · 暖羊皮纸' },
+  { value: 'dark', label: '深色 · 深炭夜色' },
 ];
 
 const EMPTY_SETTINGS: SiteSettingsForm = {
@@ -74,6 +79,7 @@ const EMPTY_SETTINGS: SiteSettingsForm = {
 
 const EMPTY_THEME: ThemeSettingsForm = {
   theme: 'dahui-warm',
+  default_color_mode: 'light',
   allow_buyer_dark_toggle: true,
 };
 
@@ -133,8 +139,15 @@ export const SettingsPage: React.FC = () => {
       setSettings(next);
       setInitialSettings(next);
 
+      const rawTheme = String(themeRes?.theme || '');
+      const normalizedTheme: 'dahui-warm' | 'dahui-minimal' =
+        rawTheme === 'dahui-minimal' ? 'dahui-minimal' : 'dahui-warm';
+      const normalizedMode: 'light' | 'dark' =
+        themeRes?.default_color_mode === 'dark' || rawTheme === 'dahui-dark' ? 'dark' : 'light';
+
       const nextTheme: ThemeSettingsForm = {
-        theme: themeRes?.theme || 'dahui-warm',
+        theme: normalizedTheme,
+        default_color_mode: normalizedMode,
         allow_buyer_dark_toggle: Boolean(themeRes?.allow_buyer_dark_toggle),
       };
       setThemeForm(nextTheme);
@@ -619,20 +632,73 @@ export const SettingsPage: React.FC = () => {
                 style={{ borderColor: 'var(--ui-border)' }}
               >
                 <span className="text-[13px] font-medium sm:pt-2" style={{ color: 'var(--ui-fg)' }}>
-                  商城默认主题
+                  商城布局主题
                 </span>
                 <div className="min-w-0">
                   <Select
-                    ariaLabel="选择前台主题"
+                    ariaLabel="选择商城布局主题"
                     value={themeForm.theme}
                     onChange={(val) =>
-                      setThemeForm({ ...themeForm, theme: val as StoreThemeId })
+                      setThemeForm({
+                        ...themeForm,
+                        theme: val === 'dahui-minimal' ? 'dahui-minimal' : 'dahui-warm',
+                      })
                     }
                     options={THEME_OPTIONS.map((t) => ({ value: t.value, label: t.label }))}
                     className="w-full"
                   />
                   <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
                     {selectedThemeMeta.description}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <span className="text-[13px] font-medium sm:pt-2" style={{ color: 'var(--ui-fg)' }}>
+                  默认明暗模式
+                </span>
+                <div className="min-w-0">
+                  <div
+                    className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] overflow-x-auto max-w-full no-scrollbar"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      border: '1px solid var(--ui-border-strong)',
+                    }}
+                  >
+                    {COLOR_MODE_OPTIONS.map((opt) => {
+                      const active = themeForm.default_color_mode === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() =>
+                            setThemeForm({ ...themeForm, default_color_mode: opt.value })
+                          }
+                          className={`inline-flex items-center h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all cursor-pointer ${
+                            active
+                              ? 'font-medium'
+                              : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
+                          }`}
+                          style={
+                            active
+                              ? {
+                                  backgroundColor: 'var(--ui-surface)',
+                                  color: 'var(--ui-fg)',
+                                  boxShadow: 'var(--ui-shadow-xs)',
+                                }
+                              : undefined
+                          }
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                    两套布局均完整支持暖羊皮纸浅色与深炭夜色深色。
                   </p>
                 </div>
               </div>

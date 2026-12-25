@@ -4,7 +4,8 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
-export type StoreThemeId = 'dahui-warm' | 'dahui-dark' | 'dahui-minimal';
+export type StoreThemeId = 'dahui-warm' | 'dahui-minimal';
+export type ColorMode = 'light' | 'dark';
 
 export interface PaymentChannelInfo {
   code: string;
@@ -20,6 +21,7 @@ export interface SiteConfig {
   announcement: string;
   contact_info: string;
   theme: StoreThemeId;
+  default_color_mode?: ColorMode;
   allow_buyer_dark_toggle: boolean;
   payment_channels: PaymentChannelInfo[];
 }
@@ -198,6 +200,7 @@ export interface ThemeMeta {
 
 export interface AdminThemeConfig {
   theme: StoreThemeId;
+  default_color_mode?: ColorMode;
   allow_buyer_dark_toggle: boolean;
   available_themes: ThemeMeta[];
 }

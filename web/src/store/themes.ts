@@ -1,33 +1,23 @@
-import type { StoreThemeId } from '../types/api';
+import type { ColorMode, StoreThemeId } from '../types/api';
 
 export interface StoreThemeDefinition {
   id: StoreThemeId;
   name: string;
   subtitle: string;
-  defaultMode: 'light' | 'dark';
   layoutMode: 'grid' | 'compact-list';
 }
 
 export const STORE_THEMES: Record<StoreThemeId, StoreThemeDefinition> = {
   'dahui-warm': {
     id: 'dahui-warm',
-    name: '大灰暖纸',
-    subtitle: '暖羊皮纸与矿物粉彩卡片橱窗',
-    defaultMode: 'light',
-    layoutMode: 'grid',
-  },
-  'dahui-dark': {
-    id: 'dahui-dark',
-    name: '意式深炭',
-    subtitle: '暖深炭夜色高质感陈列',
-    defaultMode: 'dark',
+    name: '卡片网格',
+    subtitle: '三列暖羊皮纸商品卡片网格，支持深浅双色模式',
     layoutMode: 'grid',
   },
   'dahui-minimal': {
     id: 'dahui-minimal',
-    name: '燕麦极简',
-    subtitle: '燕麦鼠尾草一屏直购清单',
-    defaultMode: 'light',
+    name: '极简列表',
+    subtitle: '单列清爽商品列表，点击直达详情选购，支持深浅双色模式',
     layoutMode: 'compact-list',
   },
 };
@@ -35,13 +25,33 @@ export const STORE_THEMES: Record<StoreThemeId, StoreThemeDefinition> = {
 const BUYER_MODE_STORAGE_KEY = 'faka_buyer_color_mode';
 
 export function normalizeThemeId(theme?: string | null): StoreThemeId {
-  if (theme === 'dahui-dark' || theme === 'dahui-minimal' || theme === 'dahui-warm') {
-    return theme;
+  if (theme === 'dahui-minimal') {
+    return 'dahui-minimal';
   }
   return 'dahui-warm';
 }
 
-export function getSavedBuyerMode(): 'light' | 'dark' | null {
+/**
+ * Normalizes theme + default_color_mode, including backward compatibility
+ * for legacy `'dahui-dark'` values (-> `'dahui-warm'` + `'dark'`).
+ */
+export function normalizeThemeAndMode(
+  theme?: string | null,
+  defaultColorMode?: string | null
+): { themeId: StoreThemeId; defaultColorMode: ColorMode } {
+  if (theme === 'dahui-dark') {
+    return {
+      themeId: 'dahui-warm',
+      defaultColorMode: defaultColorMode === 'light' ? 'light' : 'dark',
+    };
+  }
+  return {
+    themeId: normalizeThemeId(theme),
+    defaultColorMode: defaultColorMode === 'dark' ? 'dark' : 'light',
+  };
+}
+
+export function getSavedBuyerMode(): ColorMode | null {
   try {
     const raw = window.localStorage.getItem(BUYER_MODE_STORAGE_KEY);
     if (raw === 'light' || raw === 'dark') {
@@ -53,7 +63,7 @@ export function getSavedBuyerMode(): 'light' | 'dark' | null {
   return null;
 }
 
-export function saveBuyerMode(mode: 'light' | 'dark'): void {
+export function saveBuyerMode(mode: ColorMode): void {
   try {
     window.localStorage.setItem(BUYER_MODE_STORAGE_KEY, mode);
   } catch {
@@ -62,32 +72,26 @@ export function saveBuyerMode(mode: 'light' | 'dark'): void {
 }
 
 export function resolveColorMode(
-  preset: StoreThemeId,
+  defaultColorMode: ColorMode,
   allowBuyerToggle: boolean,
-  buyerOverride: 'light' | 'dark' | null
-): 'light' | 'dark' {
-  const def = STORE_THEMES[preset] ?? STORE_THEMES['dahui-warm'];
+  buyerOverride: ColorMode | null
+): ColorMode {
   if (allowBuyerToggle && buyerOverride) {
     return buyerOverride;
   }
-  return def.defaultMode;
+  return defaultColorMode;
 }
 
 /**
- * Applies the active theme preset and color mode to document.documentElement.
- * Note: In design-tokens.css, `[data-ui-preset="dahui-dark"]` forces dark tokens,
- * so when a buyer explicitly switches `dahui-dark` to light mode (when allowed),
- * we switch the CSS preset attribute to `dahui-warm` while keeping layout state intact.
+ * Applies the active layout theme preset (`dahui-warm` | `dahui-minimal`)
+ * and color mode (`light` | `dark`) to document.documentElement.
  */
 export function applyStoreTheme(
   preset: StoreThemeId,
-  colorMode: 'light' | 'dark'
+  colorMode: ColorMode
 ): void {
   const root = document.documentElement;
-  const cssPreset: StoreThemeId =
-    preset === 'dahui-dark' && colorMode === 'light' ? 'dahui-warm' : preset;
-
-  root.setAttribute('data-ui-preset', cssPreset);
+  root.setAttribute('data-ui-preset', preset);
   root.setAttribute('data-theme', colorMode);
 
   if (colorMode === 'dark') {

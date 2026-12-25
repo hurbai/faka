@@ -634,8 +634,10 @@ func (h *AdminHandler) GetTheme(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "加载主题配置失败")
 		return
 	}
+	theme, defaultColorMode := service.ResolveThemeSettings(settings)
 	ok(c, gin.H{
-		"theme":                   defaultStr(settings["theme"], "dahui-warm"),
+		"theme":                   theme,
+		"default_color_mode":      defaultColorMode,
 		"allow_buyer_dark_toggle": strings.EqualFold(defaultStr(settings["allow_buyer_dark_toggle"], "true"), "true"),
 		"available_themes":        service.AvailableThemes,
 	})
@@ -644,31 +646,53 @@ func (h *AdminHandler) GetTheme(c *gin.Context) {
 func (h *AdminHandler) UpdateTheme(c *gin.Context) {
 	var req struct {
 		Theme                string `json:"theme"`
+		DefaultColorMode     string `json:"default_color_mode"`
 		AllowBuyerDarkToggle bool   `json:"allow_buyer_dark_toggle"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		fail(c, http.StatusBadRequest, "请求参数格式错误")
 		return
 	}
-	if !h.adminSvc.IsValidTheme(req.Theme) {
+
+	theme := strings.TrimSpace(req.Theme)
+	mode := strings.ToLower(strings.TrimSpace(req.DefaultColorMode))
+
+	// Backward compatibility: legacy dahui-dark maps to dahui-warm + dark
+	if theme == "dahui-dark" {
+		theme = "dahui-warm"
+		if mode == "" {
+			mode = "dark"
+		}
+	}
+	if !h.adminSvc.IsValidTheme(theme) {
 		fail(c, http.StatusBadRequest, "不支持的主题标识")
 		return
 	}
+	if mode == "" {
+		mode = "light"
+	}
+	if mode != "light" && mode != "dark" {
+		fail(c, http.StatusBadRequest, "默认明暗模式仅支持 light 或 dark")
+		return
+	}
+
 	toggleStr := "false"
 	if req.AllowBuyerDarkToggle {
 		toggleStr = "true"
 	}
 	if err := h.repo.SetSettings(c.Request.Context(), map[string]string{
-		"theme":                   req.Theme,
+		"theme":                   theme,
+		"default_color_mode":      mode,
 		"allow_buyer_dark_toggle": toggleStr,
 	}); err != nil {
 		fail(c, http.StatusInternalServerError, "保存主题配置失败")
 		return
 	}
-	_ = h.repo.InsertAuditLog(c.Request.Context(), currentAdmin(c), "theme_update", req.Theme,
-		fmt.Sprintf("allow_buyer_dark_toggle=%s", toggleStr), c.ClientIP())
+	_ = h.repo.InsertAuditLog(c.Request.Context(), currentAdmin(c), "theme_update", theme,
+		fmt.Sprintf("default_color_mode=%s allow_buyer_dark_toggle=%s", mode, toggleStr), c.ClientIP())
 	ok(c, gin.H{
-		"theme":                   req.Theme,
+		"theme":                   theme,
+		"default_color_mode":      mode,
 		"allow_buyer_dark_toggle": req.AllowBuyerDarkToggle,
 	})
 }

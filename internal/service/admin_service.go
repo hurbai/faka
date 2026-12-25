@@ -28,25 +28,46 @@ type ThemeOption struct {
 var AvailableThemes = []ThemeOption{
 	{
 		ID:          "dahui-warm",
-		Name:        "大灰暖燕麦",
-		Subtitle:    "Warm Parchment Grid",
-		Description: "经典宣纸与暖燕麦色调，矿物粉彩商品卡片网格，温润克制。",
+		Name:        "卡片网格",
+		Subtitle:    "经典卡片网格风",
+		Description: "三列暖羊皮纸商品卡片网格，支持封面图与矿物粉彩插画，兼顾深浅双色模式。",
 		DefaultMode: "light",
-	},
-	{
-		ID:          "dahui-dark",
-		Name:        "松烟夜墨",
-		Subtitle:    "Espresso Charcoal Showcase",
-		Description: "低眩光深墨炭灰展陈，夜间浏览柔和护眼，质感沉稳。",
-		DefaultMode: "dark",
 	},
 	{
 		ID:          "dahui-minimal",
-		Name:        "极简直购",
-		Subtitle:    "Compact Direct-Buy List",
-		Description: "紧凑单屏直购列表视图，选规格与下单一步到位。",
+		Name:        "极简列表",
+		Subtitle:    "紧凑台账列表风",
+		Description: "单列清爽商品列表，点击直达详情选购，同样支持深浅双色模式。",
 		DefaultMode: "light",
 	},
+}
+
+// ResolveThemeSettings returns normalized (theme, defaultColorMode) from site_settings.
+// Backward compatibility: legacy "dahui-dark" maps to ("dahui-warm", "dark") unless default_color_mode is explicitly set.
+func ResolveThemeSettings(settings map[string]string) (string, string) {
+	rawTheme := strings.TrimSpace(settings["theme"])
+	if rawTheme == "" {
+		rawTheme = strings.TrimSpace(settings["store_theme"])
+	}
+	rawMode := strings.ToLower(strings.TrimSpace(settings["default_color_mode"]))
+
+	theme := "dahui-warm"
+	mode := "light"
+
+	switch rawTheme {
+	case "dahui-minimal":
+		theme = "dahui-minimal"
+	case "dahui-dark":
+		theme = "dahui-warm"
+		mode = "dark"
+	default:
+		theme = "dahui-warm"
+	}
+
+	if rawMode == "light" || rawMode == "dark" {
+		mode = rawMode
+	}
+	return theme, mode
 }
 
 type AdminService struct {

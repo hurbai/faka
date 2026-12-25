@@ -1,10 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../lib/api';
-import type { SiteConfig, StoreThemeId } from '../types/api';
+import type { ColorMode, SiteConfig, StoreThemeId } from '../types/api';
 import {
   applyStoreTheme,
   getSavedBuyerMode,
-  normalizeThemeId,
+  normalizeThemeAndMode,
   resolveColorMode,
   saveBuyerMode,
 } from './themes';
@@ -128,7 +128,7 @@ interface StoreContextValue {
   siteConfig: SiteConfig | null;
   loadingConfig: boolean;
   themeId: StoreThemeId;
-  colorMode: 'light' | 'dark';
+  colorMode: ColorMode;
   allowDarkToggle: boolean;
   toggleColorMode: () => void;
   refreshConfig: () => Promise<void>;
@@ -140,6 +140,7 @@ const DEFAULT_CONFIG: SiteConfig = {
   announcement: '',
   contact_info: '',
   theme: 'dahui-warm',
+  default_color_mode: 'light',
   allow_buyer_dark_toggle: true,
   payment_channels: [],
 };
@@ -178,9 +179,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     void refreshConfig();
   }, [refreshConfig]);
 
-  const themeId = normalizeThemeId(siteConfig?.theme);
+  const { themeId, defaultColorMode } = normalizeThemeAndMode(
+    siteConfig?.theme,
+    siteConfig?.default_color_mode
+  );
   const allowDarkToggle = siteConfig ? Boolean(siteConfig.allow_buyer_dark_toggle) : false;
-  const colorMode = resolveColorMode(themeId, allowDarkToggle, buyerOverride);
+  const colorMode = resolveColorMode(defaultColorMode, allowDarkToggle, buyerOverride);
 
   useEffect(() => {
     applyStoreTheme(themeId, colorMode);
@@ -188,7 +192,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const toggleColorMode = useCallback(() => {
     if (!allowDarkToggle) return;
-    const next: 'light' | 'dark' = colorMode === 'dark' ? 'light' : 'dark';
+    const next: ColorMode = colorMode === 'dark' ? 'light' : 'dark';
     setBuyerOverride(next);
     saveBuyerMode(next);
   }, [allowDarkToggle, colorMode]);
