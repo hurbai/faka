@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -154,7 +156,7 @@ type ImportCardsResult struct {
 	SkippedEmpty int `json:"skipped_empty"`
 }
 
-func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, batchNote, actor, ip string) (*ImportCardsResult, error) {
+func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, batchNote, actor, ip string, allowDuplicates ...bool) (*ImportCardsResult, error) {
 	if skuID <= 0 {
 		return nil, errors.New("请选择目标规格")
 	}
@@ -162,6 +164,7 @@ func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, ba
 		return nil, errors.New("目标规格不存在")
 	}
 
+	allowDup := len(allowDuplicates) > 0 && allowDuplicates[0]
 	lines := strings.Split(strings.ReplaceAll(rawText, "\r\n", "\n"), "\n")
 	skippedEmpty := 0
 	seen := make(map[string]struct{})
@@ -174,12 +177,21 @@ func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, ba
 			skippedEmpty++
 			continue
 		}
-		kh := s.cipher.CardDedupHash(skuID, trimmed)
-		if _, dup := seen[kh]; dup {
-			inBatchDupes++
-			continue
+		var kh string
+		if allowDup {
+			randBuf := make([]byte, 8)
+			if _, err := rand.Read(randBuf); err != nil {
+				return nil, fmt.Errorf("生成卡密索引失败: %w", err)
+			}
+			kh = s.cipher.CardDedupHash(skuID, trimmed+":dup:"+hex.EncodeToString(randBuf))
+		} else {
+			kh = s.cipher.CardDedupHash(skuID, trimmed)
+			if _, dup := seen[kh]; dup {
+				inBatchDupes++
+				continue
+			}
+			seen[kh] = struct{}{}
 		}
-		seen[kh] = struct{}{}
 		ct, err := s.cipher.Encrypt(trimmed)
 		if err != nil {
 			return nil, fmt.Errorf("加密卡密失败: %w", err)
@@ -197,7 +209,7 @@ func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, ba
 	}
 	totalDupes := inBatchDupes + dbDupes
 	_ = s.repo.InsertAuditLog(ctx, actor, "card_import", fmt.Sprintf("sku:%d", skuID),
-		fmt.Sprintf("imported=%d duplicates=%d batch=%q", imported, totalDupes, strings.TrimSpace(batchNote)), ip)
+		fmt.Sprintf("imported=%d duplicates=%d allow_duplicates=%v batch=%q", imported, totalDupes, allowDup, strings.TrimSpace(batchNote)), ip)
 
 	return &ImportCardsResult{
 		Imported:     imported,

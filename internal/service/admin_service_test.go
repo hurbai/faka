@@ -88,3 +88,65 @@ func TestResolveThemeSettings(t *testing.T) {
 		t.Fatalf("faka-minimal + dark got (%q, %q), want (faka-minimal, dark)", th, mode)
 	}
 }
+
+func TestAdminService_ImportCardsAllowDuplicates(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "dup-cards.db")
+	db, err := repository.OpenDB(dbPath)
+	if err != nil {
+		t.Fatalf("OpenDB: %v", err)
+	}
+	defer db.Close()
+
+	cipher, err := security.NewCipher("dup-cards-test-key-32-bytes-long", false)
+	if err != nil {
+		t.Fatalf("NewCipher: %v", err)
+	}
+	repo := repository.New(db)
+	if err := repo.Seed(ctx, cipher); err != nil {
+		t.Fatalf("Seed: %v", err)
+	}
+	adminSvc := NewAdminService(repo, cipher)
+
+	// 1. allow_duplicates=false deduplicates identical lines
+	res1, err := adminSvc.ImportCards(ctx, 1, "DUP-KEY-001\nDUP-KEY-001\n", "dedup-batch", "admin", "127.0.0.1", false)
+	if err != nil {
+		t.Fatalf("ImportCards(false) failed: %v", err)
+	}
+	if res1.Imported != 1 || res1.Duplicates != 1 {
+		t.Fatalf("expected imported=1 duplicates=1, got %+v", res1)
+	}
+
+	// 2. allow_duplicates=true imports identical lines in same batch
+	res2, err := adminSvc.ImportCards(ctx, 1, "DUP-KEY-001\nDUP-KEY-001\n", "allow-dup-1", "admin", "127.0.0.1", true)
+	if err != nil {
+		t.Fatalf("ImportCards(true) #1 failed: %v", err)
+	}
+	if res2.Imported != 2 || res2.Duplicates != 0 {
+		t.Fatalf("expected imported=2 duplicates=0, got %+v", res2)
+	}
+
+	// 3. Second call with allow_duplicates=true also imports all copies cleanly
+	res3, err := adminSvc.ImportCards(ctx, 1, "DUP-KEY-001\n", "allow-dup-2", "admin", "127.0.0.1", true)
+	if err != nil {
+		t.Fatalf("ImportCards(true) #2 failed: %v", err)
+	}
+	if res3.Imported != 1 || res3.Duplicates != 0 {
+		t.Fatalf("expected imported=1 duplicates=0 on second call, got %+v", res3)
+	}
+
+	// 4. Verify all 4 copies exist via in-memory decrypted search and remain encrypted in DB
+	items, total, err := adminSvc.ListCardsMasked(ctx, 1, "", "DUP-KEY-001", 1, 20)
+	if err != nil || total != 4 || len(items) != 4 {
+		t.Fatalf("expected 4 DUP-KEY-001 cards, got total=%d len=%d err=%v", total, len(items), err)
+	}
+	for _, item := range items {
+		var rawCT string
+		if err := db.QueryRowContext(ctx, `SELECT ciphertext FROM card_keys WHERE id = ?`, item.ID).Scan(&rawCT); err != nil {
+			t.Fatalf("scan ciphertext: %v", err)
+		}
+		if strings.Contains(rawCT, "DUP-KEY-001") {
+			t.Fatalf("plaintext card key leaked in ciphertext: %q", rawCT)
+		}
+	}
+}

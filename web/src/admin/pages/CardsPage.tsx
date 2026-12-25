@@ -16,6 +16,7 @@ import {
   StatusBadge,
   TableCard,
   TableLoading,
+  ToggleSwitch,
   getCardStatusMeta,
 } from '../components/AdminUI';
 
@@ -63,6 +64,7 @@ export const CardsPage: React.FC = () => {
   const [importSkuId, setImportSkuId] = useState<string>('');
   const [importRawText, setImportRawText] = useState('');
   const [importBatchNote, setImportBatchNote] = useState('');
+  const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [importing, setImporting] = useState(false);
 
   const skuOptions = useMemo(() => {
@@ -148,6 +150,7 @@ export const CardsPage: React.FC = () => {
     setImportSkuId(skuFilter || (skuOptions[0] ? String(skuOptions[0].id) : ''));
     setImportRawText('');
     setImportBatchNote('');
+    setAllowDuplicates(false);
     setImportOpen(true);
   };
 
@@ -168,6 +171,7 @@ export const CardsPage: React.FC = () => {
           sku_id: Number(importSkuId),
           raw_text: importRawText,
           batch_note: importBatchNote.trim(),
+          allow_duplicates: allowDuplicates,
         }),
       });
       setImportRawText('');
@@ -582,6 +586,25 @@ export const CardsPage: React.FC = () => {
               onChange={(e) => setImportBatchNote(e.target.value)}
               className="ui-input w-full h-[36px] px-3 text-[13px]"
               placeholder="如：2026年12月首批进货"
+            />
+          </div>
+
+          <div
+            className="flex items-center justify-between gap-4 py-3 px-3.5 rounded-[12px]"
+            style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+          >
+            <div className="min-w-0">
+              <div className="text-[13px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                允许重复卡密
+              </div>
+              <div className="text-[12px] mt-0.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                开启后跳过去重检查，允许同规格入库相同内容（适合共享链接或通用激活码）。
+              </div>
+            </div>
+            <ToggleSwitch
+              checked={allowDuplicates}
+              onChange={setAllowDuplicates}
+              label="允许重复卡密"
             />
           </div>
 

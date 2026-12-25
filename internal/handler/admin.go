@@ -521,15 +521,16 @@ func (h *AdminHandler) ListCards(c *gin.Context) {
 
 func (h *AdminHandler) ImportCards(c *gin.Context) {
 	var req struct {
-		SKUID     int64  `json:"sku_id"`
-		RawText   string `json:"raw_text"`
-		BatchNote string `json:"batch_note"`
+		SKUID           int64  `json:"sku_id"`
+		RawText         string `json:"raw_text"`
+		BatchNote       string `json:"batch_note"`
+		AllowDuplicates bool   `json:"allow_duplicates"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		fail(c, http.StatusBadRequest, "请求参数格式错误")
 		return
 	}
-	res, err := h.adminSvc.ImportCards(c.Request.Context(), req.SKUID, req.RawText, req.BatchNote, currentAdmin(c), c.ClientIP())
+	res, err := h.adminSvc.ImportCards(c.Request.Context(), req.SKUID, req.RawText, req.BatchNote, currentAdmin(c), c.ClientIP(), req.AllowDuplicates)
 	if err != nil {
 		fail(c, http.StatusBadRequest, err.Error())
 		return
