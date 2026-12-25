@@ -9,7 +9,7 @@ import {
 import { apiRequest, formatYuan } from '../../lib/api';
 import { SegmentedTabs } from '../../components/ui';
 import type { Category, Product } from '../../types/api';
-import { useStore } from '../StoreContext';
+import { getStoreBootMeta, useStore } from '../StoreContext';
 import { setPageMeta } from '../seo';
 import { ToneIllustration, resolveCoverBg } from '../components/ToneIllustration';
 
@@ -109,6 +109,8 @@ export const HomePage: React.FC = () => {
 
   const isMinimalTheme = themeId === 'faka-minimal';
   const announcement = (siteConfig?.announcement || '').trim();
+  const bootMeta = getStoreBootMeta();
+  const skeletonItems = Array.from({ length: bootMeta.productCount }, (_, idx) => idx);
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -199,7 +201,7 @@ export const HomePage: React.FC = () => {
             aria-busy="true"
             aria-label="加载中"
           >
-            {[0, 1, 2].map((i) => (
+            {skeletonItems.map((i) => (
               <div
                 key={i}
                 className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -245,7 +247,7 @@ export const HomePage: React.FC = () => {
             aria-busy="true"
             aria-label="加载中"
           >
-            {[0, 1, 2].map((i) => (
+            {skeletonItems.map((i) => (
               <div
                 key={i}
                 className="rounded-[22px] overflow-hidden flex flex-col"
@@ -263,7 +265,7 @@ export const HomePage: React.FC = () => {
                     className="h-[26px] w-2/3 rounded-[6px]"
                     style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
                   />
-                  <div className="mt-1.5 space-y-2 min-h-[2.6rem]">
+                  <div className="mt-1.5 space-y-2 min-h-[2.75rem]">
                     <div
                       className="h-3.5 w-full rounded-[6px]"
                       style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
@@ -273,16 +275,18 @@ export const HomePage: React.FC = () => {
                       style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
                     />
                   </div>
-                  <div className="mt-3.5 mb-4 flex gap-1.5">
-                    <div
-                      className="h-[22px] w-16 rounded-[8px]"
-                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
-                    />
-                    <div
-                      className="h-[22px] w-20 rounded-[8px]"
-                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
-                    />
-                  </div>
+                  {bootMeta.showSkuChips && (
+                    <div className="mt-3.5 mb-4 flex gap-1.5">
+                      <div
+                        className="h-[22px] w-16 rounded-[8px]"
+                        style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                      />
+                      <div
+                        className="h-[22px] w-20 rounded-[8px]"
+                        style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                      />
+                    </div>
+                  )}
                   <div
                     className="mt-auto pt-4 flex items-end justify-between gap-2"
                     style={{ borderTop: '1px solid var(--ui-border)' }}

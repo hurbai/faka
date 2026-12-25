@@ -2,7 +2,8 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ToastProvider } from './components/ui/Toast';
 
-const StoreApp = lazy(() => import('./store/StoreApp'));
+import StoreApp from './store/StoreApp';
+
 const AdminApp = lazy(() => import('./admin/AdminApp'));
 
 const StoreHeaderSkeleton: React.FC = () => (

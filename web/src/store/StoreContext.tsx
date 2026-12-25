@@ -168,11 +168,43 @@ const StoreContext = createContext<StoreContextValue>({
   refreshConfig: async () => {},
 });
 
+interface FakaBootPayload {
+  site_config?: Partial<SiteConfig>;
+  product_count?: number;
+  show_sku_chips?: boolean;
+}
+
+function readBootPayload(): FakaBootPayload | null {
+  if (typeof window === 'undefined') return null;
+  const raw = (window as unknown as { __FAKA_BOOT__?: FakaBootPayload }).__FAKA_BOOT__;
+  if (!raw || typeof raw !== 'object') return null;
+  return raw;
+}
+
+function readInitialSiteConfig(): SiteConfig | null {
+  const boot = readBootPayload()?.site_config;
+  if (!boot) return null;
+  return {
+    ...DEFAULT_CONFIG,
+    ...boot,
+    payment_channels: [],
+  };
+}
+
+export function getStoreBootMeta(): { productCount: number; showSkuChips: boolean } {
+  const boot = readBootPayload();
+  const count = typeof boot?.product_count === 'number' && boot.product_count > 0
+    ? Math.min(6, Math.max(1, boot.product_count))
+    : 3;
+  const showSkuChips = typeof boot?.show_sku_chips === 'boolean' ? boot.show_sku_chips : true;
+  return { productCount: count, showSkuChips };
+}
+
 export const useStore = () => useContext(StoreContext);
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(null);
-  const [loadingConfig, setLoadingConfig] = useState(true);
+  const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(() => readInitialSiteConfig());
+  const [loadingConfig, setLoadingConfig] = useState<boolean>(() => !readInitialSiteConfig());
   const [buyerOverride, setBuyerOverride] = useState<'light' | 'dark' | null>(() =>
     getSavedBuyerMode()
   );
