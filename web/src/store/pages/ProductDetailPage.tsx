@@ -156,7 +156,7 @@ const ProductDetailContent = React.memo<ProductDetailContentProps>(({ product })
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Check className="w-4 h-4" style={{ color: 'var(--ui-olive)' }} />
-              独立查单密码保护
+              支持随时自助查单
             </span>
           </div>
         </div>
