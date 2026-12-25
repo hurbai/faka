@@ -216,6 +216,15 @@ body {
   box-shadow: 0 0 0 3.5px var(--ui-ring);
 }
 
+/* Prevent iOS Safari auto-zoom on focus when input font-size < 16px */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--ui-focus-border);
