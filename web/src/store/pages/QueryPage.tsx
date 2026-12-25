@@ -1,19 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   Eye,
   EyeOff,
+  History,
   Loader2,
   Mail,
   ReceiptText,
   Search,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import { useToast } from '../../components/ui/Toast';
 import type { OrderStatusResponse } from '../../types/api';
-import { useStore } from '../StoreContext';
+import {
+  clearRecentOrders,
+  getRecentOrders,
+  removeRecentOrder,
+  saveRecentOrder,
+  useStore,
+} from '../StoreContext';
+import type { RecentOrderRecord } from '../StoreContext';
 import { setPageMeta } from '../seo';
 import { CardDeliveryBox } from '../components/CardDeliveryBox';
 
@@ -72,6 +81,24 @@ export const QueryPage: React.FC = () => {
   const [hasSearched, setHasSearched] = useState(false);
   const [results, setResults] = useState<OrderStatusResponse[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
+  const [recentOrders, setRecentOrders] = useState<RecentOrderRecord[]>(() => getRecentOrders());
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  const handleFillRecent = (rec: RecentOrderRecord) => {
+    setMode('order_no');
+    setOrderNo(rec.order_no);
+    window.setTimeout(() => passwordRef.current?.focus(), 0);
+  };
+
+  const handleRemoveRecent = (orderNo: string) => {
+    removeRecentOrder(orderNo);
+    setRecentOrders(getRecentOrders());
+  };
+
+  const handleClearRecent = () => {
+    clearRecentOrders();
+    setRecentOrders([]);
+  };
 
   useEffect(() => {
     const siteName = siteConfig?.site_name || '大灰发卡';
@@ -124,6 +151,16 @@ export const QueryPage: React.FC = () => {
         body: JSON.stringify(payload),
       });
       setResults(data || []);
+      (data || []).forEach((o) =>
+        saveRecentOrder({
+          order_no: o.order_no,
+          product_name: o.product_name,
+          sku_name: o.sku_name,
+          total_amount_fen: o.total_amount_fen,
+          buyer_email: o.buyer_email,
+        })
+      );
+      setRecentOrders(getRecentOrders());
       setHasSearched(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '查询失败，请核对信息后重试';
@@ -249,6 +286,7 @@ export const QueryPage: React.FC = () => {
               <div className="relative">
                 <input
                   id="lookup-password"
+                  ref={passwordRef}
                   type={showPwd ? 'text' : 'password'}
                   required
                   minLength={4}
@@ -297,6 +335,107 @@ export const QueryPage: React.FC = () => {
           </div>
         </form>
       </section>
+
+      {/* Recent Orders (browser-local only) */}
+      {recentOrders.length > 0 && (
+        <section
+          className="rounded-[22px] overflow-hidden"
+          style={{
+            backgroundColor: 'var(--ui-surface)',
+            border: '1px solid var(--ui-border-strong)',
+          }}
+        >
+          <div
+            className="px-5 sm:px-6 py-4 flex items-start justify-between gap-3"
+            style={{ borderBottom: '1px solid var(--ui-border)' }}
+          >
+            <div className="min-w-0">
+              <h2
+                className="ui-serif text-[18px] font-semibold inline-flex items-center gap-2"
+                style={{ color: 'var(--ui-fg)' }}
+              >
+                <History className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-muted)' }} />
+                <span>本机最近订单</span>
+              </h2>
+              <p className="mt-1 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                仅保存在当前浏览器本地，不存储查单密码与卡密。
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearRecent}
+              className="h-8 px-3 rounded-[10px] text-[12.5px] shrink-0 cursor-pointer"
+              style={{
+                color: 'var(--ui-fg-muted)',
+                backgroundColor: 'var(--ui-bg-subtle)',
+                border: '1px solid var(--ui-border)',
+              }}
+            >
+              清空
+            </button>
+          </div>
+
+          <ul className="divide-y divide-[var(--ui-border)]">
+            {recentOrders.map((rec) => (
+              <li
+                key={rec.order_no}
+                className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="ui-mono text-[13px] break-all"
+                    style={{ color: 'var(--ui-fg)' }}
+                  >
+                    {rec.order_no}
+                  </div>
+                  <div
+                    className="mt-0.5 text-[12.5px] truncate"
+                    style={{ color: 'var(--ui-fg-muted)' }}
+                  >
+                    {rec.product_name}
+                    {rec.sku_name?.trim() ? ` · ${rec.sku_name.trim()}` : ''}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                  <span
+                    className="ui-serif ui-tabular text-[16px] font-semibold"
+                    style={{ color: 'var(--ui-fg)' }}
+                  >
+                    {formatYuan(rec.total_amount_fen)}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleFillRecent(rec)}
+                      className="h-8 px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--ui-primary)',
+                        color: 'var(--ui-fg-on-primary)',
+                      }}
+                    >
+                      填入查询
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveRecent(rec.order_no)}
+                      className="w-8 h-8 rounded-[10px] inline-flex items-center justify-center cursor-pointer"
+                      style={{
+                        color: 'var(--ui-fg-muted)',
+                        backgroundColor: 'var(--ui-bg-subtle)',
+                        border: '1px solid var(--ui-border)',
+                      }}
+                      aria-label={`删除记录 ${rec.order_no}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Error Message */}
       {errorMsg && (

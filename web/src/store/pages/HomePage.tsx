@@ -20,6 +20,7 @@ import type { Category, CreateOrderResponse, Product, SKU } from '../../types/ap
 import {
   saveOrderDeliveryToken,
   saveOrderPayMeta,
+  saveRecentOrder,
   useStore,
 } from '../StoreContext';
 import { setPageMeta } from '../seo';
@@ -152,6 +153,13 @@ const MinimalDirectRow: React.FC<MinimalDirectRowProps> = ({
         }),
       });
       saveOrderDeliveryToken(res.order_no, res.delivery_token);
+      saveRecentOrder({
+        order_no: res.order_no,
+        product_name: res.product_name,
+        sku_name: res.sku_name,
+        total_amount_fen: res.total_amount_fen,
+        buyer_email: buyerEmail.trim(),
+      });
       saveOrderPayMeta(res.order_no, {
         pay_mode: res.pay_mode,
         pay_channel: res.pay_channel,

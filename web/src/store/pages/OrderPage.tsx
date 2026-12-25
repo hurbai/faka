@@ -22,6 +22,7 @@ import {
   getOrderDeliveryToken,
   getOrderPayMeta,
   saveOrderDeliveryToken,
+  saveRecentOrder,
   useStore,
 } from '../StoreContext';
 import { setPageMeta } from '../seo';
@@ -121,6 +122,13 @@ export const OrderPage: React.FC = () => {
         );
         if (!mountedRef.current) return;
         setOrder(data);
+        saveRecentOrder({
+          order_no: data.order_no,
+          product_name: data.product_name,
+          sku_name: data.sku_name,
+          total_amount_fen: data.total_amount_fen,
+          buyer_email: data.buyer_email,
+        });
         setErrorMsg('');
       } catch (err) {
         if (!mountedRef.current) return;

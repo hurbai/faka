@@ -57,6 +57,68 @@ export function getOrderPayMeta(orderNo: string): OrderPaySessionMeta | null {
   }
 }
 
+const RECENT_ORDERS_KEY = 'faka_recent_orders_v1';
+const RECENT_ORDERS_MAX = 12;
+
+/** Never stores query_password or plaintext cards. */
+export interface RecentOrderRecord {
+  order_no: string;
+  product_name: string;
+  sku_name?: string;
+  total_amount_fen: number;
+  buyer_email?: string;
+  saved_at: string;
+}
+
+export function getRecentOrders(): RecentOrderRecord[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_ORDERS_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((r) => r && typeof r.order_no === 'string')
+      .slice(0, RECENT_ORDERS_MAX) as RecentOrderRecord[];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecentOrders(list: RecentOrderRecord[]): void {
+  try {
+    window.localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(list.slice(0, RECENT_ORDERS_MAX)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function saveRecentOrder(rec: Omit<RecentOrderRecord, 'saved_at'> & { saved_at?: string }): void {
+  if (!rec.order_no) return;
+  const existing = getRecentOrders();
+  const prev = existing.find((r) => r.order_no === rec.order_no);
+  const merged: RecentOrderRecord = {
+    order_no: rec.order_no,
+    product_name: rec.product_name || prev?.product_name || '',
+    sku_name: rec.sku_name ?? prev?.sku_name,
+    total_amount_fen: rec.total_amount_fen ?? prev?.total_amount_fen ?? 0,
+    buyer_email: rec.buyer_email || prev?.buyer_email,
+    saved_at: prev?.saved_at || rec.saved_at || new Date().toISOString(),
+  };
+  writeRecentOrders([merged, ...existing.filter((r) => r.order_no !== rec.order_no)]);
+}
+
+export function removeRecentOrder(orderNo: string): void {
+  writeRecentOrders(getRecentOrders().filter((r) => r.order_no !== orderNo));
+}
+
+export function clearRecentOrders(): void {
+  try {
+    window.localStorage.removeItem(RECENT_ORDERS_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface StoreContextValue {
   siteConfig: SiteConfig | null;
   loadingConfig: boolean;
