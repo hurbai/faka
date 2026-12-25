@@ -216,7 +216,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 
 	query := `
 		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md,
-		       p.cover_tone, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
+		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id`
 	if len(where) > 0 {
@@ -236,7 +236,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 		var p Product
 		var isActive int
 		if err := rows.Scan(&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD,
-			&p.CoverTone, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
+			&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, err
 		}
 		p.IsActive = isActive == 1
@@ -286,7 +286,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOnly bool) (*Product, error) {
 	query := `
 		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md,
-		       p.cover_tone, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
+		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id
 		WHERE p.slug = ?`
@@ -298,7 +298,7 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	var isActive int
 	err := r.db.QueryRowContext(ctx, query, slug).Scan(
 		&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD,
-		&p.CoverTone, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt,
+		&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -368,9 +368,9 @@ func (r *Repository) GetSKUWithProduct(ctx context.Context, skuID int64) (*SKU, 
 
 func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO products (category_id, name, slug, summary, description_md, cover_tone, badge, sort_order, is_active)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.CoverTone, p.Badge, p.SortOrder, boolToInt(p.IsActive),
+		`INSERT INTO products (category_id, name, slug, summary, description_md, cover_tone, cover_image, badge, sort_order, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
 	)
 	if err != nil {
 		return err
@@ -382,9 +382,9 @@ func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
 func (r *Repository) UpdateProduct(ctx context.Context, p *Product) error {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE products SET category_id = ?, name = ?, slug = ?, summary = ?, description_md = ?,
-		 cover_tone = ?, badge = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
+		 cover_tone = ?, cover_image = ?, badge = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
 		 WHERE id = ?`,
-		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.CoverTone, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
 	)
 	if err != nil {
 		return err

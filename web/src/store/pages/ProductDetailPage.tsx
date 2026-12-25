@@ -256,39 +256,81 @@ export const ProductDetailPage: React.FC = () => {
               border: '1px solid var(--ui-border-strong)',
             }}
           >
-            <div className="relative">
-              <ToneIllustration
-                tone={product.cover_tone}
-                className="aspect-[16/8] sm:aspect-[16/7] w-full"
-              />
-              <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
-                {product.category_name ? (
-                  <span
-                    className="text-[12px] font-medium px-3 py-1 rounded-full backdrop-blur-xs"
-                    style={{
-                      backgroundColor: 'var(--ui-surface-overlay)',
-                      color: 'var(--ui-fg-secondary)',
-                      border: '1px solid var(--ui-border)',
-                    }}
-                  >
-                    {product.category_name}
-                  </span>
-                ) : (
-                  <span />
-                )}
-                {product.badge && (
-                  <span
-                    className="text-[12px] font-medium px-3 py-1 rounded-full"
-                    style={{
-                      backgroundColor: 'var(--ui-accent-wash)',
-                      color: 'var(--ui-accent-fg)',
-                    }}
-                  >
-                    {product.badge}
-                  </span>
-                )}
+            {product.cover_image?.trim() ? (
+              <div className="p-3 sm:p-4 pb-0">
+                <div
+                  className="relative aspect-[16/8] sm:aspect-[16/7] w-full overflow-hidden rounded-[14px] border border-[var(--ui-border)]"
+                  style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                >
+                  <img
+                    src={product.cover_image}
+                    alt={product.name}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                    {product.category_name ? (
+                      <span
+                        className="text-[12px] font-medium px-3 py-1 rounded-full backdrop-blur-xs"
+                        style={{
+                          backgroundColor: 'var(--ui-surface-overlay)',
+                          color: 'var(--ui-fg-secondary)',
+                          border: '1px solid var(--ui-border)',
+                        }}
+                      >
+                        {product.category_name}
+                      </span>
+                    ) : (
+                      <span />
+                    )}
+                    {product.badge && (
+                      <span
+                        className="text-[12px] font-medium px-3 py-1 rounded-full"
+                        style={{
+                          backgroundColor: 'var(--ui-accent-wash)',
+                          color: 'var(--ui-accent-fg)',
+                        }}
+                      >
+                        {product.badge}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="relative">
+                <ToneIllustration
+                  tone={product.cover_tone}
+                  className="aspect-[16/8] sm:aspect-[16/7] w-full"
+                />
+                <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+                  {product.category_name ? (
+                    <span
+                      className="text-[12px] font-medium px-3 py-1 rounded-full backdrop-blur-xs"
+                      style={{
+                        backgroundColor: 'var(--ui-surface-overlay)',
+                        color: 'var(--ui-fg-secondary)',
+                        border: '1px solid var(--ui-border)',
+                      }}
+                    >
+                      {product.category_name}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  {product.badge && (
+                    <span
+                      className="text-[12px] font-medium px-3 py-1 rounded-full"
+                      style={{
+                        backgroundColor: 'var(--ui-accent-wash)',
+                        color: 'var(--ui-accent-fg)',
+                      }}
+                    >
+                      {product.badge}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="p-5 sm:p-7">
               <h1

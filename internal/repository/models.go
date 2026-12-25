@@ -49,6 +49,7 @@ type Product struct {
 	Summary       string    `json:"summary"`
 	DescriptionMD string    `json:"description_md"`
 	CoverTone     string    `json:"cover_tone"`
+	CoverImage    string    `json:"cover_image"`
 	Badge         string    `json:"badge"`
 	SortOrder     int       `json:"sort_order"`
 	IsActive      bool      `json:"is_active"`

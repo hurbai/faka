@@ -284,6 +284,23 @@ func (s *AdminService) IsValidTheme(themeID string) bool {
 	return false
 }
 
+// ValidateCoverImageURL ensures a non-empty cover_image URL uses a safe scheme or local upload path,
+// blocking javascript: / data: XSS payloads.
+func (s *AdminService) ValidateCoverImageURL(u string) error {
+	u = strings.TrimSpace(u)
+	if u == "" {
+		return nil
+	}
+	if strings.HasPrefix(u, "/uploads/") && !strings.Contains(u, "..") && !strings.Contains(u, "\\") {
+		return nil
+	}
+	lower := strings.ToLower(u)
+	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
+		return nil
+	}
+	return errors.New("封面图地址无效，仅支持已上传图片或 http(s) 链接")
+}
+
 // DecryptOrderQueryPassword decrypts query_pwd_ciphertext into QueryPassword for admin order views.
 // Legacy orders with empty ciphertext leave QueryPassword as "".
 func (s *AdminService) DecryptOrderQueryPassword(o *repository.Order) {

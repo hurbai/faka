@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Layers, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Layers, Pencil, Trash2, Upload, ImagePlus, Loader2, X } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
 import type { Category, Product, SKU } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
@@ -26,6 +26,7 @@ interface ProductForm {
   summary: string;
   description_md: string;
   cover_tone: 'oat' | 'clay' | 'sage' | 'heather';
+  cover_image: string;
   badge: string;
   sort_order: number;
   is_active: boolean;
@@ -103,12 +104,15 @@ export const ProductsPage: React.FC = () => {
     summary: '',
     description_md: '',
     cover_tone: 'oat',
+    cover_image: '',
     badge: '',
     sort_order: 10,
     is_active: true,
   });
   const [initialProdForm, setInitialProdForm] = useState<ProductForm>(prodForm);
   const [savingProd, setSavingProd] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Inline SKU editor inside the product modal
   const [skuEditorOpen, setSkuEditorOpen] = useState(false);
@@ -174,6 +178,7 @@ export const ProductsPage: React.FC = () => {
       summary: '',
       description_md: '',
       cover_tone: 'oat',
+      cover_image: '',
       badge: '',
       sort_order: 10,
       is_active: true,
@@ -194,6 +199,7 @@ export const ProductsPage: React.FC = () => {
       summary: p.summary || '',
       description_md: p.description_md || '',
       cover_tone: p.cover_tone || 'oat',
+      cover_image: p.cover_image || '',
       badge: p.badge || '',
       sort_order: p.sort_order ?? 0,
       is_active: p.is_active,
@@ -204,6 +210,33 @@ export const ProductsPage: React.FC = () => {
     setSkuEditorOpen(false);
     setEditingSku(null);
     setModalOpen(true);
+  };
+
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('图片大小不能超过 5MB', 'error');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    setUploadingImage(true);
+    try {
+      const res = await apiRequest<{ url: string }>('/api/v1/admin/uploads/image', {
+        method: 'POST',
+        body: formData,
+      });
+      if (res?.url) {
+        setProdForm((prev) => ({ ...prev, cover_image: res.url }));
+        showToast('图片上传成功', 'success');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '图片上传失败', 'error');
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const prodDirty = useMemo(
@@ -227,6 +260,7 @@ export const ProductsPage: React.FC = () => {
         name: prodForm.name.trim(),
         slug: prodForm.slug.trim(),
         summary: prodForm.summary.trim(),
+        cover_image: prodForm.cover_image.trim(),
         badge: prodForm.badge.trim(),
         category_id: Number(prodForm.category_id),
         sort_order: Number(prodForm.sort_order) || 0,
@@ -477,16 +511,24 @@ export const ProductsPage: React.FC = () => {
                         </td>
                         <td className="py-3.5 px-4 align-middle">
                           <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className="w-[40px] h-[40px] rounded-[8px] shrink-0 flex items-center justify-center ui-serif text-[15px] font-semibold select-none"
-                              style={{
-                                backgroundColor: toneObj.varName,
-                                color: 'var(--ui-fg)',
-                                border: '1px solid var(--ui-border)',
-                              }}
-                            >
-                              {prod.name.slice(0, 1)}
-                            </span>
+                            {prod.cover_image ? (
+                              <img
+                                src={prod.cover_image}
+                                alt={prod.name}
+                                className="w-11 h-11 rounded-[10px] object-cover border border-[var(--ui-border)] shrink-0"
+                              />
+                            ) : (
+                              <span
+                                className="w-11 h-11 rounded-[10px] shrink-0 flex items-center justify-center ui-serif text-[15px] font-semibold select-none"
+                                style={{
+                                  backgroundColor: toneObj.varName,
+                                  color: 'var(--ui-fg)',
+                                  border: '1px solid var(--ui-border)',
+                                }}
+                              >
+                                {prod.name.slice(0, 1)}
+                              </span>
+                            )}
                             <div className="min-w-0 space-y-1">
                               <div className="flex items-center gap-2 min-w-0">
                                 <span
@@ -733,6 +775,86 @@ export const ProductsPage: React.FC = () => {
                 className="ui-input w-full h-[38px] px-3 text-[13.5px]"
                 placeholder="展示在商品卡片上的简短卖点"
               />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                商品封面图
+              </label>
+              <div className="flex items-center gap-4">
+                {prodForm.cover_image ? (
+                  <img
+                    src={prodForm.cover_image}
+                    alt={prodForm.name || '商品封面'}
+                    className="w-[72px] h-[72px] rounded-[10px] object-cover border border-[var(--ui-border-strong)] shrink-0"
+                  />
+                ) : (
+                  <div
+                    className="w-[72px] h-[72px] rounded-[10px] shrink-0 flex items-center justify-center"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      border: '1px dashed var(--ui-border-strong)',
+                      color: 'var(--ui-fg-faint)',
+                    }}
+                  >
+                    <ImagePlus className="w-5 h-5" />
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={handleUploadImage}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingImage}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[8px] text-[12.5px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                      style={{
+                        border: '1px solid var(--ui-border-strong)',
+                        backgroundColor: 'var(--ui-surface)',
+                        color: 'var(--ui-fg)',
+                      }}
+                    >
+                      {uploadingImage ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      {uploadingImage
+                        ? '上传中…'
+                        : prodForm.cover_image
+                          ? '更换图片'
+                          : '上传图片'}
+                    </button>
+
+                    {prodForm.cover_image && (
+                      <button
+                        type="button"
+                        disabled={uploadingImage}
+                        onClick={() => setProdForm((prev) => ({ ...prev, cover_image: '' }))}
+                        className="inline-flex items-center justify-center gap-1 h-[34px] px-2.5 rounded-[8px] text-[12.5px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
+                        style={{
+                          color: 'var(--ui-danger)',
+                          backgroundColor: 'var(--ui-danger-subtle)',
+                          border: '1px solid var(--ui-danger-border)',
+                        }}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        移除
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[12px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                    支持 JPG、PNG、WebP、GIF，不超过 5MB；未上传时自动显示矿物色插画。
+                  </p>
+                </div>
+              </div>
             </div>
 
             <div>

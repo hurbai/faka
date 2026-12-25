@@ -54,6 +54,7 @@ export interface Product {
   slug: string;
   summary: string;
   description_md: string;
+  cover_image?: string;
   cover_tone: 'oat' | 'clay' | 'sage' | 'heather';
   badge: string;
   sort_order: number;

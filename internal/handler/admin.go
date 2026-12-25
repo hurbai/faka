@@ -1,8 +1,11 @@
 package handler
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -258,6 +261,7 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		Summary       string `json:"summary"`
 		DescriptionMD string `json:"description_md"`
 		CoverTone     string `json:"cover_tone"`
+		CoverImage    string `json:"cover_image"`
 		Badge         string `json:"badge"`
 		SortOrder     int    `json:"sort_order"`
 		IsActive      *bool  `json:"is_active"`
@@ -268,8 +272,13 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 	}
 	req.Name = strings.TrimSpace(req.Name)
 	req.Slug = strings.TrimSpace(req.Slug)
+	req.CoverImage = strings.TrimSpace(req.CoverImage)
 	if req.CategoryID <= 0 || req.Name == "" || req.Slug == "" {
 		fail(c, http.StatusBadRequest, "分类、商品名称与标识不能为空")
+		return
+	}
+	if err := h.adminSvc.ValidateCoverImageURL(req.CoverImage); err != nil {
+		fail(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	active := true
@@ -284,6 +293,7 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		Summary:       strings.TrimSpace(req.Summary),
 		DescriptionMD: req.DescriptionMD,
 		CoverTone:     tone,
+		CoverImage:    req.CoverImage,
 		Badge:         strings.TrimSpace(req.Badge),
 		SortOrder:     req.SortOrder,
 		IsActive:      active,
@@ -309,12 +319,18 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		Summary       string `json:"summary"`
 		DescriptionMD string `json:"description_md"`
 		CoverTone     string `json:"cover_tone"`
+		CoverImage    string `json:"cover_image"`
 		Badge         string `json:"badge"`
 		SortOrder     int    `json:"sort_order"`
 		IsActive      bool   `json:"is_active"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		fail(c, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	req.CoverImage = strings.TrimSpace(req.CoverImage)
+	if err := h.adminSvc.ValidateCoverImageURL(req.CoverImage); err != nil {
+		fail(c, http.StatusBadRequest, err.Error())
 		return
 	}
 	prod := &repository.Product{
@@ -325,6 +341,7 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		Summary:       strings.TrimSpace(req.Summary),
 		DescriptionMD: req.DescriptionMD,
 		CoverTone:     defaultStr(req.CoverTone, "oat"),
+		CoverImage:    req.CoverImage,
 		Badge:         strings.TrimSpace(req.Badge),
 		SortOrder:     req.SortOrder,
 		IsActive:      req.IsActive,
@@ -765,6 +782,91 @@ func (h *AdminHandler) DownloadBackup(c *gin.Context) {
 	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	c.Header("Content-Type", "application/octet-stream")
 	c.File(destPath)
+}
+
+// ---------- Uploads ----------
+
+const maxImageUploadBytes = 5 << 20 // 5MB
+
+func uploadsDir(dbPath string) string {
+	if dbPath == "" || dbPath == ":memory:" {
+		return filepath.Join(os.TempDir(), "faka-uploads")
+	}
+	return filepath.Join(filepath.Dir(dbPath), "uploads")
+}
+
+func (h *AdminHandler) UploadImage(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxImageUploadBytes+(1<<20))
+
+	fh, err := c.FormFile("file")
+	if err != nil {
+		fail(c, http.StatusBadRequest, "请选择要上传的图片文件（不超过 5MB）")
+		return
+	}
+	if fh.Size > maxImageUploadBytes {
+		fail(c, http.StatusBadRequest, "图片大小不能超过 5MB")
+		return
+	}
+
+	f, err := fh.Open()
+	if err != nil {
+		fail(c, http.StatusBadRequest, "读取上传文件失败")
+		return
+	}
+	defer f.Close()
+
+	data, err := io.ReadAll(io.LimitReader(f, maxImageUploadBytes+1))
+	if err != nil {
+		fail(c, http.StatusBadRequest, "读取上传文件失败")
+		return
+	}
+	if len(data) == 0 {
+		fail(c, http.StatusBadRequest, "上传文件不能为空")
+		return
+	}
+	if len(data) > maxImageUploadBytes {
+		fail(c, http.StatusBadRequest, "图片大小不能超过 5MB")
+		return
+	}
+
+	mimeType := http.DetectContentType(data)
+	var ext string
+	switch mimeType {
+	case "image/jpeg":
+		ext = ".jpg"
+	case "image/png":
+		ext = ".png"
+	case "image/webp":
+		ext = ".webp"
+	case "image/gif":
+		ext = ".gif"
+	default:
+		fail(c, http.StatusBadRequest, "仅支持 JPG、PNG、WebP、GIF 格式图片")
+		return
+	}
+
+	randBytes := make([]byte, 8)
+	if _, err := rand.Read(randBytes); err != nil {
+		fail(c, http.StatusInternalServerError, "生成文件名失败")
+		return
+	}
+	filename := "prod_" + hex.EncodeToString(randBytes) + ext
+
+	dir := uploadsDir(h.cfg.DBPath)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		fail(c, http.StatusInternalServerError, "创建上传目录失败")
+		return
+	}
+	destPath := filepath.Join(dir, filename)
+	if err := os.WriteFile(destPath, data, 0o644); err != nil {
+		fail(c, http.StatusInternalServerError, "保存图片失败")
+		return
+	}
+
+	_ = h.repo.InsertAuditLog(c.Request.Context(), currentAdmin(c), "image_upload", filename,
+		fmt.Sprintf("size=%d mime=%s", len(data), mimeType), c.ClientIP())
+
+	ok(c, gin.H{"url": "/uploads/" + filename})
 }
 
 // ---------- Helpers ----------

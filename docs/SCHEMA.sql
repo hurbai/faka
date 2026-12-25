@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS products (
     summary TEXT NOT NULL DEFAULT '',
     description_md TEXT NOT NULL DEFAULT '',
     cover_tone TEXT NOT NULL DEFAULT 'oat', -- oat | clay | sage | heather
+    cover_image TEXT NOT NULL DEFAULT '',
     badge TEXT NOT NULL DEFAULT '',
     sort_order INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,

@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS products (
     summary TEXT NOT NULL DEFAULT '',
     description_md TEXT NOT NULL DEFAULT '',
     cover_tone TEXT NOT NULL DEFAULT 'oat',
+    cover_image TEXT NOT NULL DEFAULT '',
     badge TEXT NOT NULL DEFAULT '',
     sort_order INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,
@@ -184,6 +185,11 @@ func OpenDB(dbPath string) (*sql.DB, error) {
 	if err := migrateAddColumnIfMissing(db, "orders", "query_pwd_ciphertext", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate orders.query_pwd_ciphertext: %w", err)
+	}
+
+	if err := migrateAddColumnIfMissing(db, "products", "cover_image", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate products.cover_image: %w", err)
 	}
 
 	return db, nil

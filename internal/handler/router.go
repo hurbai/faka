@@ -5,7 +5,9 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -104,8 +106,32 @@ func NewRouter(
 			admin.GET("/settings", adm.GetSettings)
 			admin.PUT("/settings", adm.UpdateSettings)
 			admin.GET("/backup", adm.DownloadBackup)
+			admin.POST("/uploads/image", adm.UploadImage)
 		}
 	}
+
+	// Uploaded product images (registered before SPA fallback)
+	r.GET("/uploads/:filename", func(c *gin.Context) {
+		name := c.Param("filename")
+		if name == "" ||
+			strings.Contains(name, "/") ||
+			strings.Contains(name, "\\") ||
+			strings.Contains(name, "..") ||
+			strings.ContainsRune(name, '\x00') ||
+			filepath.Base(name) != name {
+			fail(c, http.StatusBadRequest, "无效的文件名")
+			return
+		}
+		fullPath := filepath.Join(uploadsDir(cfg.DBPath), name)
+		info, err := os.Stat(fullPath)
+		if err != nil || info.IsDir() {
+			fail(c, http.StatusNotFound, "文件不存在")
+			return
+		}
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		c.File(fullPath)
+	})
 
 	// SPA Static File Serving
 	r.NoRoute(func(c *gin.Context) {

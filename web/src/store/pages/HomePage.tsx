@@ -168,13 +168,22 @@ const MinimalDirectRow: React.FC<MinimalDirectRowProps> = ({
   return (
     <div className="transition-colors">
       <div className="p-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center gap-4">
-        {/* Left: compact tone icon + product info */}
+        {/* Left: compact thumbnail/tone icon + product info */}
         <div className="flex items-start gap-3.5 min-w-0 lg:w-[34%] shrink-0">
-          <ToneIllustration
-            tone={product.cover_tone}
-            compact
-            className="w-12 h-12 rounded-[12px] shrink-0"
-          />
+          {product.cover_image?.trim() ? (
+            <img
+              src={product.cover_image}
+              alt={product.name}
+              loading="lazy"
+              className="w-12 h-12 rounded-[10px] object-cover border border-[var(--ui-border)] shrink-0"
+            />
+          ) : (
+            <ToneIllustration
+              tone={product.cover_tone}
+              compact
+              className="w-12 h-12 rounded-[10px] shrink-0"
+            />
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Link
@@ -784,12 +793,24 @@ export const HomePage: React.FC = () => {
                   boxShadow: 'var(--ui-shadow-xs)',
                 }}
               >
-                {/* Mineral Pastel Cover */}
-                <div className="relative">
-                  <ToneIllustration
-                    tone={product.cover_tone}
-                    className="aspect-[16/10] w-full"
-                  />
+                {/* Cover Image or Mineral Pastel Illustration */}
+                <div
+                  className="relative aspect-[16/10] w-full overflow-hidden"
+                  style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                >
+                  {product.cover_image?.trim() ? (
+                    <img
+                      src={product.cover_image}
+                      alt={product.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
+                  ) : (
+                    <ToneIllustration
+                      tone={product.cover_tone}
+                      className="w-full h-full"
+                    />
+                  )}
                   <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
                     {product.category_name ? (
                       <span
