@@ -84,15 +84,15 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
             {/* Mobile quick link to order lookup */}
             <NavLink
               to="/query"
-              className="sm:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] text-[13px] font-medium transition-colors"
+              className="sm:hidden inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[10px] text-[13px] font-medium whitespace-nowrap transition-colors"
               style={({ isActive }) => ({
                 backgroundColor: isActive ? 'var(--ui-primary)' : 'var(--ui-surface)',
                 color: isActive ? 'var(--ui-fg-on-primary)' : 'var(--ui-fg-secondary)',
                 border: '1px solid var(--ui-border-strong)',
               })}
             >
-              <Search className="w-3.5 h-3.5" />
-              <span>查单</span>
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span>订单查询</span>
             </NavLink>
 
             {contactInfo && (
