@@ -144,11 +144,16 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 		t.Fatalf("PUT /api/v1/admin/settings failed: %d %s", updRec.Code, updRec.Body.String())
 	}
 
-	// 1. Homepage / must contain SSR semantic body with h1, product links, summary, and price
+	const crawlerUA = "Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)"
+	const browserUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
+
+	// 1a. Crawler on / receives full semantic SSR body inside #root
+	hReq := httptest.NewRequest(http.MethodGet, "/", nil)
+	hReq.Header.Set("User-Agent", crawlerUA)
 	hRec := httptest.NewRecorder()
-	router.ServeHTTP(hRec, httptest.NewRequest(http.MethodGet, "/", nil))
+	router.ServeHTTP(hRec, hReq)
 	if hRec.Code != http.StatusOK {
-		t.Fatalf("/ status=%d", hRec.Code)
+		t.Fatalf("/ (crawler) status=%d", hRec.Code)
 	}
 	hHTML := hRec.Body.String()
 	for _, want := range []string{
@@ -158,13 +163,37 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 		"¥15.00",
 	} {
 		if !strings.Contains(hHTML, want) {
-			t.Fatalf("homepage HTML missing %q\ngot: %s", want, hHTML)
+			t.Fatalf("crawler homepage HTML missing %q\ngot: %s", want, hHTML)
 		}
 	}
 
-	// 2. Product page /product/cloud-notes-pro (head meta + JSON-LD + semantic SSR body)
+	// 1b. Normal browser on / receives smooth Faka UI skeleton inside #root (no raw <h1> flash) + <noscript> fallback
+	bHomeReq := httptest.NewRequest(http.MethodGet, "/", nil)
+	bHomeReq.Header.Set("User-Agent", browserUA)
+	bHomeRec := httptest.NewRecorder()
+	router.ServeHTTP(bHomeRec, bHomeReq)
+	if bHomeRec.Code != http.StatusOK {
+		t.Fatalf("/ (browser) status=%d", bHomeRec.Code)
+	}
+	bHomeHTML := bHomeRec.Body.String()
+	rootStart := strings.Index(bHomeHTML, `<div id="root">`)
+	noscriptStart := strings.Index(bHomeHTML, `<noscript>`)
+	if rootStart < 0 || noscriptStart < 0 || noscriptStart <= rootStart {
+		t.Fatalf("browser homepage expected #root skeleton + <noscript>, got: %s", bHomeHTML)
+	}
+	rootContent := bHomeHTML[rootStart:noscriptStart]
+	if !strings.Contains(rootContent, "faka-sk") {
+		t.Fatalf("browser #root should contain faka-sk skeleton, got: %s", rootContent)
+	}
+	if strings.Contains(rootContent, "<h1>") {
+		t.Fatalf("browser #root must NOT flash raw <h1> text, got: %s", rootContent)
+	}
+
+	// 2a. Crawler on /product/cloud-notes-pro receives full head meta + JSON-LD + semantic SSR body
+	pReq := httptest.NewRequest(http.MethodGet, "/product/cloud-notes-pro", nil)
+	pReq.Header.Set("User-Agent", crawlerUA)
 	pRec := httptest.NewRecorder()
-	router.ServeHTTP(pRec, httptest.NewRequest(http.MethodGet, "/product/cloud-notes-pro", nil))
+	router.ServeHTTP(pRec, pReq)
 	if pRec.Code != http.StatusOK {
 		t.Fatalf("/product/cloud-notes-pro status=%d", pRec.Code)
 	}
@@ -183,14 +212,33 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 		"使用说明",
 	} {
 		if !strings.Contains(pHTML, want) {
-			t.Fatalf("product HTML missing %q\ngot: %s", want, pHTML)
+			t.Fatalf("crawler product HTML missing %q\ngot: %s", want, pHTML)
+		}
+	}
+
+	// 2b. Normal browser on /product/cloud-notes-pro gets skeleton inside #root AND full head SEO/OG/JSON-LD
+	bProdReq := httptest.NewRequest(http.MethodGet, "/product/cloud-notes-pro", nil)
+	bProdReq.Header.Set("User-Agent", browserUA)
+	bProdRec := httptest.NewRecorder()
+	router.ServeHTTP(bProdRec, bProdReq)
+	bProdHTML := bProdRec.Body.String()
+	for _, want := range []string{
+		"<title>云端笔记专业版 - Faka</title>",
+		`property="og:type" content="product"`,
+		`<script type="application/ld+json">`,
+		"faka-sk",
+	} {
+		if !strings.Contains(bProdHTML, want) {
+			t.Fatalf("browser product HTML missing %q", want)
 		}
 	}
 
 	// 3. /admin and /order/FK123 must include noindex, nofollow and keep #root empty
 	for _, privatePath := range []string{"/admin", "/admin/orders", "/order/FK202612250001"} {
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, privatePath, nil))
+		req := httptest.NewRequest(http.MethodGet, privatePath, nil)
+		req.Header.Set("User-Agent", browserUA)
+		router.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s status=%d", privatePath, rec.Code)
 		}

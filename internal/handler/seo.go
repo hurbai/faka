@@ -16,7 +16,29 @@ import (
 	"faka/internal/config"
 	"faka/internal/payment"
 	"faka/internal/repository"
+	"faka/internal/service"
 )
+
+var crawlerUAKeywords = []string{
+	"bot", "spider", "crawl", "slurp",
+	"baiduspider", "bytespider", "sogou", "360spider", "yisouspider",
+	"googlebot", "bingbot", "bingpreview", "yandex", "duckduckbot", "petalbot",
+	"telegrambot", "twitterbot", "facebookexternalhit", "whatsapp",
+	"lighthouse", "curl", "wget",
+}
+
+func isSearchCrawler(userAgent string) bool {
+	ua := strings.ToLower(strings.TrimSpace(userAgent))
+	if ua == "" {
+		return false
+	}
+	for _, kw := range crawlerUAKeywords {
+		if strings.Contains(ua, kw) {
+			return true
+		}
+	}
+	return false
+}
 
 var titleTagRe = regexp.MustCompile(`(?is)<title>.*?</title>`)
 
@@ -124,6 +146,8 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	siteName := defaultStr(settings["site_name"], "Faka")
 	siteSubtitle := strings.TrimSpace(settings["site_subtitle"])
 	seoKeywords := strings.TrimSpace(settings["seo_keywords"])
+	themeID, colorMode := service.ResolveThemeSettings(settings)
+	crawler := isSearchCrawler(c.Request.UserAgent())
 
 	var title string
 	var tags strings.Builder
@@ -132,12 +156,12 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	if reqPath == "/admin" || strings.HasPrefix(reqPath, "/admin/") {
 		title = "管理后台 - " + siteName
 		tags.WriteString(`<meta name="robots" content="noindex, nofollow" />` + "\n")
-		return injectHeadSEO(rawHTML, title, tags.String(), "")
+		return injectHeadSEO(rawHTML, title, tags.String(), "", "")
 	}
 	if reqPath == "/order" || strings.HasPrefix(reqPath, "/order/") {
 		title = "订单详情 - " + siteName
 		tags.WriteString(`<meta name="robots" content="noindex, nofollow" />` + "\n")
-		return injectHeadSEO(rawHTML, title, tags.String(), "")
+		return injectHeadSEO(rawHTML, title, tags.String(), "", "")
 	}
 
 	// 2. Product detail route: /product/:slug
@@ -235,7 +259,11 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 					tags.WriteString(`<script type="application/ld+json">` + safeJSON + `</script>` + "\n")
 				}
 
-				return injectHeadSEO(rawHTML, title, tags.String(), renderProductBodyHTML(siteName, prod))
+				semanticHTML := renderProductBodyHTML(siteName, prod)
+				if crawler {
+					return injectHeadSEO(rawHTML, title, tags.String(), semanticHTML, "")
+				}
+				return injectHeadSEO(rawHTML, title, tags.String(), renderSkeletonHTML("product", themeID, colorMode), semanticHTML)
 			}
 		}
 	}
@@ -243,11 +271,13 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	// 3. Home (/), Query (/query), and general storefront pages
 	desc := siteSubtitle
 	canonical := baseURL + "/"
-	var bodyHTML string
+	var semanticHTML string
+	skeletonKind := "home"
 	if reqPath == "/query" {
 		title = "订单查询 - " + siteName
 		canonical = baseURL + "/query"
-		bodyHTML = renderQueryBodyHTML(siteName)
+		semanticHTML = renderQueryBodyHTML(siteName)
+		skeletonKind = "query"
 	} else {
 		if siteSubtitle != "" {
 			title = siteName + " · " + siteSubtitle
@@ -255,7 +285,7 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 			title = siteName
 		}
 		products, _ := h.repo.ListProducts(ctx, true, 0, "")
-		bodyHTML = renderHomeBodyHTML(siteName, siteSubtitle, strings.TrimSpace(settings["announcement"]), products)
+		semanticHTML = renderHomeBodyHTML(siteName, siteSubtitle, strings.TrimSpace(settings["announcement"]), products)
 	}
 
 	if desc != "" {
@@ -278,10 +308,13 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 		writeMeta(&tags, "twitter:description", desc)
 	}
 
-	return injectHeadSEO(rawHTML, title, tags.String(), bodyHTML)
+	if crawler {
+		return injectHeadSEO(rawHTML, title, tags.String(), semanticHTML, "")
+	}
+	return injectHeadSEO(rawHTML, title, tags.String(), renderSkeletonHTML(skeletonKind, themeID, colorMode), semanticHTML)
 }
 
-func injectHeadSEO(rawHTML, title, metaTags, bodyHTML string) string {
+func injectHeadSEO(rawHTML, title, metaTags, rootHTML, noscriptHTML string) string {
 	escapedTitle := "<title>" + html.EscapeString(title) + "</title>"
 	out := rawHTML
 	if titleTagRe.MatchString(out) {
@@ -293,10 +326,77 @@ func injectHeadSEO(rawHTML, title, metaTags, bodyHTML string) string {
 	if idx := strings.Index(strings.ToLower(out), "</head>"); idx >= 0 {
 		out = out[:idx] + metaTags + out[idx:]
 	}
-	if bodyHTML != "" {
-		out = strings.Replace(out, `<div id="root"></div>`, `<div id="root">`+bodyHTML+`</div>`, 1)
+	if rootHTML != "" || noscriptHTML != "" {
+		replacement := `<div id="root">` + rootHTML + `</div>`
+		if noscriptHTML != "" {
+			replacement += `<noscript>` + noscriptHTML + `</noscript>`
+		}
+		out = strings.Replace(out, `<div id="root"></div>`, replacement, 1)
 	}
 	return out
+}
+
+func renderSkeletonHTML(kind, themeID, colorMode string) string {
+	bg := "#FAF9F5"
+	surface := "#FFFFFF"
+	shimmer := "#F3F1EB"
+	border := "#E8E5DD"
+	if colorMode == "dark" {
+		bg = "#1C1B18"
+		surface = "#24231F"
+		shimmer = "#272622"
+		border = "#33312B"
+	}
+
+	var b strings.Builder
+	b.WriteString(`<style>@keyframes faka-pulse{0%,100%{opacity:1}50%{opacity:.45}}.faka-sk{animation:faka-pulse 1.6s ease-in-out infinite}</style>`)
+	b.WriteString(fmt.Sprintf(`<div style="min-height:100vh;background:%s;">`, bg))
+	// Top nav skeleton
+	b.WriteString(fmt.Sprintf(`<div style="height:64px;border-bottom:1px solid %s;background:%s;"><div style="max-width:1160px;height:100%%;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between;"><div class="faka-sk" style="width:112px;height:22px;border-radius:8px;background:%s;"></div><div style="display:flex;gap:12px;"><div class="faka-sk" style="width:68px;height:28px;border-radius:8px;background:%s;"></div><div class="faka-sk" style="width:68px;height:28px;border-radius:8px;background:%s;"></div></div></div></div>`, border, bg, shimmer, shimmer, shimmer))
+	// Main container
+	b.WriteString(`<div style="max-width:1160px;margin:0 auto;padding:28px 24px 56px;">`)
+
+	switch kind {
+	case "product":
+		b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:96px;height:16px;border-radius:6px;background:%s;margin-bottom:20px;"></div>`, shimmer))
+		b.WriteString(`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;">`)
+		b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;padding:24px;"><div class="faka-sk" style="height:220px;border-radius:10px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="width:65%%;height:22px;border-radius:6px;background:%s;margin-bottom:10px;"></div><div class="faka-sk" style="width:90%%;height:14px;border-radius:6px;background:%s;"></div></div>`, surface, border, shimmer, shimmer, shimmer))
+		b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;padding:24px;"><div class="faka-sk" style="width:40%%;height:24px;border-radius:6px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:44px;border-radius:10px;background:%s;margin-bottom:12px;"></div><div class="faka-sk" style="height:44px;border-radius:10px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:42px;border-radius:10px;background:%s;"></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer))
+		b.WriteString(`</div>`)
+	case "query":
+		b.WriteString(fmt.Sprintf(`<div style="max-width:640px;margin:16px auto;background:%s;border:1px solid %s;border-radius:14px;padding:28px;"><div class="faka-sk" style="width:140px;height:24px;border-radius:6px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:40px;border-radius:10px;background:%s;margin-bottom:12px;"></div><div class="faka-sk" style="height:40px;border-radius:10px;background:%s;margin-bottom:18px;"></div><div class="faka-sk" style="height:42px;border-radius:10px;background:%s;"></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer))
+	default:
+		// Announcement + filter pills skeleton
+		b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="height:42px;border-radius:10px;background:%s;margin-bottom:22px;"></div>`, shimmer))
+		b.WriteString(`<div style="display:flex;gap:10px;margin-bottom:24px;">`)
+		for i := 0; i < 3; i++ {
+			b.WriteString(fmt.Sprintf(`<div class="faka-sk" style="width:76px;height:32px;border-radius:8px;background:%s;"></div>`, shimmer))
+		}
+		b.WriteString(`</div>`)
+
+		if themeID == "faka-minimal" {
+			// 3-row compact list skeleton
+			b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:12px;overflow:hidden;">`, surface, border))
+			for i := 0; i < 3; i++ {
+				rowBorder := ""
+				if i > 0 {
+					rowBorder = fmt.Sprintf("border-top:1px solid %s;", border)
+				}
+				b.WriteString(fmt.Sprintf(`<div style="%spadding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;"><div style="flex:1;"><div class="faka-sk" style="width:38%%;height:18px;border-radius:6px;background:%s;margin-bottom:8px;"></div><div class="faka-sk" style="width:62%%;height:13px;border-radius:6px;background:%s;"></div></div><div class="faka-sk" style="width:84px;height:32px;border-radius:8px;background:%s;"></div></div>`, rowBorder, shimmer, shimmer, shimmer))
+			}
+			b.WriteString(`</div>`)
+		} else {
+			// 3-card warm grid skeleton
+			b.WriteString(`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;">`)
+			for i := 0; i < 3; i++ {
+				b.WriteString(fmt.Sprintf(`<div style="background:%s;border:1px solid %s;border-radius:14px;overflow:hidden;"><div class="faka-sk" style="height:156px;background:%s;"></div><div style="padding:18px;"><div class="faka-sk" style="width:68%%;height:18px;border-radius:6px;background:%s;margin-bottom:10px;"></div><div class="faka-sk" style="width:92%%;height:13px;border-radius:6px;background:%s;margin-bottom:16px;"></div><div style="display:flex;justify-content:space-between;align-items:center;"><div class="faka-sk" style="width:64px;height:20px;border-radius:6px;background:%s;"></div><div class="faka-sk" style="width:72px;height:30px;border-radius:8px;background:%s;"></div></div></div></div>`, surface, border, shimmer, shimmer, shimmer, shimmer, shimmer))
+			}
+			b.WriteString(`</div>`)
+		}
+	}
+
+	b.WriteString(`</div></div>`)
+	return b.String()
 }
 
 const ssrMainStyle = `max-width:1160px;margin:0 auto;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC',sans-serif;color:#141413;background:#FAF9F5`
