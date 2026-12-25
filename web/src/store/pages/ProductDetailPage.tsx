@@ -419,17 +419,115 @@ export const ProductDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div
-        className="rounded-[22px] p-14 flex flex-col items-center justify-center gap-3"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border)',
-        }}
-      >
-        <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--ui-fg-muted)' }} />
-        <span className="text-[13.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-          正在加载商品详情…
-        </span>
+      <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="加载中">
+        <div
+          className="h-4 w-48 rounded-[6px]"
+          style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+        />
+        <div className="grid grid-cols-1 lg:grid-cols-[1.12fr_0.88fr] gap-6 sm:gap-8 items-start">
+          {/* Left column skeleton */}
+          <div className="space-y-6 min-w-0">
+            <div
+              className="rounded-[22px] overflow-hidden"
+              style={{
+                backgroundColor: 'var(--ui-surface)',
+                border: '1px solid var(--ui-border-strong)',
+              }}
+            >
+              <div
+                className="aspect-[16/8] sm:aspect-[16/7] w-full"
+                style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+              />
+              <div className="p-5 sm:p-7 space-y-3">
+                <div
+                  className="h-7 w-2/3 rounded-[8px]"
+                  style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+                />
+                <div
+                  className="h-4 w-full rounded-[6px]"
+                  style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                />
+                <div
+                  className="h-4 w-3/4 rounded-[6px]"
+                  style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                />
+              </div>
+            </div>
+            <div
+              className="rounded-[22px] p-5 sm:p-7 space-y-3"
+              style={{
+                backgroundColor: 'var(--ui-surface)',
+                border: '1px solid var(--ui-border-strong)',
+              }}
+            >
+              <div
+                className="h-5 w-36 rounded-[6px]"
+                style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+              />
+              <div
+                className="h-3.5 w-full rounded-[6px]"
+                style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+              />
+              <div
+                className="h-3.5 w-5/6 rounded-[6px]"
+                style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+              />
+              <div
+                className="h-3.5 w-2/3 rounded-[6px]"
+                style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+              />
+            </div>
+          </div>
+
+          {/* Right checkout card skeleton */}
+          <div
+            className="rounded-[22px] p-5 sm:p-6 space-y-5"
+            style={{
+              backgroundColor: 'var(--ui-surface)',
+              border: '1px solid var(--ui-border-strong)',
+            }}
+          >
+            <div
+              className="pb-4 flex items-center justify-between gap-3"
+              style={{ borderBottom: '1px solid var(--ui-border)' }}
+            >
+              <div
+                className="h-8 w-28 rounded-[8px]"
+                style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+              />
+              <div
+                className="h-6 w-24 rounded-full"
+                style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div
+                className="h-16 rounded-[10px]"
+                style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+              />
+              <div
+                className="h-16 rounded-[10px]"
+                style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+              />
+            </div>
+            <div
+              className="h-10 w-full rounded-[10px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            />
+            <div
+              className="h-10 w-full rounded-[10px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            />
+            <div
+              className="h-12 w-full rounded-[10px]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            />
+            <div
+              className="h-11 w-full rounded-[10px]"
+              style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+            />
+          </div>
+        </div>
       </div>
     );
   }

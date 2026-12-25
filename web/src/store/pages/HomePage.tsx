@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bell,
-  Loader2,
   PackageOpen,
   Search,
   X,
@@ -190,18 +189,108 @@ export const HomePage: React.FC = () => {
 
       {/* Product Showcase */}
       {loading ? (
-        <div
-          className="rounded-[22px] p-12 flex flex-col items-center justify-center gap-3"
-          style={{
-            backgroundColor: 'var(--ui-surface)',
-            border: '1px solid var(--ui-border)',
-          }}
-        >
-          <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--ui-fg-muted)' }} />
-          <span className="text-[13.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-            正在加载商品列表…
-          </span>
-        </div>
+        isMinimalTheme ? (
+          <section
+            className="rounded-[20px] overflow-hidden divide-y divide-[var(--ui-border)] animate-pulse"
+            style={{
+              backgroundColor: 'var(--ui-surface)',
+              border: '1px solid var(--ui-border-strong)',
+            }}
+            aria-busy="true"
+            aria-label="加载中"
+          >
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <div
+                    className="w-11 h-11 rounded-[10px] shrink-0"
+                    style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                  />
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div
+                      className="h-4 w-40 max-w-[65%] rounded-[6px]"
+                      style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+                    />
+                    <div
+                      className="h-3 w-64 max-w-[90%] rounded-[6px]"
+                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                  <div className="space-y-1.5 sm:text-right">
+                    <div
+                      className="h-5 w-16 rounded-[6px] sm:ml-auto"
+                      style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+                    />
+                    <div
+                      className="h-3 w-12 rounded-[6px] sm:ml-auto"
+                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                    />
+                  </div>
+                  <div
+                    className="h-9 w-16 rounded-[10px] shrink-0"
+                    style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                  />
+                </div>
+              </div>
+            ))}
+          </section>
+        ) : (
+          <section
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 animate-pulse"
+            aria-busy="true"
+            aria-label="加载中"
+          >
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="rounded-[22px] overflow-hidden flex flex-col"
+                style={{
+                  backgroundColor: 'var(--ui-surface)',
+                  border: '1px solid var(--ui-border-strong)',
+                }}
+              >
+                <div
+                  className="aspect-[16/10] w-full"
+                  style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                />
+                <div className="p-5 flex-1 flex flex-col">
+                  <div
+                    className="h-5 w-2/3 rounded-[6px]"
+                    style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+                  />
+                  <div className="mt-2.5 space-y-2">
+                    <div
+                      className="h-3.5 w-full rounded-[6px]"
+                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                    />
+                    <div
+                      className="h-3.5 w-4/5 rounded-[6px]"
+                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                    />
+                  </div>
+                  <div
+                    className="mt-6 pt-4 flex items-center justify-between gap-2"
+                    style={{ borderTop: '1px solid var(--ui-border)' }}
+                  >
+                    <div
+                      className="h-6 w-20 rounded-[6px]"
+                      style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+                    />
+                    <div
+                      className="h-6 w-16 rounded-full"
+                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </section>
+        )
       ) : errorMsg ? (
         <div
           className="rounded-[22px] p-10 text-center space-y-3"
