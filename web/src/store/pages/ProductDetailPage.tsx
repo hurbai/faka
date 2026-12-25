@@ -33,6 +33,174 @@ function getChannelModeLabel(mode: string): string {
   return '测试模拟';
 }
 
+interface ProductDetailContentProps {
+  product: Product;
+}
+
+const ProductDetailContent = React.memo<ProductDetailContentProps>(({ product }) => {
+  const sanitizedMarkup = useMemo(() => {
+    const raw = product.description_md || '';
+    if (!raw.trim()) return null;
+    const html = marked.parse(raw, { async: false }) as string;
+    const clean = DOMPurify.sanitize(html, {
+      FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed'],
+    });
+    return { __html: clean };
+  }, [product.description_md]);
+
+  return (
+    <div className="space-y-6 min-w-0">
+      <div
+        className="rounded-[22px] overflow-hidden"
+        style={{
+          backgroundColor: 'var(--ui-surface)',
+          border: '1px solid var(--ui-border-strong)',
+        }}
+      >
+        {product.cover_image?.trim() ? (
+          <div className="p-3 sm:p-4 pb-0">
+            <div
+              className="relative aspect-[16/8] sm:aspect-[16/7] w-full overflow-hidden rounded-[14px] border border-[var(--ui-border)]"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            >
+              <img
+                src={product.cover_image}
+                alt={product.name}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                {product.category_name ? (
+                  <span
+                    className="text-[12px] font-medium px-3 py-1 rounded-full backdrop-blur-xs"
+                    style={{
+                      backgroundColor: 'var(--ui-surface-overlay)',
+                      color: 'var(--ui-fg-secondary)',
+                      border: '1px solid var(--ui-border)',
+                    }}
+                  >
+                    {product.category_name}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {product.badge && (
+                  <span
+                    className="text-[12px] font-medium px-3 py-1 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--ui-accent-wash)',
+                      color: 'var(--ui-accent-fg)',
+                    }}
+                  >
+                    {product.badge}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="relative">
+            <ToneIllustration
+              tone={product.cover_tone}
+              className="aspect-[16/8] sm:aspect-[16/7] w-full"
+            />
+            <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+              {product.category_name ? (
+                <span
+                  className="text-[12px] font-medium px-3 py-1 rounded-full backdrop-blur-xs"
+                  style={{
+                    backgroundColor: 'var(--ui-surface-overlay)',
+                    color: 'var(--ui-fg-secondary)',
+                    border: '1px solid var(--ui-border)',
+                  }}
+                >
+                  {product.category_name}
+                </span>
+              ) : (
+                <span />
+              )}
+              {product.badge && (
+                <span
+                  className="text-[12px] font-medium px-3 py-1 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--ui-accent-wash)',
+                    color: 'var(--ui-accent-fg)',
+                  }}
+                >
+                  {product.badge}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="p-5 sm:p-7">
+          <h1
+            className="ui-serif text-[26px] sm:text-[32px] font-semibold leading-tight"
+            style={{ color: 'var(--ui-fg)' }}
+          >
+            {product.name}
+          </h1>
+          {product.summary && (
+            <p
+              className="mt-2.5 text-[14.5px] leading-relaxed"
+              style={{ color: 'var(--ui-fg-secondary)' }}
+            >
+              {product.summary}
+            </p>
+          )}
+
+          <div
+            className="mt-5 pt-4 flex flex-wrap items-center gap-4 text-[12.5px]"
+            style={{
+              borderTop: '1px solid var(--ui-border)',
+              color: 'var(--ui-fg-muted)',
+            }}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4" style={{ color: 'var(--ui-olive)' }} />
+              付款完成自动发卡
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="w-4 h-4" style={{ color: 'var(--ui-olive)' }} />
+              独立查单密码保护
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* XSS-safe Markdown Description */}
+      <div
+        className="rounded-[22px] p-5 sm:p-7"
+        style={{
+          backgroundColor: 'var(--ui-surface)',
+          border: '1px solid var(--ui-border-strong)',
+        }}
+      >
+        <h2
+          className="ui-serif text-[19px] font-semibold mb-4 pb-3"
+          style={{
+            color: 'var(--ui-fg)',
+            borderBottom: '1px solid var(--ui-border)',
+          }}
+        >
+          商品说明与使用须知
+        </h2>
+        {sanitizedMarkup ? (
+          <div
+            className="store-markdown"
+            dangerouslySetInnerHTML={sanitizedMarkup}
+          />
+        ) : (
+          <p className="text-[14px]" style={{ color: 'var(--ui-fg-muted)' }}>
+            本商品支持付款后自动发放卡密，下单时请填写常用邮箱与查单密码，以便后续查询与提取。
+          </p>
+        )}
+      </div>
+    </div>
+  );
+});
+ProductDetailContent.displayName = 'ProductDetailContent';
+
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -114,18 +282,16 @@ export const ProductDetailPage: React.FC = () => {
     return selectedSku.stock;
   }, [selectedSku]);
 
-  useEffect(() => {
-    setQuantity((q) => Math.min(Math.max(1, q), maxQty));
-  }, [maxQty, selectedSku?.id]);
-
-  const sanitizedDescription = useMemo(() => {
-    const raw = product?.description_md || '';
-    if (!raw.trim()) return '';
-    const html = marked.parse(raw, { async: false }) as string;
-    return DOMPurify.sanitize(html, {
-      FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed'],
-    });
-  }, [product?.description_md]);
+  const handleSelectSku = (sku: SKU) => {
+    setSelectedSkuId(sku.id);
+    const nextMax =
+      sku.stock <= 0
+        ? 1
+        : sku.max_per_order > 0
+        ? Math.max(1, Math.min(sku.stock, sku.max_per_order))
+        : sku.stock;
+    setQuantity((q) => Math.min(Math.max(1, q), nextMax));
+  };
 
   const outOfStock = !selectedSku || selectedSku.stock <= 0;
   const totalFen = (selectedSku?.price_fen || 0) * quantity;
@@ -268,155 +434,8 @@ export const ProductDetailPage: React.FC = () => {
 
       {/* Main Two-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.12fr_0.88fr] gap-6 sm:gap-8 items-start">
-        {/* Left: Product Overview & Markdown Description */}
-        <div className="space-y-6 min-w-0">
-          <div
-            className="rounded-[22px] overflow-hidden"
-            style={{
-              backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border-strong)',
-            }}
-          >
-            {product.cover_image?.trim() ? (
-              <div className="p-3 sm:p-4 pb-0">
-                <div
-                  className="relative aspect-[16/8] sm:aspect-[16/7] w-full overflow-hidden rounded-[14px] border border-[var(--ui-border)]"
-                  style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
-                >
-                  <img
-                    src={product.cover_image}
-                    alt={product.name}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                    {product.category_name ? (
-                      <span
-                        className="text-[12px] font-medium px-3 py-1 rounded-full backdrop-blur-xs"
-                        style={{
-                          backgroundColor: 'var(--ui-surface-overlay)',
-                          color: 'var(--ui-fg-secondary)',
-                          border: '1px solid var(--ui-border)',
-                        }}
-                      >
-                        {product.category_name}
-                      </span>
-                    ) : (
-                      <span />
-                    )}
-                    {product.badge && (
-                      <span
-                        className="text-[12px] font-medium px-3 py-1 rounded-full"
-                        style={{
-                          backgroundColor: 'var(--ui-accent-wash)',
-                          color: 'var(--ui-accent-fg)',
-                        }}
-                      >
-                        {product.badge}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="relative">
-                <ToneIllustration
-                  tone={product.cover_tone}
-                  className="aspect-[16/8] sm:aspect-[16/7] w-full"
-                />
-                <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
-                  {product.category_name ? (
-                    <span
-                      className="text-[12px] font-medium px-3 py-1 rounded-full backdrop-blur-xs"
-                      style={{
-                        backgroundColor: 'var(--ui-surface-overlay)',
-                        color: 'var(--ui-fg-secondary)',
-                        border: '1px solid var(--ui-border)',
-                      }}
-                    >
-                      {product.category_name}
-                    </span>
-                  ) : (
-                    <span />
-                  )}
-                  {product.badge && (
-                    <span
-                      className="text-[12px] font-medium px-3 py-1 rounded-full"
-                      style={{
-                        backgroundColor: 'var(--ui-accent-wash)',
-                        color: 'var(--ui-accent-fg)',
-                      }}
-                    >
-                      {product.badge}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="p-5 sm:p-7">
-              <h1
-                className="ui-serif text-[26px] sm:text-[32px] font-semibold leading-tight"
-                style={{ color: 'var(--ui-fg)' }}
-              >
-                {product.name}
-              </h1>
-              {product.summary && (
-                <p
-                  className="mt-2.5 text-[14.5px] leading-relaxed"
-                  style={{ color: 'var(--ui-fg-secondary)' }}
-                >
-                  {product.summary}
-                </p>
-              )}
-
-              <div
-                className="mt-5 pt-4 flex flex-wrap items-center gap-4 text-[12.5px]"
-                style={{
-                  borderTop: '1px solid var(--ui-border)',
-                  color: 'var(--ui-fg-muted)',
-                }}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4" style={{ color: 'var(--ui-olive)' }} />
-                  付款完成自动发卡
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-4 h-4" style={{ color: 'var(--ui-olive)' }} />
-                  独立查单密码保护
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* XSS-safe Markdown Description */}
-          <div
-            className="rounded-[22px] p-5 sm:p-7"
-            style={{
-              backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border-strong)',
-            }}
-          >
-            <h2
-              className="ui-serif text-[19px] font-semibold mb-4 pb-3"
-              style={{
-                color: 'var(--ui-fg)',
-                borderBottom: '1px solid var(--ui-border)',
-              }}
-            >
-              商品说明与使用须知
-            </h2>
-            {sanitizedDescription ? (
-              <div
-                className="store-markdown"
-                dangerouslySetInnerHTML={{ __html: sanitizedDescription }}
-              />
-            ) : (
-              <p className="text-[14px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                本商品支持付款后自动发放卡密，下单时请填写常用邮箱与查单密码，以便后续查询与提取。
-              </p>
-            )}
-          </div>
-        </div>
+        {/* Left: Memoized Product Overview & Markdown Description (never re-renders on SKU switch) */}
+        <ProductDetailContent product={product} />
 
         {/* Right: Sticky Checkout Card */}
         <form
@@ -430,7 +449,7 @@ export const ProductDetailPage: React.FC = () => {
         >
           {/* Live Selected SKU Price Header */}
           <div
-            className="pb-4 flex items-baseline justify-between gap-3 flex-wrap"
+            className="pb-4 min-h-[52px] flex items-center justify-between gap-3 flex-wrap"
             style={{ borderBottom: '1px solid var(--ui-border)' }}
           >
             <div className="flex items-baseline gap-2">
@@ -488,15 +507,16 @@ export const ProductDetailPage: React.FC = () => {
                       <button
                         key={sku.id}
                         type="button"
-                        onClick={() => setSelectedSkuId(sku.id)}
-                        className="text-left p-3 rounded-[12px] transition-all cursor-pointer"
+                        onClick={() => handleSelectSku(sku)}
+                        className="text-left p-3 rounded-[12px] transition-colors duration-150 cursor-pointer"
                         style={{
                           backgroundColor: active
                             ? 'var(--ui-bg-subtle)'
                             : 'var(--ui-surface)',
                           border: active
-                            ? '1.5px solid var(--ui-primary)'
+                            ? '1px solid var(--ui-primary)'
                             : '1px solid var(--ui-border-strong)',
+                          boxShadow: active ? '0 0 0 1px var(--ui-primary)' : 'none',
                           opacity: soldOut && !active ? 0.6 : 1,
                         }}
                       >
@@ -507,9 +527,13 @@ export const ProductDetailPage: React.FC = () => {
                           >
                             {skuLabel}
                           </span>
-                          {active && (
-                            <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
-                          )}
+                          <Check
+                            className={`w-3.5 h-3.5 shrink-0 transition-opacity duration-150 ${
+                              active ? 'opacity-100' : 'opacity-0'
+                            }`}
+                            style={{ color: 'var(--ui-accent-fg)' }}
+                            aria-hidden="true"
+                          />
                         </div>
                         <div className="mt-1 flex items-center justify-between gap-2 text-[12px] ui-tabular">
                           <span style={{ color: 'var(--ui-fg-secondary)' }}>
@@ -540,11 +564,14 @@ export const ProductDetailPage: React.FC = () => {
               >
                 购买数量
               </label>
-              {selectedSku && selectedSku.max_per_order > 0 && (
-                <span className="text-[12px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
-                  单笔限购 {selectedSku.max_per_order} 件
-                </span>
-              )}
+              <span
+                className="block min-h-[18px] text-[12px] ui-tabular"
+                style={{ color: 'var(--ui-fg-muted)' }}
+              >
+                {selectedSku && selectedSku.max_per_order > 0
+                  ? `单笔限购 ${selectedSku.max_per_order} 件`
+                  : '不限单笔购买数量'}
+              </span>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -677,14 +704,15 @@ export const ProductDetailPage: React.FC = () => {
                       key={ch.code}
                       type="button"
                       onClick={() => setPayChannel(ch.code)}
-                      className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[12px] text-left transition-all cursor-pointer"
+                      className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[12px] text-left transition-colors duration-150 cursor-pointer"
                       style={{
                         backgroundColor: active
                           ? 'var(--ui-bg-subtle)'
                           : 'var(--ui-surface)',
                         border: active
-                          ? '1.5px solid var(--ui-primary)'
+                          ? '1px solid var(--ui-primary)'
                           : '1px solid var(--ui-border-strong)',
+                        boxShadow: active ? '0 0 0 1px var(--ui-primary)' : 'none',
                       }}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
