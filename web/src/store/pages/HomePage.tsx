@@ -341,11 +341,11 @@ export const HomePage: React.FC = () => {
                 className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors hover:bg-[var(--ui-surface-hover)]"
               >
                 {/* Left: thumbnail/tone icon + product info */}
-                <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                  <Link to={detailUrl} className="shrink-0">
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <Link to={detailUrl} className="shrink-0 block">
                     {product.cover_image?.trim() ? (
                       <div
-                        className="w-12 h-12 rounded-[10px] border border-[var(--ui-border)] flex items-center justify-center p-1.5 shrink-0 overflow-hidden"
+                        className="w-11 h-11 rounded-[10px] border border-[var(--ui-border)] flex items-center justify-center p-1.5 shrink-0 overflow-hidden"
                         style={{ backgroundColor: resolveCoverBg(product.cover_tone) }}
                       >
                         <img
@@ -359,22 +359,22 @@ export const HomePage: React.FC = () => {
                       <ToneIllustration
                         tone={product.cover_tone}
                         compact
-                        className="w-12 h-12 rounded-[10px] shrink-0"
+                        className="w-11 h-11 rounded-[10px] border border-[var(--ui-border)] shrink-0"
                       />
                     )}
                   </Link>
-                  <div className="min-w-0 flex-1">
+                  <div className="flex flex-col justify-center min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={detailUrl}
-                        className="ui-serif text-[17px] font-semibold hover:underline underline-offset-4 truncate"
+                        className="ui-serif text-[17px] leading-[1.3] font-semibold hover:underline underline-offset-4 truncate"
                         style={{ color: 'var(--ui-fg)' }}
                       >
                         {product.name}
                       </Link>
                       {product.badge && (
                         <span
-                          className="text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0"
+                          className="text-[11px] leading-none font-medium px-2 py-1 rounded-full shrink-0"
                           style={{
                             backgroundColor: 'var(--ui-accent-wash)',
                             color: 'var(--ui-accent-fg)',
@@ -385,7 +385,7 @@ export const HomePage: React.FC = () => {
                       )}
                     </div>
                     <p
-                      className="mt-1 text-[13px] line-clamp-1"
+                      className="mt-1 text-[13px] leading-[1.35] line-clamp-1"
                       style={{ color: 'var(--ui-fg-muted)' }}
                     >
                       {product.summary || product.category_name || '自动发货数字商品'}
