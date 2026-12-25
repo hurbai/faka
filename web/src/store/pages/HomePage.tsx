@@ -193,7 +193,7 @@ export const HomePage: React.FC = () => {
       {loading ? (
         isMinimalTheme ? (
           <section
-            className="rounded-[20px] overflow-hidden divide-y divide-[var(--ui-border)] animate-pulse"
+            className="rounded-[20px] overflow-hidden"
             style={{
               backgroundColor: 'var(--ui-surface)',
               border: '1px solid var(--ui-border-strong)',
@@ -205,19 +205,20 @@ export const HomePage: React.FC = () => {
               <div
                 key={i}
                 className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                style={i > 0 ? { borderTop: '1px solid var(--ui-border)' } : undefined}
               >
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <div
-                    className="w-11 h-11 rounded-[10px] shrink-0"
+                    className="w-11 h-11 rounded-[10px] shrink-0 animate-pulse"
                     style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
                   />
                   <div className="flex-1 min-w-0 space-y-2">
                     <div
-                      className="h-4 w-40 max-w-[65%] rounded-[6px]"
+                      className="h-4 w-40 max-w-[65%] rounded-[6px] animate-pulse"
                       style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
                     />
                     <div
-                      className="h-3 w-64 max-w-[90%] rounded-[6px]"
+                      className="h-3 w-64 max-w-[90%] rounded-[6px] animate-pulse"
                       style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
                     />
                   </div>
@@ -225,16 +226,16 @@ export const HomePage: React.FC = () => {
                 <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
                   <div className="space-y-1.5 sm:text-right">
                     <div
-                      className="h-5 w-16 rounded-[6px] sm:ml-auto"
+                      className="h-5 w-16 rounded-[6px] sm:ml-auto animate-pulse"
                       style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
                     />
                     <div
-                      className="h-3 w-12 rounded-[6px] sm:ml-auto"
+                      className="h-3 w-12 rounded-[6px] sm:ml-auto animate-pulse"
                       style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
                     />
                   </div>
                   <div
-                    className="h-9 w-16 rounded-[10px] shrink-0"
+                    className="h-9 w-16 rounded-[10px] shrink-0 animate-pulse"
                     style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
                   />
                 </div>
@@ -362,15 +363,15 @@ export const HomePage: React.FC = () => {
           )}
         </div>
       ) : isMinimalTheme ? (
-        /* Theme 2: faka-minimal — Oatmeal & Sage Ultra-Clean Compact List */
+        /* Theme 2: faka-minimal — Oatmeal Ultra-Clean Compact List */
         <section
-          className="rounded-[20px] overflow-hidden divide-y divide-[var(--ui-border)]"
+          className="rounded-[20px] overflow-hidden"
           style={{
             backgroundColor: 'var(--ui-surface)',
             border: '1px solid var(--ui-border-strong)',
           }}
         >
-          {products.map((product) => {
+          {products.map((product, idx) => {
             const { minPrice, maxPrice, originalMin, totalStock } =
               getProductPriceRange(product);
             const hasSkus = (product.skus || []).length > 0;
@@ -381,6 +382,7 @@ export const HomePage: React.FC = () => {
               <div
                 key={product.id}
                 className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors hover:bg-[var(--ui-surface-hover)]"
+                style={idx > 0 ? { borderTop: '1px solid var(--ui-border)' } : undefined}
               >
                 {/* Left: thumbnail/tone icon + product info */}
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">

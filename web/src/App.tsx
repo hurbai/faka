@@ -44,14 +44,14 @@ const StoreHomeSkeleton: React.FC = () => {
         </div>
         {isMinimal ? (
           <div
-            className="rounded-[20px] overflow-hidden border divide-y"
+            className="rounded-[20px] overflow-hidden border"
             style={{
               backgroundColor: 'var(--ui-surface)',
-              borderColor: 'var(--ui-border)',
+              borderColor: 'var(--ui-border-strong)',
             }}
           >
             {[1, 2, 3].map((i) => (
-              <div key={i} className="px-4 sm:px-5 py-4 flex items-center justify-between gap-4 min-h-[76px]" style={{ borderColor: 'var(--ui-border)' }}>
+              <div key={i} className="px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4" style={i > 1 ? { borderTop: '1px solid var(--ui-border)' } : undefined}>
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <div className="w-11 h-11 rounded-[10px] shrink-0 animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
                   <div className="space-y-2 flex-1 max-w-[360px]">
