@@ -355,7 +355,7 @@ export const QueryPage: React.FC = () => {
               style={{ color: 'var(--ui-fg-muted)' }}
             >
               <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-olive)' }} />
-              查单接口受频控保护，请核对后提交
+              为保障订单隐私安全，请核对信息后查询
             </span>
 
             <button
