@@ -66,23 +66,27 @@ const StoreHomeSkeleton: React.FC = () => {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="rounded-[20px] overflow-hidden border flex flex-col"
-                style={{ backgroundColor: 'var(--ui-surface)', borderColor: 'var(--ui-border)' }}
+                className="rounded-[22px] overflow-hidden border flex flex-col"
+                style={{ backgroundColor: 'var(--ui-surface)', borderColor: 'var(--ui-border-strong)' }}
               >
                 <div className="aspect-[16/10] animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
                 <div className="p-5 flex-1 flex flex-col">
-                  <div className="h-6 w-2/3 rounded-[6px] animate-pulse" style={{ backgroundColor: 'var(--ui-sunken-strong)' }} />
-                  <div className="mt-2 space-y-1.5 min-h-[42px]">
+                  <div className="h-[26px] w-2/3 rounded-[6px] animate-pulse" style={{ backgroundColor: 'var(--ui-sunken-strong)' }} />
+                  <div className="mt-1.5 space-y-2 min-h-[2.6rem]">
                     <div className="h-3.5 w-full rounded-[6px] animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
                     <div className="h-3.5 w-4/5 rounded-[6px] animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
                   </div>
-                  <div className="mt-5 pt-4 border-t flex items-center justify-between" style={{ borderColor: 'var(--ui-border)' }}>
-                    <div className="h-7 w-20 rounded-[6px] animate-pulse" style={{ backgroundColor: 'var(--ui-sunken-strong)' }} />
-                    <div className="h-6 w-16 rounded-[6px] animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
+                  <div className="mt-3.5 mb-4 flex gap-1.5">
+                    <div className="h-[22px] w-16 rounded-[8px] animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
+                    <div className="h-[22px] w-20 rounded-[8px] animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
+                  </div>
+                  <div className="mt-auto pt-4 border-t flex items-end justify-between" style={{ borderColor: 'var(--ui-border)' }}>
+                    <div className="h-6 w-20 rounded-[6px] animate-pulse" style={{ backgroundColor: 'var(--ui-sunken-strong)' }} />
+                    <div className="h-6 w-16 rounded-full animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
                   </div>
                 </div>
               </div>

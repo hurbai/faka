@@ -260,10 +260,10 @@ export const HomePage: React.FC = () => {
                 />
                 <div className="p-5 flex-1 flex flex-col">
                   <div
-                    className="h-5 w-2/3 rounded-[6px]"
+                    className="h-[26px] w-2/3 rounded-[6px]"
                     style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
                   />
-                  <div className="mt-2.5 space-y-2">
+                  <div className="mt-1.5 space-y-2 min-h-[2.6rem]">
                     <div
                       className="h-3.5 w-full rounded-[6px]"
                       style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
@@ -273,8 +273,18 @@ export const HomePage: React.FC = () => {
                       style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
                     />
                   </div>
+                  <div className="mt-3.5 mb-4 flex gap-1.5">
+                    <div
+                      className="h-[22px] w-16 rounded-[8px]"
+                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                    />
+                    <div
+                      className="h-[22px] w-20 rounded-[8px]"
+                      style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                    />
+                  </div>
                   <div
-                    className="mt-6 pt-4 flex items-center justify-between gap-2"
+                    className="mt-auto pt-4 flex items-end justify-between gap-2"
                     style={{ borderTop: '1px solid var(--ui-border)' }}
                   >
                     <div
