@@ -489,15 +489,15 @@ export const ProductDetailPage: React.FC = () => {
                         key={sku.id}
                         type="button"
                         onClick={() => handleSelectSku(sku)}
-                        className="text-left p-3 rounded-[10px] transition-colors duration-150 cursor-pointer"
+                        className="text-left p-3 rounded-[10px] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-none"
                         style={{
                           backgroundColor: active
                             ? 'var(--ui-bg-subtle)'
                             : 'var(--ui-surface)',
                           border: active
-                            ? '1px solid var(--ui-primary)'
+                            ? '1px solid var(--ui-accent)'
                             : '1px solid var(--ui-border-strong)',
-                          boxShadow: active ? '0 0 0 1px var(--ui-primary)' : 'none',
+                          boxShadow: active ? '0 0 0 1px var(--ui-accent)' : 'none',
                           opacity: soldOut && !active ? 0.6 : 1,
                         }}
                       >
@@ -685,15 +685,15 @@ export const ProductDetailPage: React.FC = () => {
                       key={ch.code}
                       type="button"
                       onClick={() => setPayChannel(ch.code)}
-                      className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] text-left transition-colors duration-150 cursor-pointer"
+                      className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] text-left transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-none"
                       style={{
                         backgroundColor: active
                           ? 'var(--ui-bg-subtle)'
                           : 'var(--ui-surface)',
                         border: active
-                          ? '1px solid var(--ui-primary)'
+                          ? '1px solid var(--ui-accent)'
                           : '1px solid var(--ui-border-strong)',
-                        boxShadow: active ? '0 0 0 1px var(--ui-primary)' : 'none',
+                        boxShadow: active ? '0 0 0 1px var(--ui-accent)' : 'none',
                       }}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
