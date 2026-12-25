@@ -569,7 +569,7 @@ export const ProductDetailPage: React.FC = () => {
           style={{ color: 'var(--ui-fg-secondary)' }}
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>全部商品</span>
+          <span>首页</span>
         </Link>
         {product.category_name && (
           <>
