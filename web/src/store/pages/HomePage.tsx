@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Bell,
   Loader2,
   PackageOpen,
   Search,
@@ -111,25 +112,37 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      {/* Announcement Bar */}
+      {/* Editorial Announcement Callout */}
       {announcement && (
-        <div
-          className="rounded-[12px] px-4 py-3 flex items-start gap-2.5 text-[13.5px] leading-relaxed"
+        <aside
+          className="rounded-[10px] px-4 py-3.5"
           style={{
-            backgroundColor: 'var(--ui-surface)',
-            border: '1px solid var(--ui-border-strong)',
-            color: 'var(--ui-fg-secondary)',
+            backgroundColor: 'var(--ui-bg-subtle)',
+            border: '1px solid var(--ui-border)',
+            borderLeft: '3px solid var(--ui-accent)',
           }}
+          aria-label="站点公告"
         >
-          <span
-            className="w-2 h-2 rounded-full mt-[7px] shrink-0"
-            style={{ backgroundColor: 'var(--ui-accent)' }}
-            aria-hidden="true"
-          />
-          <div className="min-w-0 flex-1 whitespace-pre-line break-words leading-relaxed">
+          <div className="flex items-center gap-1.5 mb-1.5">
+            <Bell
+              className="w-3.5 h-3.5 shrink-0"
+              style={{ color: 'var(--ui-accent)' }}
+              aria-hidden="true"
+            />
+            <span
+              className="text-[12px] font-semibold tracking-wide"
+              style={{ color: 'var(--ui-accent-fg)' }}
+            >
+              站点公告
+            </span>
+          </div>
+          <div
+            className="text-[13.5px] leading-[1.7] whitespace-pre-line break-words"
+            style={{ color: 'var(--ui-fg-secondary)' }}
+          >
             {announcement}
           </div>
-        </div>
+        </aside>
       )}
 
       {/* Segmented Category Tabs & Search */}
