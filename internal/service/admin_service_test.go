@@ -71,9 +71,9 @@ func TestAdminService_ListCardsMaskedSearchByCardKey(t *testing.T) {
 }
 
 func TestResolveThemeSettings(t *testing.T) {
-	// Default empty
-	if th, mode := ResolveThemeSettings(map[string]string{}); th != "faka-warm" || mode != "light" {
-		t.Fatalf("empty settings got (%q, %q), want (faka-warm, light)", th, mode)
+	// Default empty -> faka-warm + system
+	if th, mode := ResolveThemeSettings(map[string]string{}); th != "faka-warm" || mode != "system" {
+		t.Fatalf("empty settings got (%q, %q), want (faka-warm, system)", th, mode)
 	}
 	// Legacy faka-dark without explicit default_color_mode -> faka-warm + dark
 	if th, mode := ResolveThemeSettings(map[string]string{"theme": "faka-dark"}); th != "faka-warm" || mode != "dark" {

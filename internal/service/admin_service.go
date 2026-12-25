@@ -54,7 +54,7 @@ func ResolveThemeSettings(settings map[string]string) (string, string) {
 	rawMode := strings.ToLower(strings.TrimSpace(settings["default_color_mode"]))
 
 	theme := "faka-warm"
-	mode := "light"
+	mode := "system"
 
 	switch rawTheme {
 	case "faka-minimal":

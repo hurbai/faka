@@ -154,7 +154,7 @@ const DEFAULT_CONFIG: SiteConfig = {
   announcement: '',
   contact_info: '',
   theme: 'faka-warm',
-  default_color_mode: 'light',
+  default_color_mode: 'system',
   allow_buyer_dark_toggle: true,
   payment_channels: [],
 };

@@ -38,7 +38,7 @@ func (r *Repository) Seed(ctx context.Context, cipher *security.Cipher) error {
 		"contact_info":            "support@example.com",
 		"seo_keywords":            "自动发卡,数字商品,卡密商城",
 		"theme":                   "faka-warm",
-		"default_color_mode":      "light",
+		"default_color_mode":      "system",
 		"allow_buyer_dark_toggle": "true",
 	}
 	for k, v := range defaultSettings {

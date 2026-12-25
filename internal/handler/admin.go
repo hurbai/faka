@@ -671,7 +671,7 @@ func (h *AdminHandler) UpdateTheme(c *gin.Context) {
 		return
 	}
 	if mode == "" {
-		mode = "light"
+		mode = "system"
 	}
 	if mode != "light" && mode != "dark" && mode != "system" {
 		fail(c, http.StatusBadRequest, "默认明暗模式仅支持 light、dark 或 system")

@@ -49,7 +49,9 @@ export function normalizeThemeAndMode(
   return {
     themeId: normalizeThemeId(theme),
     defaultColorMode:
-      defaultColorMode === 'dark' || defaultColorMode === 'system' ? defaultColorMode : 'light',
+      defaultColorMode === 'light' || defaultColorMode === 'dark' || defaultColorMode === 'system'
+        ? defaultColorMode
+        : 'system',
   };
 }
 
