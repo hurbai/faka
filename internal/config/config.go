@@ -86,7 +86,7 @@ func Load() (*Config, error) {
 		TrustedProxies:   trustedProxies,
 		CookieSecureMode: strings.ToLower(strings.TrimSpace(getEnv("FAKA_COOKIE_SECURE", "auto"))),
 		AdminSessionTTL:  24 * time.Hour,
-		DeliveryTokenTTL: 30 * time.Minute,
+		DeliveryTokenTTL: 30 * 24 * time.Hour,
 	}, nil
 }
 

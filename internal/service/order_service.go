@@ -55,6 +55,7 @@ type OrderStatusResult struct {
 	ExpiresAt      time.Time  `json:"expires_at"`
 	CreatedAt      time.Time  `json:"created_at"`
 	Cards          []string   `json:"cards,omitempty"`
+	DeliveryToken  string     `json:"delivery_token,omitempty"`
 }
 
 type QueryOrdersInput struct {
@@ -327,6 +328,7 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 			DeliveredAt:    o.DeliveredAt,
 			ExpiresAt:      o.ExpiresAt,
 			CreatedAt:      o.CreatedAt,
+			DeliveryToken:  security.SignDeliveryToken(s.cfg.SessionSecret, o.OrderNo, s.cfg.DeliveryTokenTTL),
 		}
 		if o.Status == "delivered" {
 			cards, err := s.decryptOrderCards(ctx, o.OrderNo)

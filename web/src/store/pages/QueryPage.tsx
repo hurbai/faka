@@ -19,6 +19,7 @@ import {
   clearRecentOrders,
   getRecentOrders,
   removeRecentOrder,
+  saveOrderDeliveryToken,
   saveRecentOrder,
   useStore,
 } from '../StoreContext';
@@ -82,12 +83,52 @@ export const QueryPage: React.FC = () => {
   const [results, setResults] = useState<OrderStatusResponse[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
   const [recentOrders, setRecentOrders] = useState<RecentOrderRecord[]>(() => getRecentOrders());
+  const [loadingOrderNo, setLoadingOrderNo] = useState<string | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
   const handleFillRecent = (rec: RecentOrderRecord) => {
     setMode('order_no');
     setOrderNo(rec.order_no);
     window.setTimeout(() => passwordRef.current?.focus(), 0);
+  };
+
+  const handleQuickView = async (rec: RecentOrderRecord) => {
+    if (!rec.delivery_token) {
+      handleFillRecent(rec);
+      return;
+    }
+    setLoadingOrderNo(rec.order_no);
+    setErrorMsg('');
+    try {
+      const data = await apiRequest<OrderStatusResponse>(
+        `/api/v1/orders/${encodeURIComponent(rec.order_no)}/status?token=${encodeURIComponent(rec.delivery_token)}`
+      );
+      if (data.status === 'delivered' && (!data.cards || data.cards.length === 0)) {
+        showToast('免密凭证已过期，请输入查单密码验证查看', 'info');
+        handleFillRecent(rec);
+        return;
+      }
+      saveOrderDeliveryToken(rec.order_no, rec.delivery_token);
+      saveRecentOrder({
+        order_no: data.order_no,
+        product_name: data.product_name,
+        sku_name: data.sku_name,
+        total_amount_fen: data.total_amount_fen,
+        buyer_email: data.buyer_email,
+        delivery_token: rec.delivery_token,
+      });
+      setRecentOrders(getRecentOrders());
+      setResults([data]);
+      setHasSearched(true);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? `${err.message}，请使用查单密码查询` : '免密凭证已失效，请输入查单密码查询',
+        'error'
+      );
+      handleFillRecent(rec);
+    } finally {
+      setLoadingOrderNo(null);
+    }
   };
 
   const handleRemoveRecent = (orderNo: string) => {
@@ -151,15 +192,19 @@ export const QueryPage: React.FC = () => {
         body: JSON.stringify(payload),
       });
       setResults(data || []);
-      (data || []).forEach((o) =>
+      (data || []).forEach((o) => {
+        if (o.delivery_token) {
+          saveOrderDeliveryToken(o.order_no, o.delivery_token);
+        }
         saveRecentOrder({
           order_no: o.order_no,
           product_name: o.product_name,
           sku_name: o.sku_name,
           total_amount_fen: o.total_amount_fen,
           buyer_email: o.buyer_email,
-        })
-      );
+          delivery_token: o.delivery_token,
+        });
+      });
       setRecentOrders(getRecentOrders());
       setHasSearched(true);
     } catch (err) {
@@ -287,13 +332,17 @@ export const QueryPage: React.FC = () => {
                 <input
                   id="lookup-password"
                   ref={passwordRef}
-                  type={showPwd ? 'text' : 'password'}
+                  type="text"
+                  autoComplete="off"
+                  data-1p-ignore
+                  data-lpignore="true"
                   required
                   minLength={4}
                   value={queryPassword}
                   onChange={(e) => setQueryPassword(e.target.value)}
                   placeholder="下单时设置的查单密码"
                   className="ui-input h-10 w-full pl-3.5 pr-10 text-[14px]"
+                  style={{ WebkitTextSecurity: showPwd ? 'none' : 'disc' } as React.CSSProperties}
                 />
                 <button
                   type="button"
@@ -358,7 +407,7 @@ export const QueryPage: React.FC = () => {
                 <span>本机最近订单</span>
               </h2>
               <p className="mt-1 text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                仅保存在当前浏览器本地，不存储查单密码与卡密。
+                本机下单或查单后自动保存 30 天免密凭证，点击即可直接查看卡密（不保存密码与明文卡密）。
               </p>
             </div>
             <button
@@ -405,17 +454,35 @@ export const QueryPage: React.FC = () => {
                     {formatYuan(rec.total_amount_fen)}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleFillRecent(rec)}
-                      className="h-8 px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--ui-primary)',
-                        color: 'var(--ui-fg-on-primary)',
-                      }}
-                    >
-                      填入查询
-                    </button>
+                    {rec.delivery_token ? (
+                      <button
+                        type="button"
+                        disabled={loadingOrderNo === rec.order_no}
+                        onClick={() => void handleQuickView(rec)}
+                        className="h-8 px-3 rounded-[10px] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                        style={{
+                          backgroundColor: 'var(--ui-primary)',
+                          color: 'var(--ui-fg-on-primary)',
+                        }}
+                      >
+                        {loadingOrderNo === rec.order_no && (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        )}
+                        <span>{loadingOrderNo === rec.order_no ? '加载中…' : '免密查看'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleFillRecent(rec)}
+                        className="h-8 px-3 rounded-[10px] text-[12.5px] font-medium cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--ui-primary)',
+                          color: 'var(--ui-fg-on-primary)',
+                        }}
+                      >
+                        填入查询
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleRemoveRecent(rec.order_no)}

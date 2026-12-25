@@ -128,6 +128,7 @@ export const OrderPage: React.FC = () => {
           sku_name: data.sku_name,
           total_amount_fen: data.total_amount_fen,
           buyer_email: data.buyer_email,
+          delivery_token: deliveryToken || undefined,
         });
         setErrorMsg('');
       } catch (err) {

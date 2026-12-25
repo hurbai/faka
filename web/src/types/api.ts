@@ -101,6 +101,7 @@ export interface OrderStatusResponse {
   delivered_at?: string;
   expires_at: string;
   created_at?: string;
+  delivery_token?: string;
   cards?: string[];
 }
 

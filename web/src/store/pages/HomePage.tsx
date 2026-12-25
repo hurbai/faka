@@ -159,6 +159,7 @@ const MinimalDirectRow: React.FC<MinimalDirectRowProps> = ({
         sku_name: res.sku_name,
         total_amount_fen: res.total_amount_fen,
         buyer_email: buyerEmail.trim(),
+        delivery_token: res.delivery_token,
       });
       saveOrderPayMeta(res.order_no, {
         pay_mode: res.pay_mode,

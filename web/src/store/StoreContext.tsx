@@ -31,10 +31,13 @@ export function saveOrderDeliveryToken(orderNo: string, token: string): void {
 export function getOrderDeliveryToken(orderNo: string): string {
   if (!orderNo) return '';
   try {
-    return window.sessionStorage.getItem(`${TOKEN_PREFIX}${orderNo}`) || '';
+    const fromSession = window.sessionStorage.getItem(`${TOKEN_PREFIX}${orderNo}`);
+    if (fromSession) return fromSession;
   } catch {
-    return '';
+    // ignore storage errors
   }
+  const recent = getRecentOrders().find((r) => r.order_no === orderNo);
+  return recent?.delivery_token || '';
 }
 
 export function saveOrderPayMeta(orderNo: string, meta: OrderPaySessionMeta): void {
@@ -67,6 +70,7 @@ export interface RecentOrderRecord {
   sku_name?: string;
   total_amount_fen: number;
   buyer_email?: string;
+  delivery_token?: string;
   saved_at: string;
 }
 
@@ -102,6 +106,7 @@ export function saveRecentOrder(rec: Omit<RecentOrderRecord, 'saved_at'> & { sav
     sku_name: rec.sku_name ?? prev?.sku_name,
     total_amount_fen: rec.total_amount_fen ?? prev?.total_amount_fen ?? 0,
     buyer_email: rec.buyer_email || prev?.buyer_email,
+    delivery_token: rec.delivery_token || prev?.delivery_token,
     saved_at: prev?.saved_at || rec.saved_at || new Date().toISOString(),
   };
   writeRecentOrders([merged, ...existing.filter((r) => r.order_no !== rec.order_no)]);
