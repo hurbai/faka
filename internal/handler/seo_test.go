@@ -1,0 +1,180 @@
+package handler
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"faka/internal/config"
+	"faka/internal/events"
+	"faka/internal/repository"
+	"faka/internal/security"
+	"faka/internal/service"
+)
+
+func setupSEOTestRouter(t *testing.T) (http.Handler, *repository.Repository, []*http.Cookie, string) {
+	t.Helper()
+	dbPath := filepath.Join(t.TempDir(), "seo-test.db")
+	cfg := &config.Config{
+		Env:              "development",
+		DBPath:           dbPath,
+		BaseURL:          "https://shop.example.com/",
+		CardKey:          "seo-test-card-key-32-bytes-long!",
+		SessionSecret:    []byte("seo-test-session-secret-32bytes!"),
+		OrderExpireMin:   15,
+		CookieSecureMode: "false",
+		AdminSessionTTL:  time.Hour,
+		DeliveryTokenTTL: 30 * time.Minute,
+	}
+
+	cipher, err := security.NewCipher(cfg.CardKey, false)
+	if err != nil {
+		t.Fatalf("NewCipher: %v", err)
+	}
+	db, err := repository.OpenDB(dbPath)
+	if err != nil {
+		t.Fatalf("OpenDB: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	repo := repository.New(db)
+	if err := repo.Seed(context.Background(), cipher); err != nil {
+		t.Fatalf("Seed: %v", err)
+	}
+
+	paySvc := service.NewPaymentService(repo, cipher, cfg)
+	ordSvc := service.NewOrderService(repo, cipher, cfg, paySvc, events.NewLogNotifier())
+	admSvc := service.NewAdminService(repo, cipher)
+
+	mockDist := fstest.MapFS{
+		"index.html": {
+			Data: []byte(`<!doctype html><html><head><meta charset="UTF-8"><title>Default Title</title></head><body><div id="root"></div></body></html>`),
+		},
+	}
+
+	router := NewRouter(cfg, NewPublicHandler(cfg, repo, ordSvc, paySvc), NewAdminHandler(cfg, repo, admSvc, ordSvc, paySvc), mockDist)
+
+	loginReq := httptest.NewRequest(http.MethodPost, "/api/v1/admin/login", bytes.NewBufferString(`{"username":"admin","password":"admin123"}`))
+	loginReq.Header.Set("Content-Type", "application/json")
+	loginRec := httptest.NewRecorder()
+	router.ServeHTTP(loginRec, loginReq)
+	cookies := loginRec.Result().Cookies()
+	var csrf string
+	for _, ck := range cookies {
+		if ck.Name == CSRFCookieName {
+			csrf = ck.Value
+		}
+	}
+
+	return router, repo, cookies, csrf
+}
+
+func TestSEO_RobotsAndSitemap(t *testing.T) {
+	router, _, _, _ := setupSEOTestRouter(t)
+
+	// 1. /robots.txt
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/robots.txt", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/robots.txt status=%d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"Disallow: /admin", "Disallow: /api", "Disallow: /order", "Sitemap: https://shop.example.com/sitemap.xml"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("/robots.txt missing %q: %s", want, body)
+		}
+	}
+
+	// 2. /sitemap.xml
+	sRec := httptest.NewRecorder()
+	router.ServeHTTP(sRec, httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil))
+	if sRec.Code != http.StatusOK {
+		t.Fatalf("/sitemap.xml status=%d", sRec.Code)
+	}
+	var parsed sitemapURLSet
+	if err := xml.Unmarshal(sRec.Body.Bytes(), &parsed); err != nil {
+		t.Fatalf("invalid sitemap XML: %v", err)
+	}
+	if len(parsed.URLs) < 5 { // /, /query, + 3 seeded products
+		t.Fatalf("expected >= 5 URLs in sitemap, got %d", len(parsed.URLs))
+	}
+	if !strings.Contains(sRec.Body.String(), "https://shop.example.com/product/cloud-notes-pro") {
+		t.Fatalf("expected seeded product in sitemap, got: %s", sRec.Body.String())
+	}
+}
+
+func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
+	router, repo, cookies, csrf := setupSEOTestRouter(t)
+
+	// Set a cover_image on cloud-notes-pro to test og:image absolute URL resolution
+	prod, err := repo.GetProductBySlug(context.Background(), "cloud-notes-pro", true)
+	if err != nil {
+		t.Fatalf("GetProductBySlug: %v", err)
+	}
+	prod.CoverImage = "/uploads/prod_0123456789abcdef.png"
+	if err := repo.UpdateProduct(context.Background(), prod); err != nil {
+		t.Fatalf("UpdateProduct: %v", err)
+	}
+
+	// Update seo_keywords via admin settings API
+	updBody, _ := json.Marshal(map[string]string{
+		"site_name":     "大灰发卡",
+		"site_subtitle": "轻量自动发卡",
+		"announcement":  "公告",
+		"contact_info":  "hi@example.com",
+		"seo_keywords":  "自动发卡,云端笔记,数字卡密",
+	})
+	updReq := httptest.NewRequest(http.MethodPut, "/api/v1/admin/settings", bytes.NewReader(updBody))
+	updReq.Header.Set("Content-Type", "application/json")
+	updReq.Header.Set(CSRFHeaderName, csrf)
+	for _, ck := range cookies {
+		updReq.AddCookie(ck)
+	}
+	updRec := httptest.NewRecorder()
+	router.ServeHTTP(updRec, updReq)
+	if updRec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/v1/admin/settings failed: %d %s", updRec.Code, updRec.Body.String())
+	}
+
+	// 1. Product page /product/cloud-notes-pro
+	pRec := httptest.NewRecorder()
+	router.ServeHTTP(pRec, httptest.NewRequest(http.MethodGet, "/product/cloud-notes-pro", nil))
+	if pRec.Code != http.StatusOK {
+		t.Fatalf("/product/cloud-notes-pro status=%d", pRec.Code)
+	}
+	pHTML := pRec.Body.String()
+	for _, want := range []string{
+		"<title>云端笔记专业版 - 大灰发卡</title>",
+		`name="keywords" content="自动发卡,云端笔记,数字卡密"`,
+		`rel="canonical" href="https://shop.example.com/product/cloud-notes-pro"`,
+		`property="og:type" content="product"`,
+		`property="og:image" content="https://shop.example.com/uploads/prod_0123456789abcdef.png"`,
+		`<script type="application/ld+json">`,
+		`"priceCurrency":"CNY"`,
+		`"https://schema.org/InStock"`,
+	} {
+		if !strings.Contains(pHTML, want) {
+			t.Fatalf("product HTML missing %q\ngot: %s", want, pHTML)
+		}
+	}
+
+	// 2. /admin and /order/FK123 must include noindex, nofollow
+	for _, privatePath := range []string{"/admin", "/admin/orders", "/order/FK202612250001"} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, privatePath, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status=%d", privatePath, rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), `<meta name="robots" content="noindex, nofollow" />`) {
+			t.Fatalf("%s missing noindex meta tag: %s", privatePath, rec.Body.String())
+		}
+	}
+}

@@ -14,6 +14,7 @@ import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
 import { useToast } from '../../components/ui/Toast';
 import type { OrderStatusResponse } from '../../types/api';
 import { useStore } from '../StoreContext';
+import { setPageMeta } from '../seo';
 import { CardDeliveryBox } from '../components/CardDeliveryBox';
 
 type QueryMode = 'order_no' | 'email';
@@ -73,9 +74,11 @@ export const QueryPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
-    if (siteConfig?.site_name) {
-      document.title = `订单查询 · ${siteConfig.site_name}`;
-    }
+    const siteName = siteConfig?.site_name || '大灰发卡';
+    setPageMeta(
+      `订单查询 - ${siteName}`,
+      `凭订单号或下单邮箱与查单密码，在 ${siteName} 安全查询订单状态并提取卡密。`
+    );
   }, [siteConfig?.site_name]);
 
   const canSubmit =

@@ -113,6 +113,10 @@ func NewRouter(
 		}
 	}
 
+	// SEO endpoints (registered before SPA fallback)
+	r.GET("/robots.txt", pub.RobotsTxt)
+	r.GET("/sitemap.xml", pub.SitemapXML)
+
 	// Uploaded product images (registered before SPA fallback)
 	r.GET("/uploads/:filename", func(c *gin.Context) {
 		name := c.Param("filename")
@@ -149,25 +153,31 @@ func NewRouter(
 			})
 			return
 		}
-		serveSPA(c, distFS)
+		serveSPA(c, distFS, pub)
 	})
 
 	return r
 }
 
-func serveSPA(c *gin.Context, distFS fs.FS) {
+func serveSPA(c *gin.Context, distFS fs.FS, pub *PublicHandler) {
 	reqPath := strings.TrimPrefix(path.Clean(c.Request.URL.Path), "/")
 	if reqPath == "" || reqPath == "." {
 		reqPath = "index.html"
 	}
 
-	if serveFileFromFS(c, distFS, reqPath) {
+	if reqPath != "index.html" && serveFileFromFS(c, distFS, reqPath) {
 		return
 	}
-	// Fallback to index.html for Vue Router history mode
-	if !serveFileFromFS(c, distFS, "index.html") {
+
+	// Render index.html with dynamic server-side SEO meta tags, Open Graph, and JSON-LD
+	data, err := fs.ReadFile(distFS, "index.html")
+	if err != nil {
 		c.String(http.StatusNotFound, "index.html not found")
+		return
 	}
+	rendered := pub.RenderIndexHTML(c, string(data))
+	c.Header("Cache-Control", "no-cache")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(rendered))
 }
 
 func serveFileFromFS(c *gin.Context, fsys fs.FS, name string) bool {

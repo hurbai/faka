@@ -730,6 +730,7 @@ func (h *AdminHandler) GetSettings(c *gin.Context) {
 		"site_subtitle": settings["site_subtitle"],
 		"announcement":  settings["announcement"],
 		"contact_info":  settings["contact_info"],
+		"seo_keywords":  settings["seo_keywords"],
 	})
 }
 
@@ -739,6 +740,7 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 		SiteSubtitle string `json:"site_subtitle"`
 		Announcement string `json:"announcement"`
 		ContactInfo  string `json:"contact_info"`
+		SEOKeywords  string `json:"seo_keywords"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		fail(c, http.StatusBadRequest, "请求参数格式错误")
@@ -754,6 +756,7 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 		"site_subtitle": strings.TrimSpace(req.SiteSubtitle),
 		"announcement":  strings.TrimSpace(req.Announcement),
 		"contact_info":  strings.TrimSpace(req.ContactInfo),
+		"seo_keywords":  strings.TrimSpace(req.SEOKeywords),
 	}); err != nil {
 		fail(c, http.StatusInternalServerError, "保存站点设置失败")
 		return

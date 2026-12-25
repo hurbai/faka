@@ -22,6 +22,7 @@ import {
   saveOrderPayMeta,
   useStore,
 } from '../StoreContext';
+import { setPageMeta } from '../seo';
 import { ToneIllustration } from '../components/ToneIllustration';
 
 function getProductPriceRange(product: Product): {
@@ -543,6 +544,15 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     void fetchProducts();
   }, [fetchProducts]);
+
+  useEffect(() => {
+    const siteName = siteConfig?.site_name || '大灰发卡';
+    const siteSubtitle = siteConfig?.site_subtitle?.trim();
+    setPageMeta(
+      siteSubtitle ? `${siteName} · ${siteSubtitle}` : siteName,
+      siteSubtitle || `${siteName}，全天 24 小时自动发货数字商品平台。`
+    );
+  }, [siteConfig?.site_name, siteConfig?.site_subtitle]);
 
   const isMinimalTheme = themeId === 'dahui-minimal';
   const announcement = (siteConfig?.announcement || '').trim();

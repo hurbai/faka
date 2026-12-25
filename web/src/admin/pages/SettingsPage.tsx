@@ -13,6 +13,7 @@ interface SiteSettingsForm {
   site_subtitle: string;
   announcement: string;
   contact_info: string;
+  seo_keywords: string;
 }
 
 interface ThemeSettingsForm {
@@ -68,6 +69,7 @@ const EMPTY_SETTINGS: SiteSettingsForm = {
   site_subtitle: '',
   announcement: '',
   contact_info: '',
+  seo_keywords: '',
 };
 
 const EMPTY_THEME: ThemeSettingsForm = {
@@ -126,6 +128,7 @@ export const SettingsPage: React.FC = () => {
         site_subtitle: typeof res?.site_subtitle === 'string' ? res.site_subtitle : '',
         announcement: typeof res?.announcement === 'string' ? res.announcement : '',
         contact_info: typeof res?.contact_info === 'string' ? res.contact_info : '',
+        seo_keywords: typeof res?.seo_keywords === 'string' ? res.seo_keywords : '',
       };
       setSettings(next);
       setInitialSettings(next);
@@ -195,6 +198,7 @@ export const SettingsPage: React.FC = () => {
         site_subtitle: settings.site_subtitle.trim(),
         announcement: settings.announcement.trim(),
         contact_info: settings.contact_info.trim(),
+        seo_keywords: settings.seo_keywords.trim(),
       };
       await apiRequest('/api/v1/admin/settings', {
         method: 'PUT',
@@ -548,6 +552,32 @@ export const SettingsPage: React.FC = () => {
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
                     展示在页脚与「联系支持」弹窗中，方便买家联系售后。
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="setting-seo-keywords"
+                  className="text-[13px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  SEO 关键词
+                </label>
+                <div className="min-w-0">
+                  <input
+                    id="setting-seo-keywords"
+                    type="text"
+                    value={settings.seo_keywords}
+                    onChange={(e) => setSettings({ ...settings, seo_keywords: e.target.value })}
+                    className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    placeholder="例如：自动发卡,数字商品,激活码商城（用英文逗号分隔）"
+                  />
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    用于首页与商品页 <code className="ui-mono text-[11.5px]">&lt;meta name=&quot;keywords&quot;&gt;</code> 搜索引擎优化。
                   </p>
                 </div>
               </div>

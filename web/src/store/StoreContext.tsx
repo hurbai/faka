@@ -119,12 +119,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     applyStoreTheme(themeId, colorMode);
   }, [themeId, colorMode]);
 
-  useEffect(() => {
-    if (siteConfig?.site_name) {
-      document.title = siteConfig.site_name;
-    }
-  }, [siteConfig?.site_name]);
-
   const toggleColorMode = useCallback(() => {
     if (!allowDarkToggle) return;
     const next: 'light' | 'dark' = colorMode === 'dark' ? 'light' : 'dark';

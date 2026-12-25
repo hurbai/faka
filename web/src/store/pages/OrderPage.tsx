@@ -24,6 +24,7 @@ import {
   saveOrderDeliveryToken,
   useStore,
 } from '../StoreContext';
+import { setPageMeta } from '../seo';
 import { CardDeliveryBox } from '../components/CardDeliveryBox';
 
 const STATUS_META: Record<
@@ -140,12 +141,11 @@ export const OrderPage: React.FC = () => {
     void fetchStatus(false);
   }, [fetchStatus]);
 
-  // Update document title
+  // Update document title & description
   useEffect(() => {
-    if (orderNo && siteConfig?.site_name) {
-      document.title = `订单 ${orderNo} · ${siteConfig.site_name}`;
-    }
-  }, [orderNo, siteConfig?.site_name]);
+    const siteName = siteConfig?.site_name || '大灰发卡';
+    setPageMeta(`订单详情 - ${siteName}`, `${siteName} 订单支付与卡密交付页面。`);
+  }, [siteConfig?.site_name]);
 
   // Poll every 2.5s while pending or paid
   useEffect(() => {

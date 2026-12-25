@@ -23,6 +23,7 @@ import {
   saveOrderPayMeta,
   useStore,
 } from '../StoreContext';
+import { setPageMeta } from '../seo';
 import { ToneIllustration } from '../components/ToneIllustration';
 
 function getChannelModeLabel(mode: string): string {
@@ -72,9 +73,6 @@ export const ProductDetailPage: React.FC = () => {
         if (firstAvailable) {
           setSelectedSkuId(firstAvailable.id);
         }
-        if (data.name && siteConfig?.site_name) {
-          document.title = `${data.name} · ${siteConfig.site_name}`;
-        }
       })
       .catch((err) => {
         if (!active) return;
@@ -88,7 +86,19 @@ export const ProductDetailPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [slug, siteConfig?.site_name]);
+  }, [slug]);
+
+  useEffect(() => {
+    const siteName = siteConfig?.site_name || '大灰发卡';
+    if (product?.name) {
+      setPageMeta(
+        `${product.name} - ${siteName}`,
+        product.summary || siteConfig?.site_subtitle || `${product.name}，自动发货数字商品。`
+      );
+    } else if (!loading) {
+      setPageMeta(`商品详情 - ${siteName}`);
+    }
+  }, [product?.name, product?.summary, loading, siteConfig?.site_name, siteConfig?.site_subtitle]);
 
   const selectedSku: SKU | null = useMemo(() => {
     if (!product?.skus?.length) return null;

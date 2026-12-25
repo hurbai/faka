@@ -57,6 +57,7 @@ func (h *PublicHandler) GetSiteConfig(c *gin.Context) {
 		"site_subtitle":           settings["site_subtitle"],
 		"announcement":            settings["announcement"],
 		"contact_info":            settings["contact_info"],
+		"seo_keywords":            settings["seo_keywords"],
 		"theme":                   defaultStr(settings["theme"], "dahui-warm"),
 		"allow_buyer_dark_toggle": strings.EqualFold(defaultStr(settings["allow_buyer_dark_toggle"], "true"), "true"),
 		"payment_channels":        channels,
