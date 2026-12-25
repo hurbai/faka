@@ -12,6 +12,7 @@ export interface PaymentChannelInfo {
   provider: 'alipay_f2f' | 'epay' | 'usdt' | 'binance_pay' | 'mock' | string;
   name: string;
   mode: 'qrcode' | 'redirect' | 'crypto' | 'binance' | 'mock';
+  icon_url?: string;
 }
 
 export interface SiteConfig {

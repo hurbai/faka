@@ -18,6 +18,8 @@ type ProviderKey = 'alipay_f2f' | 'epay' | 'usdt' | 'binance_pay' | 'mock';
 
 interface AlipayForm {
   enabled: boolean;
+  display_name: string;
+  icon_url: string;
   app_id: string;
   private_key: string;
   alipay_public_key: string;
@@ -27,6 +29,8 @@ interface AlipayForm {
 
 interface EpayForm {
   enabled: boolean;
+  display_name: string;
+  icon_url: string;
   gateway_url: string;
   pid: string;
   key: string;
@@ -36,6 +40,8 @@ interface EpayForm {
 
 interface UsdtForm {
   enabled: boolean;
+  display_name: string;
+  icon_url: string;
   cny_rate: string;
   enable_trc20: boolean;
   trc20_address: string;
@@ -47,6 +53,8 @@ interface UsdtForm {
 
 interface BinancePayForm {
   enabled: boolean;
+  display_name: string;
+  icon_url: string;
   cny_rate: string;
   binance_uid: string;
   qr_image: string;
@@ -57,6 +65,8 @@ interface BinancePayForm {
 
 interface MockForm {
   enabled: boolean;
+  display_name: string;
+  icon_url: string;
 }
 
 const EPAY_CHANNELS = [
@@ -107,6 +117,8 @@ export const PaymentsPage: React.FC = () => {
   // Forms
   const [alipay, setAlipay] = useState<AlipayForm>({
     enabled: false,
+    display_name: '支付宝当面付',
+    icon_url: '',
     app_id: '',
     private_key: '',
     alipay_public_key: '',
@@ -117,6 +129,8 @@ export const PaymentsPage: React.FC = () => {
 
   const [epay, setEpay] = useState<EpayForm>({
     enabled: false,
+    display_name: '易支付',
+    icon_url: '',
     gateway_url: '',
     pid: '',
     key: '',
@@ -127,6 +141,8 @@ export const PaymentsPage: React.FC = () => {
 
   const [usdt, setUsdt] = useState<UsdtForm>({
     enabled: false,
+    display_name: 'USDT 链上收款',
+    icon_url: '',
     cny_rate: '7.25',
     enable_trc20: true,
     trc20_address: '',
@@ -139,6 +155,8 @@ export const PaymentsPage: React.FC = () => {
 
   const [binancePay, setBinancePay] = useState<BinancePayForm>({
     enabled: false,
+    display_name: '币安站内转账',
+    icon_url: '',
     cny_rate: '7.25',
     binance_uid: '',
     qr_image: '',
@@ -149,8 +167,14 @@ export const PaymentsPage: React.FC = () => {
   const [initialBinancePay, setInitialBinancePay] = useState<BinancePayForm>(binancePay);
   const [uploadingQr, setUploadingQr] = useState(false);
   const qrFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingIcon, setUploadingIcon] = useState(false);
+  const iconFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [mock, setMock] = useState<MockForm>({ enabled: false });
+  const [mock, setMock] = useState<MockForm>({
+    enabled: false,
+    display_name: '测试模拟支付',
+    icon_url: '',
+  });
   const [initialMock, setInitialMock] = useState<MockForm>(mock);
 
   const load = useCallback(async () => {
@@ -166,6 +190,8 @@ export const PaymentsPage: React.FC = () => {
       const ali = map.alipay_f2f;
       const aliForm: AlipayForm = {
         enabled: Boolean(ali?.enabled),
+        display_name: ali?.display_name || '支付宝当面付',
+        icon_url: strVal(ali?.config, 'icon_url'),
         app_id: strVal(ali?.config, 'app_id'),
         private_key: '',
         alipay_public_key: strVal(ali?.config, 'alipay_public_key'),
@@ -179,6 +205,8 @@ export const PaymentsPage: React.FC = () => {
       const epMode = strVal(ep?.config, 'mode') === 'mapi' ? 'mapi' : 'submit';
       const epForm: EpayForm = {
         enabled: Boolean(ep?.enabled),
+        display_name: ep?.display_name || '易支付',
+        icon_url: strVal(ep?.config, 'icon_url'),
         gateway_url: strVal(ep?.config, 'gateway_url'),
         pid: strVal(ep?.config, 'pid'),
         key: '',
@@ -191,6 +219,8 @@ export const PaymentsPage: React.FC = () => {
       const us = map.usdt;
       const usForm: UsdtForm = {
         enabled: Boolean(us?.enabled),
+        display_name: us?.display_name || 'USDT 链上收款',
+        icon_url: strVal(us?.config, 'icon_url'),
         cny_rate: rateVal(us?.config, 'cny_rate', '7.25'),
         enable_trc20: boolVal(us?.config, 'enable_trc20'),
         trc20_address: strVal(us?.config, 'trc20_address'),
@@ -205,6 +235,8 @@ export const PaymentsPage: React.FC = () => {
       const bp = map.binance_pay;
       const bpForm: BinancePayForm = {
         enabled: Boolean(bp?.enabled),
+        display_name: bp?.display_name || '币安站内转账',
+        icon_url: strVal(bp?.config, 'icon_url'),
         cny_rate: rateVal(bp?.config, 'cny_rate', '7.25'),
         binance_uid: strVal(bp?.config, 'binance_uid'),
         qr_image: strVal(bp?.config, 'qr_image'),
@@ -216,7 +248,11 @@ export const PaymentsPage: React.FC = () => {
       setInitialBinancePay(bpForm);
 
       const mk = map.mock;
-      const mkForm: MockForm = { enabled: Boolean(mk?.enabled) };
+      const mkForm: MockForm = {
+        enabled: Boolean(mk?.enabled),
+        display_name: mk?.display_name || '测试模拟支付',
+        icon_url: strVal(mk?.config, 'icon_url'),
+      };
       setMock(mkForm);
       setInitialMock(mkForm);
     } catch (err) {
@@ -264,6 +300,44 @@ export const PaymentsPage: React.FC = () => {
     }
   };
 
+  const handleUploadIconImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !activeProvider) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('图标大小不能超过 5MB', 'error');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    setUploadingIcon(true);
+    try {
+      const res = await apiRequest<{ url: string }>('/api/v1/admin/uploads/image', {
+        method: 'POST',
+        body: formData,
+      });
+      if (res?.url) {
+        const nextUrl = res.url;
+        if (activeProvider === 'alipay_f2f') {
+          setAlipay((prev) => ({ ...prev, icon_url: nextUrl }));
+        } else if (activeProvider === 'epay') {
+          setEpay((prev) => ({ ...prev, icon_url: nextUrl }));
+        } else if (activeProvider === 'usdt') {
+          setUsdt((prev) => ({ ...prev, icon_url: nextUrl }));
+        } else if (activeProvider === 'binance_pay') {
+          setBinancePay((prev) => ({ ...prev, icon_url: nextUrl }));
+        } else if (activeProvider === 'mock') {
+          setMock((prev) => ({ ...prev, icon_url: nextUrl }));
+        }
+        showToast('图标上传成功', 'success');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '图标上传失败', 'error');
+    } finally {
+      setUploadingIcon(false);
+    }
+  };
+
   const isDirty = useMemo(() => {
     if (activeProvider === 'alipay_f2f') {
       return JSON.stringify(alipay) !== JSON.stringify(initialAlipay);
@@ -307,8 +381,10 @@ export const PaymentsPage: React.FC = () => {
         await apiRequest('/api/v1/admin/payments/alipay_f2f', {
           method: 'PUT',
           body: JSON.stringify({
+            display_name: alipay.display_name.trim(),
             enabled: alipay.enabled,
             config: {
+              icon_url: alipay.icon_url.trim(),
               app_id: alipay.app_id.trim(),
               alipay_public_key: alipay.alipay_public_key.trim(),
               notify_base_url: alipay.notify_base_url.trim(),
@@ -326,8 +402,10 @@ export const PaymentsPage: React.FC = () => {
         await apiRequest('/api/v1/admin/payments/epay', {
           method: 'PUT',
           body: JSON.stringify({
+            display_name: epay.display_name.trim(),
             enabled: epay.enabled,
             config: {
+              icon_url: epay.icon_url.trim(),
               gateway_url: epay.gateway_url.trim(),
               pid: epay.pid.trim(),
               mode: epay.mode,
@@ -355,8 +433,10 @@ export const PaymentsPage: React.FC = () => {
         await apiRequest('/api/v1/admin/payments/usdt', {
           method: 'PUT',
           body: JSON.stringify({
+            display_name: usdt.display_name.trim(),
             enabled: usdt.enabled,
             config: {
+              icon_url: usdt.icon_url.trim(),
               cny_rate: rateStr,
               enable_trc20: usdt.enable_trc20,
               trc20_address: usdt.trc20_address.trim(),
@@ -385,8 +465,10 @@ export const PaymentsPage: React.FC = () => {
         await apiRequest('/api/v1/admin/payments/binance_pay', {
           method: 'PUT',
           body: JSON.stringify({
+            display_name: binancePay.display_name.trim(),
             enabled: binancePay.enabled,
             config: {
+              icon_url: binancePay.icon_url.trim(),
               cny_rate: rateStr,
               binance_uid: binancePay.binance_uid.trim(),
               qr_image: binancePay.qr_image.trim(),
@@ -400,8 +482,11 @@ export const PaymentsPage: React.FC = () => {
         await apiRequest('/api/v1/admin/payments/mock', {
           method: 'PUT',
           body: JSON.stringify({
+            display_name: mock.display_name.trim(),
             enabled: mock.enabled,
-            config: {},
+            config: {
+              icon_url: mock.icon_url.trim(),
+            },
             secrets: {},
           }),
         });
@@ -451,6 +536,7 @@ export const PaymentsPage: React.FC = () => {
         id: 1,
         key: 'alipay_f2f' as ProviderKey,
         name: aliItem?.display_name || '支付宝当面付',
+        iconUrl: strVal(aliItem?.config, 'icon_url'),
         typePrimary: '官方直连',
         typeSecondary: '支付宝',
         interactionLabel: '二维码',
@@ -462,6 +548,7 @@ export const PaymentsPage: React.FC = () => {
         id: 2,
         key: 'epay' as ProviderKey,
         name: epItem?.display_name || '易支付',
+        iconUrl: strVal(epItem?.config, 'icon_url'),
         typePrimary: '聚合网关',
         typeSecondary:
           epChannels.length > 0
@@ -476,6 +563,7 @@ export const PaymentsPage: React.FC = () => {
         id: 3,
         key: 'usdt' as ProviderKey,
         name: usItem?.display_name || 'USDT 链上收款',
+        iconUrl: strVal(usItem?.config, 'icon_url'),
         typePrimary: '链上直收',
         typeSecondary: usdtNetworks.length > 0 ? usdtNetworks.join(' · ') : '未选网络',
         interactionLabel: '链上二维码',
@@ -487,6 +575,7 @@ export const PaymentsPage: React.FC = () => {
         id: 4,
         key: 'binance_pay' as ProviderKey,
         name: bpItem?.display_name || '币安站内转账',
+        iconUrl: strVal(bpItem?.config, 'icon_url'),
         typePrimary: '个人只读 API',
         typeSecondary: '0 手续费秒到',
         interactionLabel: '币安转账',
@@ -498,6 +587,7 @@ export const PaymentsPage: React.FC = () => {
         id: 5,
         key: 'mock' as ProviderKey,
         name: mkItem?.display_name || '测试模拟支付',
+        iconUrl: strVal(mkItem?.config, 'icon_url'),
         typePrimary: '测试通道',
         typeSecondary: '本地调试',
         interactionLabel: '模拟支付',
@@ -528,6 +618,99 @@ export const PaymentsPage: React.FC = () => {
             : activeProvider === 'mock'
               ? activeItem?.display_name || '测试模拟支付'
               : '支付配置';
+
+  const renderBrandingFields = (
+    displayName: string,
+    onDisplayNameChange: (val: string) => void,
+    iconUrl: string,
+    onClearIcon: () => void,
+    placeholder: string
+  ) => (
+    <div
+      className="p-3.5 rounded-[12px] space-y-3.5"
+      style={{
+        border: '1px solid var(--ui-border)',
+        backgroundColor: 'var(--ui-surface)',
+      }}
+    >
+      <div>
+        <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+          通道名称
+        </label>
+        <input
+          type="text"
+          value={displayName}
+          onChange={(e) => onDisplayNameChange(e.target.value)}
+          className="ui-input w-full h-[36px] px-3 text-[13px]"
+          placeholder={placeholder}
+        />
+      </div>
+
+      <div>
+        <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+          前台图标（选填）
+        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          {iconUrl ? (
+            <img
+              src={iconUrl}
+              alt="通道图标预览"
+              className="w-9 h-9 rounded-[8px] object-contain p-1 shrink-0"
+              style={{
+                border: '1px solid var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-bg-subtle)',
+              }}
+            />
+          ) : (
+            <div
+              className="w-9 h-9 rounded-[8px] flex items-center justify-center shrink-0 text-[10.5px]"
+              style={{
+                border: '1px dashed var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-bg-subtle)',
+                color: 'var(--ui-fg-muted)',
+              }}
+            >
+              默认
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={uploadingIcon}
+              onClick={() => iconFileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--ui-surface-hover)] disabled:opacity-60"
+              style={{
+                border: '1px solid var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-surface)',
+                color: 'var(--ui-fg)',
+              }}
+            >
+              <ImagePlus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+              {uploadingIcon ? '上传中...' : iconUrl ? '更换图标' : '上传图标'}
+            </button>
+            {iconUrl && (
+              <button
+                type="button"
+                onClick={onClearIcon}
+                className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--ui-surface-hover)]"
+                style={{
+                  border: '1px solid var(--ui-border-strong)',
+                  backgroundColor: 'var(--ui-surface)',
+                  color: 'var(--ui-danger)',
+                }}
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                移除
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="text-[11.5px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+          显示在前台下单页支付方式左侧，留空则使用默认图标。
+        </p>
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -589,11 +772,26 @@ export const PaymentsPage: React.FC = () => {
                     <CopyMonoText value={row.key} display={`#${row.id}`} />
                   </td>
                   <td className="py-3.5 px-4">
-                    <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
-                      {row.name}
-                    </div>
-                    <div className="ui-mono text-[11.5px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                      {row.key}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {row.iconUrl && (
+                        <img
+                          src={row.iconUrl}
+                          alt={row.name}
+                          className="w-8 h-8 rounded-[8px] object-contain p-1 shrink-0"
+                          style={{
+                            border: '1px solid var(--ui-border)',
+                            backgroundColor: 'var(--ui-bg-subtle)',
+                          }}
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-medium truncate" style={{ color: 'var(--ui-fg)' }}>
+                          {row.name}
+                        </div>
+                        <div className="ui-mono text-[11.5px] mt-0.5 truncate" style={{ color: 'var(--ui-fg-muted)' }}>
+                          {row.key}
+                        </div>
+                      </div>
                     </div>
                   </td>
                   <td className="py-3.5 px-4">
@@ -678,6 +876,15 @@ export const PaymentsPage: React.FC = () => {
           </>
         }
       >
+        {/* Hidden Shared Icon Upload Input */}
+        <input
+          ref={iconFileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          onChange={handleUploadIconImage}
+          className="hidden"
+        />
+
         {/* Alipay F2F Form */}
         {activeProvider === 'alipay_f2f' && (
           <div className="space-y-4">
@@ -699,6 +906,14 @@ export const PaymentsPage: React.FC = () => {
                 label="启用支付宝当面付"
               />
             </div>
+
+            {renderBrandingFields(
+              alipay.display_name,
+              (val) => setAlipay({ ...alipay, display_name: val }),
+              alipay.icon_url,
+              () => setAlipay((prev) => ({ ...prev, icon_url: '' })),
+              '支付宝当面付'
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
@@ -804,6 +1019,14 @@ export const PaymentsPage: React.FC = () => {
                 label="启用易支付"
               />
             </div>
+
+            {renderBrandingFields(
+              epay.display_name,
+              (val) => setEpay({ ...epay, display_name: val }),
+              epay.icon_url,
+              () => setEpay((prev) => ({ ...prev, icon_url: '' })),
+              '易支付'
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
@@ -924,6 +1147,14 @@ export const PaymentsPage: React.FC = () => {
                 label="启用 USDT 链上收款"
               />
             </div>
+
+            {renderBrandingFields(
+              usdt.display_name,
+              (val) => setUsdt({ ...usdt, display_name: val }),
+              usdt.icon_url,
+              () => setUsdt((prev) => ({ ...prev, icon_url: '' })),
+              'USDT 链上收款'
+            )}
 
             <div>
               <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
@@ -1088,6 +1319,14 @@ export const PaymentsPage: React.FC = () => {
                 label="启用币安站内转账"
               />
             </div>
+
+            {renderBrandingFields(
+              binancePay.display_name,
+              (val) => setBinancePay({ ...binancePay, display_name: val }),
+              binancePay.icon_url,
+              () => setBinancePay((prev) => ({ ...prev, icon_url: '' })),
+              '币安站内转账'
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
@@ -1273,10 +1512,18 @@ export const PaymentsPage: React.FC = () => {
               </div>
               <ToggleSwitch
                 checked={mock.enabled}
-                onChange={(v) => setMock({ enabled: v })}
+                onChange={(v) => setMock({ ...mock, enabled: v })}
                 label="启用模拟支付"
               />
             </div>
+
+            {renderBrandingFields(
+              mock.display_name,
+              (val) => setMock({ ...mock, display_name: val }),
+              mock.icon_url,
+              () => setMock((prev) => ({ ...prev, icon_url: '' })),
+              '测试模拟支付'
+            )}
 
             {!mockEnvEnabled && (
               <div

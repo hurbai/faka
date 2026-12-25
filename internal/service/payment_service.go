@@ -18,7 +18,8 @@ type PaymentChannelDTO struct {
 	Code     string `json:"code"`
 	Provider string `json:"provider"`
 	Name     string `json:"name"`
-	Mode     string `json:"mode"` // qrcode | redirect | mock
+	Mode     string `json:"mode"` // qrcode | redirect | crypto | binance | mock
+	IconURL  string `json:"icon_url,omitempty"`
 }
 
 type AdminPaymentConfigDTO struct {
@@ -82,15 +83,29 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 		if !pc.Enabled {
 			continue
 		}
+		rawCfg := make(map[string]any)
+		if pc.ConfigJSON != "" {
+			_ = json.Unmarshal([]byte(pc.ConfigJSON), &rawCfg)
+		}
+		iconURL := strings.TrimSpace(asString(rawCfg["icon_url"]))
+		dn := strings.TrimSpace(pc.DisplayName)
+
 		switch pc.Provider {
 		case "alipay_f2f":
+			if dn == "" {
+				dn = "支付宝当面付"
+			}
 			channels = append(channels, PaymentChannelDTO{
 				Code:     "alipay_f2f",
 				Provider: "alipay_f2f",
-				Name:     "支付宝当面付",
+				Name:     dn,
 				Mode:     "qrcode",
+				IconURL:  iconURL,
 			})
 		case "epay":
+			if dn == "" {
+				dn = "易支付"
+			}
 			var ec payment.EpayConfig
 			_ = json.Unmarshal([]byte(pc.ConfigJSON), &ec)
 			mode := "redirect"
@@ -105,45 +120,55 @@ func (s *PaymentService) GetPublicChannels(ctx context.Context) ([]PaymentChanne
 				switch ch {
 				case "alipay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_alipay", Provider: "epay", Name: "易支付 · 支付宝", Mode: mode,
+						Code: "epay_alipay", Provider: "epay", Name: dn + " · 支付宝", Mode: mode, IconURL: iconURL,
 					})
 				case "wxpay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_wxpay", Provider: "epay", Name: "易支付 · 微信支付", Mode: mode,
+						Code: "epay_wxpay", Provider: "epay", Name: dn + " · 微信", Mode: mode, IconURL: iconURL,
 					})
 				case "qqpay":
 					channels = append(channels, PaymentChannelDTO{
-						Code: "epay_qqpay", Provider: "epay", Name: "易支付 · QQ 钱包", Mode: mode,
+						Code: "epay_qqpay", Provider: "epay", Name: dn + " · QQ", Mode: mode, IconURL: iconURL,
 					})
 				}
 			}
 		case "usdt":
+			if dn == "" {
+				dn = "USDT"
+			}
 			uc := parseUSDTConfig(pc.ConfigJSON, nil)
 			if uc.EnableTRC20 && uc.TRC20Address != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "usdt_trc20", Provider: "usdt", Name: "USDT · TRC20", Mode: "crypto",
+					Code: "usdt_trc20", Provider: "usdt", Name: dn + " · TRC20", Mode: "crypto", IconURL: iconURL,
 				})
 			}
 			if uc.EnableBEP20 && uc.BEP20Address != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "usdt_bep20", Provider: "usdt", Name: "USDT · BEP20", Mode: "crypto",
+					Code: "usdt_bep20", Provider: "usdt", Name: dn + " · BEP20", Mode: "crypto", IconURL: iconURL,
 				})
 			}
 		case "binance_pay":
+			if dn == "" {
+				dn = "币安站内 · 0手续费"
+			}
 			secrets, _ := s.decryptSecrets(pc.SecretsCiphertext)
 			bc := parseBinancePayConfig(pc.ConfigJSON, secrets)
 			if bc.BinanceUID != "" && bc.APIKey != "" && bc.APISecret != "" {
 				channels = append(channels, PaymentChannelDTO{
-					Code: "binance_c2c", Provider: "binance_pay", Name: "币安站内 · 0手续费", Mode: "binance",
+					Code: "binance_c2c", Provider: "binance_pay", Name: dn, Mode: "binance", IconURL: iconURL,
 				})
 			}
 		case "mock":
 			if s.cfg.EnableMockPay {
+				if dn == "" {
+					dn = "测试模拟支付"
+				}
 				channels = append(channels, PaymentChannelDTO{
 					Code:     "mock",
 					Provider: "mock",
-					Name:     "测试模拟支付",
+					Name:     dn,
 					Mode:     "mock",
+					IconURL:  iconURL,
 				})
 			}
 		}
@@ -289,6 +314,24 @@ func (s *PaymentService) UpdateAdminPayment(ctx context.Context, provider string
 			return err
 		}
 		secretsCiphertext = ct
+	}
+
+	if input.Config == nil {
+		input.Config = make(map[string]any)
+	}
+	if rawIcon, ok := input.Config["icon_url"]; ok {
+		iconURL := strings.TrimSpace(asString(rawIcon))
+		if err := ValidateImageURL(iconURL); err != nil {
+			return errors.New("图标地址无效，仅支持已上传图片或 http(s) 链接")
+		}
+		input.Config["icon_url"] = iconURL
+	}
+	if rawQR, ok := input.Config["qr_image"]; ok {
+		qrURL := strings.TrimSpace(asString(rawQR))
+		if err := ValidateImageURL(qrURL); err != nil {
+			return errors.New("收款码地址无效，仅支持已上传图片或 http(s) 链接")
+		}
+		input.Config["qr_image"] = qrURL
 	}
 
 	cfgBytes, err := json.Marshal(input.Config)

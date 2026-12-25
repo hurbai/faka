@@ -352,9 +352,9 @@ func (s *AdminService) IsValidTheme(themeID string) bool {
 	return false
 }
 
-// ValidateCoverImageURL ensures a non-empty cover_image URL uses a safe scheme or local upload path,
+// ValidateImageURL ensures a non-empty image URL uses a safe scheme or local upload path,
 // blocking javascript: / data: XSS payloads.
-func (s *AdminService) ValidateCoverImageURL(u string) error {
+func ValidateImageURL(u string) error {
 	u = strings.TrimSpace(u)
 	if u == "" {
 		return nil
@@ -366,7 +366,15 @@ func (s *AdminService) ValidateCoverImageURL(u string) error {
 	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
 		return nil
 	}
-	return errors.New("封面图地址无效，仅支持已上传图片或 http(s) 链接")
+	return errors.New("图片地址无效，仅支持已上传图片或 http(s) 链接")
+}
+
+// ValidateCoverImageURL ensures a non-empty cover_image URL uses a safe scheme or local upload path.
+func (s *AdminService) ValidateCoverImageURL(u string) error {
+	if err := ValidateImageURL(u); err != nil {
+		return errors.New("封面图地址无效，仅支持已上传图片或 http(s) 链接")
+	}
+	return nil
 }
 
 // DecryptOrderQueryPassword decrypts query_pwd_ciphertext into QueryPassword for admin order views.

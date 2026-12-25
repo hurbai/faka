@@ -553,3 +553,75 @@ func TestAdminUploadedImagesListReferencesAndDelete(t *testing.T) {
 		t.Fatalf("expected image_delete audit log for %s, got %+v err=%v", filename, logs, err)
 	}
 }
+
+func TestPaymentCustomDisplayNameAndIconURL(t *testing.T) {
+	cfg, _, router, cookies, csrf := setupUploadTestEnv(t)
+	cfg.EnableMockPay = true
+
+	doAdminPut := func(path string, payload any) *httptest.ResponseRecorder {
+		b, _ := json.Marshal(payload)
+		req := httptest.NewRequest(http.MethodPut, path, bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(CSRFHeaderName, csrf)
+		for _, ck := range cookies {
+			req.AddCookie(ck)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 1. Reject javascript: icon_url XSS payload
+	badRec := doAdminPut("/api/v1/admin/payments/mock", map[string]any{
+		"display_name": "极速测试通道",
+		"enabled":      true,
+		"config":       map[string]any{"icon_url": "javascript:alert(1)"},
+		"secrets":      map[string]string{},
+	})
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for javascript: icon_url, got %d", badRec.Code)
+	}
+
+	// 2. Save valid custom display_name + /uploads/... icon_url
+	goodRec := doAdminPut("/api/v1/admin/payments/mock", map[string]any{
+		"display_name": "极速测试通道",
+		"enabled":      true,
+		"config":       map[string]any{"icon_url": "/uploads/prod_customicon1234.png"},
+		"secrets":      map[string]string{},
+	})
+	if goodRec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/v1/admin/payments/mock failed: %d %s", goodRec.Code, goodRec.Body.String())
+	}
+
+	// 3. Verify GET /api/v1/site/config returns updated name and icon_url
+	cfgRec := httptest.NewRecorder()
+	router.ServeHTTP(cfgRec, httptest.NewRequest(http.MethodGet, "/api/v1/site/config", nil))
+	if cfgRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/site/config failed: %d", cfgRec.Code)
+	}
+	var siteResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			PaymentChannels []struct {
+				Code    string `json:"code"`
+				Name    string `json:"name"`
+				IconURL string `json:"icon_url"`
+			} `json:"payment_channels"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(cfgRec.Body.Bytes(), &siteResp); err != nil {
+		t.Fatalf("unmarshal site config: %v", err)
+	}
+	found := false
+	for _, ch := range siteResp.Data.PaymentChannels {
+		if ch.Code == "mock" {
+			found = true
+			if ch.Name != "极速测试通道" || ch.IconURL != "/uploads/prod_customicon1234.png" {
+				t.Fatalf("unexpected mock channel: %+v", ch)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected mock channel in site config, got %+v", siteResp.Data.PaymentChannels)
+	}
+}

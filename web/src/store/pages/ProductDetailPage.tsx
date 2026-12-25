@@ -697,7 +697,13 @@ export const ProductDetailPage: React.FC = () => {
                       }}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        {ch.mode === 'qrcode' ? (
+                        {ch.icon_url?.trim() ? (
+                          <img
+                            src={ch.icon_url}
+                            alt={ch.name}
+                            className="w-5 h-5 rounded-[4px] object-contain shrink-0"
+                          />
+                        ) : ch.mode === 'qrcode' ? (
                           <QrCode className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-fg-secondary)' }} />
                         ) : ch.mode === 'crypto' ? (
                           <Coins className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
