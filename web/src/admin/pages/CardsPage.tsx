@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Upload, Eye, EyeOff, Ban, Search, X, Trash2 } from 'lucide-react';
+import { Upload, Eye, EyeOff, Ban, Search, X, Trash2, Copy } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AdminCardItem, PaginatedResult, Product } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
+  Button,
   ConfirmModal,
   ConfirmTextButton,
   CopyMonoText,
@@ -24,6 +25,7 @@ interface ImportResult {
   imported: number;
   duplicates: number;
   skipped_empty: number;
+  duplicate_keys?: string[];
 }
 
 const STATUS_TABS = [
@@ -72,6 +74,7 @@ export const CardsPage: React.FC = () => {
   const [importBatchNote, setImportBatchNote] = useState('');
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [duplicateKeys, setDuplicateKeys] = useState<string[]>([]);
 
   const skuOptions = useMemo(() => {
     const list: Array<{ id: number; label: string; stock: number }> = [];
@@ -182,6 +185,9 @@ export const CardsPage: React.FC = () => {
       });
       setImportRawText('');
       setImportOpen(false);
+      if (Array.isArray(res.duplicate_keys) && res.duplicate_keys.length > 0) {
+        setDuplicateKeys(res.duplicate_keys);
+      }
       const summary =
         res.duplicates > 0
           ? `成功入库 ${res.imported} 条，重复跳过 ${res.duplicates} 条`
@@ -240,6 +246,38 @@ export const CardsPage: React.FC = () => {
       await loadCards();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '清理作废卡密失败', 'error');
+    }
+  };
+
+  const handleCopyDuplicateKeys = async () => {
+    const text = duplicateKeys.join('\n');
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {
+      // fallback below
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      showToast('已复制全部重复卡密', 'success');
+    } else {
+      showToast('复制失败，请手动复制', 'error');
     }
   };
 
@@ -626,6 +664,41 @@ export const CardsPage: React.FC = () => {
               placeholder={'CARD-AAAA-BBBB-0001\nCARD-AAAA-BBBB-0002\nCARD-AAAA-BBBB-0003'}
             />
           </div>
+        </div>
+      </Modal>
+
+      {/* Duplicate Keys Detail Modal */}
+      <Modal
+        open={duplicateKeys.length > 0}
+        onClose={() => setDuplicateKeys([])}
+        title={`重复卡密明细（已跳过 ${duplicateKeys.length} 条）`}
+        subtitle="以下卡密与当前规格库存或本批次内容重复，系统已自动跳过，未重复入库。"
+        width={500}
+        footer={
+          <div className="w-full flex items-center justify-end gap-2.5">
+            <Button variant="secondary" size="md" onClick={handleCopyDuplicateKeys}>
+              <Copy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+              复制全部重复项
+            </Button>
+            <Button variant="primary" size="md" onClick={() => setDuplicateKeys([])}>
+              我知道了
+            </Button>
+          </div>
+        }
+      >
+        <div
+          className="rounded-[10px] p-3.5 max-h-[260px] overflow-y-auto ui-mono text-[12.5px] space-y-1"
+          style={{
+            backgroundColor: 'var(--ui-sunken)',
+            border: '1px solid var(--ui-border)',
+            color: 'var(--ui-fg)',
+          }}
+        >
+          {duplicateKeys.map((key, idx) => (
+            <div key={`${idx}-${key}`} className="break-all leading-relaxed">
+              {key}
+            </div>
+          ))}
         </div>
       </Modal>
     </div>

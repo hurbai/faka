@@ -151,9 +151,10 @@ func (s *AdminService) ChangePassword(ctx context.Context, username, oldPwd, new
 }
 
 type ImportCardsResult struct {
-	Imported     int `json:"imported"`
-	Duplicates   int `json:"duplicates"`
-	SkippedEmpty int `json:"skipped_empty"`
+	Imported      int      `json:"imported"`
+	Duplicates    int      `json:"duplicates"`
+	SkippedEmpty  int      `json:"skipped_empty"`
+	DuplicateKeys []string `json:"duplicate_keys"`
 }
 
 func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, batchNote, actor, ip string, allowDuplicates ...bool) (*ImportCardsResult, error) {
@@ -164,11 +165,17 @@ func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, ba
 		return nil, errors.New("目标规格不存在")
 	}
 
+	type lineEntry struct {
+		plain        string
+		isInBatchDup bool
+		itemIdx      int
+	}
+
 	allowDup := len(allowDuplicates) > 0 && allowDuplicates[0]
 	lines := strings.Split(strings.ReplaceAll(rawText, "\r\n", "\n"), "\n")
 	skippedEmpty := 0
 	seen := make(map[string]struct{})
-	inBatchDupes := 0
+	entries := make([]lineEntry, 0, len(lines))
 	items := make([]struct{ Ciphertext, KeyHash string }, 0, len(lines))
 
 	for _, line := range lines {
@@ -187,7 +194,7 @@ func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, ba
 		} else {
 			kh = s.cipher.CardDedupHash(skuID, trimmed)
 			if _, dup := seen[kh]; dup {
-				inBatchDupes++
+				entries = append(entries, lineEntry{plain: trimmed, isInBatchDup: true, itemIdx: -1})
 				continue
 			}
 			seen[kh] = struct{}{}
@@ -196,25 +203,44 @@ func (s *AdminService) ImportCards(ctx context.Context, skuID int64, rawText, ba
 		if err != nil {
 			return nil, fmt.Errorf("加密卡密失败: %w", err)
 		}
+		itemIdx := len(items)
 		items = append(items, struct{ Ciphertext, KeyHash string }{Ciphertext: ct, KeyHash: kh})
+		entries = append(entries, lineEntry{plain: trimmed, isInBatchDup: false, itemIdx: itemIdx})
 	}
 
+	duplicateKeys := make([]string, 0)
 	if len(items) == 0 {
-		return &ImportCardsResult{SkippedEmpty: skippedEmpty}, nil
+		return &ImportCardsResult{
+			SkippedEmpty:  skippedEmpty,
+			DuplicateKeys: duplicateKeys,
+		}, nil
 	}
 
-	imported, dbDupes, err := s.repo.ImportCards(ctx, skuID, items, strings.TrimSpace(batchNote))
+	imported, dbDupIndices, err := s.repo.ImportCards(ctx, skuID, items, strings.TrimSpace(batchNote))
 	if err != nil {
 		return nil, err
 	}
-	totalDupes := inBatchDupes + dbDupes
+
+	dbDupSet := make(map[int]bool, len(dbDupIndices))
+	for _, idx := range dbDupIndices {
+		dbDupSet[idx] = true
+	}
+	for _, e := range entries {
+		if e.isInBatchDup || (e.itemIdx >= 0 && dbDupSet[e.itemIdx]) {
+			duplicateKeys = append(duplicateKeys, e.plain)
+		}
+	}
+
+	totalDupes := len(duplicateKeys)
+	// Audit log NEVER contains plaintext card keys or duplicate_keys
 	_ = s.repo.InsertAuditLog(ctx, actor, "card_import", fmt.Sprintf("sku:%d", skuID),
 		fmt.Sprintf("imported=%d duplicates=%d allow_duplicates=%v batch=%q", imported, totalDupes, allowDup, strings.TrimSpace(batchNote)), ip)
 
 	return &ImportCardsResult{
-		Imported:     imported,
-		Duplicates:   totalDupes,
-		SkippedEmpty: skippedEmpty,
+		Imported:      imported,
+		Duplicates:    totalDupes,
+		SkippedEmpty:  skippedEmpty,
+		DuplicateKeys: duplicateKeys,
 	}, nil
 }
 

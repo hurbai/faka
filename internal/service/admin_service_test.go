@@ -108,13 +108,23 @@ func TestAdminService_ImportCardsAllowDuplicates(t *testing.T) {
 	}
 	adminSvc := NewAdminService(repo, cipher)
 
-	// 1. allow_duplicates=false deduplicates identical lines
+	// 1. allow_duplicates=false deduplicates identical lines within batch and returns duplicate_keys
 	res1, err := adminSvc.ImportCards(ctx, 1, "DUP-KEY-001\nDUP-KEY-001\n", "dedup-batch", "admin", "127.0.0.1", false)
 	if err != nil {
 		t.Fatalf("ImportCards(false) failed: %v", err)
 	}
-	if res1.Imported != 1 || res1.Duplicates != 1 {
-		t.Fatalf("expected imported=1 duplicates=1, got %+v", res1)
+	if res1.Imported != 1 || res1.Duplicates != 1 || len(res1.DuplicateKeys) != 1 || res1.DuplicateKeys[0] != "DUP-KEY-001" {
+		t.Fatalf("expected imported=1 duplicates=1 duplicate_keys=[DUP-KEY-001], got %+v", res1)
+	}
+
+	// 1b. allow_duplicates=false detects both DB-existing duplicate AND in-batch duplicate in input order
+	res1b, err := adminSvc.ImportCards(ctx, 1, "DUP-KEY-001\nNEW-KEY-002\nNEW-KEY-002\n", "dedup-batch-2", "admin", "127.0.0.1", false)
+	if err != nil {
+		t.Fatalf("ImportCards(false) #2 failed: %v", err)
+	}
+	if res1b.Imported != 1 || res1b.Duplicates != 2 || len(res1b.DuplicateKeys) != 2 ||
+		res1b.DuplicateKeys[0] != "DUP-KEY-001" || res1b.DuplicateKeys[1] != "NEW-KEY-002" {
+		t.Fatalf("expected imported=1 duplicates=2 duplicate_keys=[DUP-KEY-001 NEW-KEY-002], got %+v", res1b)
 	}
 
 	// 2. allow_duplicates=true imports identical lines in same batch
@@ -122,8 +132,8 @@ func TestAdminService_ImportCardsAllowDuplicates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ImportCards(true) #1 failed: %v", err)
 	}
-	if res2.Imported != 2 || res2.Duplicates != 0 {
-		t.Fatalf("expected imported=2 duplicates=0, got %+v", res2)
+	if res2.Imported != 2 || res2.Duplicates != 0 || len(res2.DuplicateKeys) != 0 {
+		t.Fatalf("expected imported=2 duplicates=0 duplicate_keys=[], got %+v", res2)
 	}
 
 	// 3. Second call with allow_duplicates=true also imports all copies cleanly

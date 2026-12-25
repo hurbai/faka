@@ -452,36 +452,36 @@ func (r *Repository) DeleteSKU(ctx context.Context, id int64) error {
 
 // ---------- Card Keys ----------
 
-func (r *Repository) ImportCards(ctx context.Context, skuID int64, items []struct{ Ciphertext, KeyHash string }, batchNote string) (imported int, duplicates int, err error) {
+func (r *Repository) ImportCards(ctx context.Context, skuID int64, items []struct{ Ciphertext, KeyHash string }, batchNote string) (imported int, dupIndices []int, err error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, 0, err
+		return 0, nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	stmt, err := tx.PrepareContext(ctx,
 		`INSERT OR IGNORE INTO card_keys (sku_id, ciphertext, key_hash, status, batch_note) VALUES (?, ?, ?, 'available', ?)`)
 	if err != nil {
-		return 0, 0, err
+		return 0, nil, err
 	}
 	defer stmt.Close()
 
-	for _, item := range items {
+	for idx, item := range items {
 		res, err := stmt.ExecContext(ctx, skuID, item.Ciphertext, item.KeyHash, batchNote)
 		if err != nil {
-			return 0, 0, err
+			return 0, nil, err
 		}
 		n, _ := res.RowsAffected()
 		if n > 0 {
 			imported++
 		} else {
-			duplicates++
+			dupIndices = append(dupIndices, idx)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, 0, err
+		return 0, nil, err
 	}
-	return imported, duplicates, nil
+	return imported, dupIndices, nil
 }
 
 func (r *Repository) ListCards(ctx context.Context, skuID int64, status, q string, page, pageSize int) ([]CardKey, int, error) {
