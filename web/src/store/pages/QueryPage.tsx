@@ -225,7 +225,7 @@ export const QueryPage: React.FC = () => {
           className="ui-serif text-[28px] sm:text-[34px] font-medium tracking-tight"
           style={{ color: 'var(--ui-fg)' }}
         >
-          订单查询与卡密提取
+          订单查询
         </h1>
         <p className="mt-2 text-[14.5px]" style={{ color: 'var(--ui-fg-secondary)' }}>
           为保障您的卡密安全，查询需同时验证「订单号或下单邮箱」以及下单时设置的「查单密码」。
