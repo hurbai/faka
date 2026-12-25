@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest, formatDateTime, formatYuan } from '../../lib/api';
+import { SegmentedTabs } from '../../components/ui';
 import { useToast } from '../../components/ui/Toast';
 import type { OrderStatusResponse } from '../../types/api';
 import {
@@ -242,47 +243,33 @@ export const QueryPage: React.FC = () => {
         }}
       >
         {/* Two-Factor Mode Switch */}
-        <div
-          className="grid grid-cols-2 gap-1.5 p-[3px] rounded-[10px] mb-5"
-          style={{
-            backgroundColor: 'var(--ui-tab-track)',
-            border: '1px solid var(--ui-border-strong)',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setMode('order_no')}
-            className="h-9 rounded-[8px] inline-flex items-center justify-center gap-1.5 text-[13.5px] font-medium transition-all cursor-pointer"
-            style={{
-              backgroundColor: mode === 'order_no' ? 'var(--ui-tab-active)' : 'transparent',
-              color: mode === 'order_no' ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-              boxShadow:
-                mode === 'order_no'
-                  ? '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)'
-                  : 'none',
-            }}
-          >
-            <ReceiptText className="w-4 h-4 shrink-0" />
-            <span>订单号 + 密码</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMode('email')}
-            className="h-9 rounded-[8px] inline-flex items-center justify-center gap-1.5 text-[13.5px] font-medium transition-all cursor-pointer"
-            style={{
-              backgroundColor: mode === 'email' ? 'var(--ui-tab-active)' : 'transparent',
-              color: mode === 'email' ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-              boxShadow:
-                mode === 'email'
-                  ? '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)'
-                  : 'none',
-            }}
-          >
-            <Mail className="w-4 h-4 shrink-0" />
-            <span>邮箱 + 密码</span>
-          </button>
-        </div>
+        <SegmentedTabs
+          fullWidth
+          value={mode}
+          onChange={setMode}
+          options={[
+            {
+              value: 'order_no',
+              label: (
+                <>
+                  <ReceiptText className="w-4 h-4 shrink-0" />
+                  <span>订单号 + 密码</span>
+                </>
+              ),
+            },
+            {
+              value: 'email',
+              label: (
+                <>
+                  <Mail className="w-4 h-4 shrink-0" />
+                  <span>邮箱 + 密码</span>
+                </>
+              ),
+            },
+          ]}
+          className="mb-5"
+          ariaLabel="查询方式"
+        />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

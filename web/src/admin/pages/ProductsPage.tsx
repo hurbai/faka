@@ -14,6 +14,7 @@ import {
   Modal,
   Pagination,
   SaveButton,
+  SegmentedTabs,
   Select,
   StatusBadge,
   TableCard,
@@ -1211,40 +1212,16 @@ export const ProductsPage: React.FC = () => {
                     {uploadingMdImage ? '上传中…' : '插入图片'}
                   </button>
 
-                  <div
-                    className="inline-flex items-center h-[30px] p-[2px] rounded-[8px]"
-                    style={{
-                      backgroundColor: 'var(--ui-tab-track)',
-                      border: '1px solid var(--ui-border-strong)',
-                    }}
-                  >
-                    {(['edit', 'preview'] as const).map((mode) => {
-                      const active = mdMode === mode;
-                      return (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setMdMode(mode)}
-                          className={`inline-flex items-center h-full px-2.5 rounded-[6px] text-[12px] transition-all cursor-pointer ${
-                            active
-                              ? 'font-medium'
-                              : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
-                          }`}
-                          style={
-                            active
-                              ? {
-                                  backgroundColor: 'var(--ui-tab-active)',
-                                  color: 'var(--ui-fg)',
-                                  boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
-                                }
-                              : undefined
-                          }
-                        >
-                          {mode === 'edit' ? '编辑' : '预览'}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <SegmentedTabs
+                    size="sm"
+                    ariaLabel="Markdown 视图切换"
+                    value={mdMode}
+                    onChange={setMdMode}
+                    options={[
+                      { value: 'edit', label: '编辑' },
+                      { value: 'preview', label: '预览' },
+                    ]}
+                  />
                 </div>
               </div>
 

@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
+import { SegmentedTabs } from '../../components/ui';
 import type { Category, Product } from '../../types/api';
 import { useStore } from '../StoreContext';
 import { setPageMeta } from '../seo';
@@ -147,61 +148,19 @@ export const HomePage: React.FC = () => {
 
       {/* Segmented Category Tabs & Search */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div
-          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] border border-[var(--ui-border-strong)] overflow-x-auto max-w-full no-scrollbar self-start"
-          style={{ backgroundColor: 'var(--ui-tab-track)' }}
-          role="tablist"
-          aria-label="商品分类"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={selectedCategoryId === null}
-            onClick={() => setSelectedCategoryId(null)}
-            className={`inline-flex items-center gap-1.5 h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all shrink-0 cursor-pointer ${
-              selectedCategoryId === null
-                ? 'text-[var(--ui-fg)] font-medium'
-                : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
-            }`}
-            style={
-              selectedCategoryId === null
-                ? {
-                    backgroundColor: 'var(--ui-tab-active)',
-                    boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
-                  }
-                : undefined
-            }
-          >
-            全部商品
-          </button>
-          {categories.map((cat) => {
-            const active = selectedCategoryId === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSelectedCategoryId(cat.id)}
-                className={`inline-flex items-center gap-1.5 h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all shrink-0 cursor-pointer ${
-                  active
-                    ? 'text-[var(--ui-fg)] font-medium'
-                    : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
-                }`}
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--ui-tab-active)',
-                        boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
-                      }
-                    : undefined
-                }
-              >
-                <span>{cat.name}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          value={selectedCategoryId === null ? 'all' : String(selectedCategoryId)}
+          onChange={(val) => setSelectedCategoryId(val === 'all' ? null : Number(val))}
+          options={[
+            { value: 'all', label: '全部商品' },
+            ...categories.map((cat) => ({
+              value: String(cat.id),
+              label: cat.name,
+            })),
+          ]}
+          className="self-start"
+          ariaLabel="商品分类"
+        />
 
         <div className="relative w-full sm:w-[260px] shrink-0">
           <Search

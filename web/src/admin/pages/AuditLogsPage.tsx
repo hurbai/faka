@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest, formatDateTime } from '../../lib/api';
 import type { AuditLogItem, PaginatedResult } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
-import { CopyMonoText, EmptyState, Pagination, StatusBadge, TableCard, TableLoading } from '../components/AdminUI';
+import { CopyMonoText, EmptyState, Pagination, SegmentedTabs, StatusBadge, TableCard, TableLoading } from '../components/AdminUI';
 
 const ACTION_FILTERS = [
   { value: '', label: '全部操作' },
@@ -77,43 +77,15 @@ export const AuditLogsPage: React.FC = () => {
 
       {/* Action Filter Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] overflow-x-auto max-w-full no-scrollbar"
-          style={{
-            backgroundColor: 'var(--ui-tab-track)',
-            border: '1px solid var(--ui-border-strong)',
+        <SegmentedTabs
+          ariaLabel="按操作类型筛选审计日志"
+          value={actionFilter}
+          onChange={(val) => {
+            setActionFilter(val);
+            setPage(1);
           }}
-        >
-          {ACTION_FILTERS.map((f) => {
-            const active = actionFilter === f.value;
-            return (
-              <button
-                key={f.value || 'all'}
-                type="button"
-                onClick={() => {
-                  setActionFilter(f.value);
-                  setPage(1);
-                }}
-                className={`inline-flex items-center h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all cursor-pointer ${
-                  active
-                    ? 'font-medium'
-                    : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
-                }`}
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--ui-tab-active)',
-                        color: 'var(--ui-fg)',
-                        boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
-                      }
-                    : undefined
-                }
-              >
-                {f.label}
-              </button>
-            );
-          })}
-        </div>
+          options={ACTION_FILTERS}
+        />
         <span className="text-[12.5px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
           共 {result.total} 条记录
         </span>

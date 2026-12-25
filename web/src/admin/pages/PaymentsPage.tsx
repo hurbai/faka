@@ -7,6 +7,7 @@ import {
   CopyMonoText,
   Modal,
   SaveButton,
+  SegmentedTabs,
   StatusBadge,
   TableCard,
   TagChip,
@@ -625,32 +626,15 @@ export const PaymentsPage: React.FC = () => {
               <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
                 接口调用模式
               </label>
-              <div
-                className="inline-flex items-center p-[3px] rounded-[8px] h-[36px]"
-                style={{
-                  backgroundColor: 'var(--ui-tab-track)',
-                  border: '1px solid var(--ui-border-strong)',
-                }}
-              >
-                {(['submit', 'mapi'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setEpay({ ...epay, mode: m })}
-                    className="px-3 h-full rounded-[6px] text-[13px] font-medium cursor-pointer transition-colors"
-                    style={{
-                      backgroundColor: epay.mode === m ? 'var(--ui-tab-active)' : 'transparent',
-                      color: epay.mode === m ? 'var(--ui-fg)' : 'var(--ui-fg-muted)',
-                      boxShadow:
-                        epay.mode === m
-                          ? '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)'
-                          : 'none',
-                    }}
-                  >
-                    {m === 'submit' ? '页面跳转 (submit)' : '接口直连 (mapi)'}
-                  </button>
-                ))}
-              </div>
+              <SegmentedTabs
+                ariaLabel="易支付接口调用模式"
+                value={epay.mode}
+                onChange={(val) => setEpay({ ...epay, mode: val })}
+                options={[
+                  { value: 'submit', label: '页面跳转 (submit)' },
+                  { value: 'mapi', label: '接口直连 (mapi)' },
+                ]}
+              />
             </div>
 
             <div>

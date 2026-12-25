@@ -10,6 +10,7 @@ import {
   Modal,
   EmptyState,
   Pagination,
+  SegmentedTabs,
   StatusBadge,
   TableCard,
   TableLoading,
@@ -122,43 +123,15 @@ export const OrdersPage: React.FC = () => {
 
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] overflow-x-auto max-w-full no-scrollbar"
-          style={{
-            backgroundColor: 'var(--ui-tab-track)',
-            border: '1px solid var(--ui-border-strong)',
+        <SegmentedTabs
+          ariaLabel="按状态筛选订单"
+          value={statusFilter}
+          onChange={(val) => {
+            setStatusFilter(val);
+            setPage(1);
           }}
-        >
-          {ORDER_STATUS_TABS.map((tab) => {
-            const active = statusFilter === tab.value;
-            return (
-              <button
-                key={tab.value || 'all'}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.value);
-                  setPage(1);
-                }}
-                className={`inline-flex items-center h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all cursor-pointer ${
-                  active
-                    ? 'font-medium'
-                    : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
-                }`}
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--ui-tab-active)',
-                        color: 'var(--ui-fg)',
-                        boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
-                      }
-                    : undefined
-                }
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+          options={ORDER_STATUS_TABS}
+        />
 
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-[260px]">

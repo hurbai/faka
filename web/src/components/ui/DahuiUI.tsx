@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Dialog,
   DialogPanel,
@@ -181,6 +181,144 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
     </Menu>
   );
 };
+
+/* ---------- Smooth Sliding SegmentedTabs ---------- */
+export interface SegmentedTabOption<T extends string = string> {
+  value: T;
+  label: React.ReactNode;
+}
+
+export interface SegmentedTabsProps<T extends string = string> {
+  value: T;
+  onChange: (value: T) => void;
+  options: SegmentedTabOption<T>[];
+  fullWidth?: boolean;
+  size?: 'sm' | 'md';
+  className?: string;
+  ariaLabel?: string;
+}
+
+export function SegmentedTabs<T extends string = string>({
+  value,
+  onChange,
+  options,
+  fullWidth = false,
+  size = 'md',
+  className = '',
+  ariaLabel,
+}: SegmentedTabsProps<T>) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+  const [animate, setAnimate] = useState(false);
+
+  const measure = () => {
+    const btn = btnRefs.current.get(value);
+    if (!btn) return;
+    setIndicator({
+      left: btn.offsetLeft,
+      width: btn.offsetWidth,
+      ready: true,
+    });
+  };
+
+  useLayoutEffect(() => {
+    measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, options.length, fullWidth, size]);
+
+  useEffect(() => {
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setAnimate(true);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      measure();
+    });
+    ro.observe(track);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, options.length]);
+
+  const heightClass = size === 'sm' ? 'h-[30px]' : 'h-[36px]';
+  const paddingClass = size === 'sm' ? 'p-[2px]' : 'p-[3px]';
+  const pillInsetClass = size === 'sm' ? 'top-[2px] bottom-[2px]' : 'top-[3px] bottom-[3px]';
+  const btnSizeClass = size === 'sm' ? 'px-2.5 text-[12px]' : 'px-3 text-[13px]';
+
+  return (
+    <div
+      ref={trackRef}
+      role="tablist"
+      aria-label={ariaLabel}
+      className={`relative rounded-[8px] ${heightClass} ${paddingClass} ${
+        fullWidth
+          ? 'grid w-full'
+          : 'inline-flex items-center overflow-x-auto max-w-full no-scrollbar'
+      } ${className}`}
+      style={{
+        backgroundColor: 'var(--ui-tab-track)',
+        border: '1px solid var(--ui-border-strong)',
+        gridTemplateColumns: fullWidth
+          ? `repeat(${Math.max(1, options.length)}, minmax(0, 1fr))`
+          : undefined,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className={`absolute ${pillInsetClass} left-0 rounded-[6px] pointer-events-none`}
+        style={{
+          transform: `translateX(${indicator.left}px)`,
+          width: `${indicator.width}px`,
+          opacity: indicator.ready ? 1 : 0,
+          transition: animate
+            ? 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1)'
+            : 'none',
+          backgroundColor: 'var(--ui-tab-active)',
+          boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
+        }}
+      />
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            ref={(el) => {
+              if (el) btnRefs.current.set(opt.value, el);
+              else btnRefs.current.delete(opt.value);
+            }}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(opt.value)}
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 h-full rounded-[6px] whitespace-nowrap cursor-pointer transition-colors duration-200 ${btnSizeClass} ${
+              active
+                ? 'font-medium text-[var(--ui-fg)]'
+                : 'font-normal text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /* ---------- Custom Dahui-UI Select (Headless UI Listbox) ---------- */
 export interface SelectOption {

@@ -3,7 +3,7 @@ import { Download, Loader2, Send, Shield } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import type { AdminThemeConfig, EmailConfig, StoreThemeId } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
-import { SaveButton, Select, TableCard, ToggleSwitch } from '../components/AdminUI';
+import { SaveButton, SegmentedTabs, Select, TableCard, ToggleSwitch } from '../components/AdminUI';
 import { useAdminAuth } from '../components/AdminLayout';
 
 type SettingsTab = 'site' | 'theme' | 'email' | 'security' | 'backup';
@@ -401,40 +401,12 @@ export const SettingsPage: React.FC = () => {
 
       {/* Unified 36px 8px-radius Segmented Tab Bar */}
       <div>
-        <div
-          className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] overflow-x-auto max-w-full no-scrollbar"
-          style={{
-            backgroundColor: 'var(--ui-tab-track)',
-            border: '1px solid var(--ui-border-strong)',
-          }}
-        >
-          {SETTINGS_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all cursor-pointer ${
-                  active
-                    ? 'font-medium'
-                    : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
-                }`}
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--ui-tab-active)',
-                        color: 'var(--ui-fg)',
-                        boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
-                      }
-                    : undefined
-                }
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          ariaLabel="系统设置分类"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={SETTINGS_TABS.map((t) => ({ value: t.id, label: t.label }))}
+        />
       </div>
 
       {/* Tab 1: Site Basic Info */}
@@ -661,42 +633,14 @@ export const SettingsPage: React.FC = () => {
                   默认明暗模式
                 </span>
                 <div className="min-w-0">
-                  <div
-                    className="inline-flex items-center h-[36px] p-[3px] rounded-[8px] overflow-x-auto max-w-full no-scrollbar"
-                    style={{
-                      backgroundColor: 'var(--ui-tab-track)',
-                      border: '1px solid var(--ui-border-strong)',
-                    }}
-                  >
-                    {COLOR_MODE_OPTIONS.map((opt) => {
-                      const active = themeForm.default_color_mode === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() =>
-                            setThemeForm({ ...themeForm, default_color_mode: opt.value })
-                          }
-                          className={`inline-flex items-center h-full px-3 rounded-[6px] text-[13px] whitespace-nowrap transition-all cursor-pointer ${
-                            active
-                              ? 'font-medium'
-                              : 'text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)]'
-                          }`}
-                          style={
-                            active
-                              ? {
-                                  backgroundColor: 'var(--ui-tab-active)',
-                                  color: 'var(--ui-fg)',
-                                  boxShadow: '0 0 0 1px var(--ui-tab-active-border), var(--ui-shadow-xs)',
-                                }
-                              : undefined
-                          }
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <SegmentedTabs
+                    ariaLabel="选择默认明暗模式"
+                    value={themeForm.default_color_mode}
+                    onChange={(val) =>
+                      setThemeForm({ ...themeForm, default_color_mode: val })
+                    }
+                    options={COLOR_MODE_OPTIONS}
+                  />
                   <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
                     两套布局均完整支持暖羊皮纸浅色与深炭夜色深色。
                   </p>
