@@ -5,7 +5,6 @@ import type { Category } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmModal,
-  ConfirmTextButton,
   CopyMonoText,
   EmptyState,
   Modal,
@@ -301,34 +300,21 @@ export const CategoriesPage: React.FC = () => {
         subtitle="排序数字越小越靠前展示"
         width={540}
         footer={
-          <>
-            <div>
-              {editing && (
-                <ConfirmTextButton
-                  label="删除分类"
-                  confirmLabel="确认删除"
-                  title={`删除分类「${editing.name}」`}
-                  description="删除分类后不可恢复。若该分类下仍有商品，请先将商品迁移至其他分类后再删除。"
-                  onConfirm={() => handleDelete(editing.id)}
-                />
-              )}
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
-                style={{
-                  border: '1px solid var(--ui-border-strong)',
-                  backgroundColor: 'var(--ui-surface)',
-                  color: 'var(--ui-fg)',
-                }}
-              >
-                取消
-              </button>
-              <SaveButton dirty={isDirty} saving={saving} onClick={handleSave} />
-            </div>
-          </>
+          <div className="w-full flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+              style={{
+                border: '1px solid var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-surface)',
+                color: 'var(--ui-fg)',
+              }}
+            >
+              取消
+            </button>
+            <SaveButton dirty={isDirty} saving={saving} onClick={handleSave} />
+          </div>
         }
       >
         <div className="space-y-4">

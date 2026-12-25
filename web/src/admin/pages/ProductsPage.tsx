@@ -784,41 +784,28 @@ export const ProductsPage: React.FC = () => {
         onClose={() => setModalOpen(false)}
         title={editingProd ? `编辑商品 · ${editingProd.name}` : '新增商品'}
         subtitle="商品基础信息、详情说明与多规格 SKU 库存配置"
-        width={760}
+        width={880}
         footer={
-          <>
-            <div>
-              {editingProd && (
-                <ConfirmTextButton
-                  label="删除商品"
-                  confirmLabel="确认删除"
-                  title={`删除商品「${editingProd.name}」`}
-                  description="删除后该商品及其规格配置将从商城移除且无法恢复，请确认是否继续。"
-                  onConfirm={() => handleDeleteProduct(editingProd.id)}
-                />
-              )}
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
-                style={{
-                  border: '1px solid var(--ui-border-strong)',
-                  backgroundColor: 'var(--ui-surface)',
-                  color: 'var(--ui-fg)',
-                }}
-              >
-                关闭
-              </button>
-              <SaveButton
-                dirty={prodDirty}
-                saving={savingProd}
-                onClick={handleSaveProduct}
-                label={editingProd ? '保存商品信息' : '创建商品'}
-              />
-            </div>
-          </>
+          <div className="w-full flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+              style={{
+                border: '1px solid var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-surface)',
+                color: 'var(--ui-fg)',
+              }}
+            >
+              关闭
+            </button>
+            <SaveButton
+              dirty={prodDirty}
+              saving={savingProd}
+              onClick={handleSaveProduct}
+              label={editingProd ? '保存商品信息' : '创建商品'}
+            />
+          </div>
         }
       >
         <div className="space-y-6">
