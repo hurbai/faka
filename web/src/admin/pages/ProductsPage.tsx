@@ -587,7 +587,7 @@ export const ProductsPage: React.FC = () => {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[860px] text-left border-collapse">
+              <table className="w-full min-w-[900px] table-fixed text-left border-collapse">
                 <thead>
                   <tr
                     className="h-[38px] text-[11px] font-medium tracking-wider"
@@ -597,14 +597,14 @@ export const ProductsPage: React.FC = () => {
                       borderBottom: '1px solid var(--ui-border)',
                     }}
                   >
-                    <th className="px-4 font-medium w-[92px]">ID</th>
-                    <th className="px-4 font-medium">名称</th>
-                    <th className="px-4 font-medium w-[145px]">价格</th>
-                    <th className="px-4 font-medium w-[150px]">库存</th>
-                    <th className="px-4 font-medium w-[124px]">分类</th>
-                    <th className="px-4 font-medium w-[72px]">排序</th>
-                    <th className="px-4 font-medium w-[86px]">状态</th>
-                    <th className="px-4 font-medium text-right w-[144px]">操作</th>
+                    <th className="px-4 font-medium w-[7%]">ID</th>
+                    <th className="px-4 font-medium w-[28%]">名称</th>
+                    <th className="px-4 font-medium w-[15%]">价格</th>
+                    <th className="px-4 font-medium w-[14%]">库存</th>
+                    <th className="px-4 font-medium w-[12%]">分类</th>
+                    <th className="px-4 font-medium w-[7%]">排序</th>
+                    <th className="px-4 font-medium w-[7%]">状态</th>
+                    <th className="px-4 font-medium text-right w-[10%]">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>

@@ -190,7 +190,7 @@ export const CategoriesPage: React.FC = () => {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left border-collapse">
+            <table className="w-full min-w-[720px] table-fixed text-left border-collapse">
               <thead>
                 <tr
                   className="h-[38px] text-[11px] font-medium tracking-wider"
@@ -200,12 +200,12 @@ export const CategoriesPage: React.FC = () => {
                     borderBottom: '1px solid var(--ui-border)',
                   }}
                 >
-                  <th className="px-4 font-medium w-[110px]">ID</th>
-                  <th className="px-4 font-medium">名称</th>
-                  <th className="px-4 font-medium">SLUG</th>
-                  <th className="px-4 font-medium w-[90px]">排序</th>
-                  <th className="px-4 font-medium w-[110px]">状态</th>
-                  <th className="px-4 font-medium text-right w-[140px]">操作</th>
+                  <th className="px-4 font-medium w-[10%]">ID</th>
+                  <th className="px-4 font-medium w-[28%]">名称</th>
+                  <th className="px-4 font-medium w-[24%]">SLUG</th>
+                  <th className="px-4 font-medium w-[10%]">排序</th>
+                  <th className="px-4 font-medium w-[12%]">状态</th>
+                  <th className="px-4 font-medium text-right w-[16%]">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>

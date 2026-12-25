@@ -327,7 +327,7 @@ export const PaymentsPage: React.FC = () => {
       {/* Structured Payment Providers Table Card */}
       <TableCard>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left border-collapse">
+          <table className="w-full min-w-[780px] table-fixed text-left border-collapse">
             <thead>
               <tr
                 className="h-[38px] text-[11px] font-medium tracking-wider"
@@ -337,13 +337,13 @@ export const PaymentsPage: React.FC = () => {
                   borderBottom: '1px solid var(--ui-border)',
                 }}
               >
-                <th className="px-4 font-medium w-[100px]">ID</th>
-                <th className="px-4 font-medium">名称</th>
-                <th className="px-4 font-medium">类型</th>
-                <th className="px-4 font-medium w-[120px]">交互</th>
-                <th className="px-4 font-medium w-[150px]">安全凭证</th>
-                <th className="px-4 font-medium w-[96px]">状态</th>
-                <th className="px-4 font-medium text-right w-[90px]">操作</th>
+                <th className="px-4 font-medium w-[9%]">ID</th>
+                <th className="px-4 font-medium w-[22%]">名称</th>
+                <th className="px-4 font-medium w-[24%]">类型</th>
+                <th className="px-4 font-medium w-[12%]">交互</th>
+                <th className="px-4 font-medium w-[15%]">安全凭证</th>
+                <th className="px-4 font-medium w-[9%]">状态</th>
+                <th className="px-4 font-medium text-right w-[9%]">操作</th>
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
