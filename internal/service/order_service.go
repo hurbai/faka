@@ -68,6 +68,7 @@ type OrderService struct {
 	cipher     *security.Cipher
 	cfg        *config.Config
 	paymentSvc *PaymentService
+	emailSvc   *EmailService
 	notifier   events.Notifier
 }
 
@@ -83,6 +84,7 @@ func NewOrderService(
 		cipher:     cipher,
 		cfg:        cfg,
 		paymentSvc: paymentSvc,
+		emailSvc:   NewEmailService(repo, cipher),
 		notifier:   notifier,
 	}
 }
@@ -448,6 +450,11 @@ func (s *OrderService) fulfillAndNotify(ctx context.Context, orderNo, tradeNo st
 			BuyerEmail:  o.BuyerEmail,
 			DeliveredAt: deliveredAt,
 		})
+		if s.emailSvc != nil {
+			if cards, err := s.decryptOrderCards(ctx, o.OrderNo); err == nil && len(cards) > 0 {
+				s.emailSvc.SendOrderDeliveryAsync(o, cards)
+			}
+		}
 	}
 
 	if res.InsufficientStock || res.RemainingStock <= res.LowStockThreshold {

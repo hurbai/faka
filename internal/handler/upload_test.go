@@ -335,3 +335,106 @@ func TestEmptySKUNameCreateUpdateAndOrder(t *testing.T) {
 		t.Fatalf("MockPay on blank-name SKU failed: status=%d body=%s", payRec.Code, payRec.Body.String())
 	}
 }
+
+func TestAdminEmailConfigEncryptionAndPasswordPreservation(t *testing.T) {
+	_, repo, router, cookies, csrf := setupUploadTestEnv(t)
+
+	doAdminJSON := func(method, path string, body any) *httptest.ResponseRecorder {
+		var r *bytes.Reader
+		if body != nil {
+			b, _ := json.Marshal(body)
+			r = bytes.NewReader(b)
+		} else {
+			r = bytes.NewReader(nil)
+		}
+		req := httptest.NewRequest(method, path, r)
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		req.Header.Set(CSRFHeaderName, csrf)
+		for _, ck := range cookies {
+			req.AddCookie(ck)
+		}
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 1. Save SMTP config with secret password
+	secretPwd := "super-secret-smtp-auth-code-9988"
+	putRec := doAdminJSON(http.MethodPut, "/api/v1/admin/email", map[string]any{
+		"enabled":    true,
+		"host":       "smtp.example.com",
+		"port":       465,
+		"username":   "noreply@example.com",
+		"password":   secretPwd,
+		"from_email": "noreply@example.com",
+		"from_name":  "大灰发卡",
+		"tls_mode":   "ssl",
+	})
+	if putRec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/v1/admin/email failed: status=%d body=%s", putRec.Code, putRec.Body.String())
+	}
+
+	// 2. GET /api/v1/admin/email returns has_password=true and NEVER exposes plaintext password
+	getRec := doAdminJSON(http.MethodGet, "/api/v1/admin/email", nil)
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/admin/email failed: status=%d", getRec.Code)
+	}
+	if strings.Contains(getRec.Body.String(), secretPwd) {
+		t.Fatal("GET /api/v1/admin/email must NEVER return plaintext SMTP password")
+	}
+	var getResp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			Enabled     bool   `json:"enabled"`
+			Host        string `json:"host"`
+			Port        int    `json:"port"`
+			TLSMode     string `json:"tls_mode"`
+			HasPassword bool   `json:"has_password"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(getRec.Body.Bytes(), &getResp); err != nil || !getResp.Data.HasPassword || getResp.Data.Host != "smtp.example.com" {
+		t.Fatalf("unexpected GET /api/v1/admin/email response: %+v err=%v", getResp, err)
+	}
+
+	// 3. Raw SQLite site_settings stores ONLY AES-256-GCM ciphertext (never plaintext)
+	settings, err := repo.GetAllSettings(context.Background())
+	if err != nil {
+		t.Fatalf("GetAllSettings: %v", err)
+	}
+	storedCT := settings["smtp_password_ciphertext"]
+	if storedCT == "" || strings.Contains(storedCT, secretPwd) {
+		t.Fatalf("smtp_password_ciphertext must be non-empty encrypted ciphertext, got %q", storedCT)
+	}
+	if strings.Contains(settings["smtp_config_json"], secretPwd) {
+		t.Fatal("smtp_config_json must not contain plaintext password")
+	}
+
+	// 4. Updating with empty password preserves existing encrypted password
+	putRec2 := doAdminJSON(http.MethodPut, "/api/v1/admin/email", map[string]any{
+		"enabled":    true,
+		"host":       "smtp.example.com",
+		"port":       587,
+		"username":   "noreply@example.com",
+		"password":   "",
+		"from_email": "noreply@example.com",
+		"from_name":  "大灰发卡",
+		"tls_mode":   "starttls",
+	})
+	if putRec2.Code != http.StatusOK {
+		t.Fatalf("second PUT /api/v1/admin/email failed: status=%d body=%s", putRec2.Code, putRec2.Body.String())
+	}
+	settings2, _ := repo.GetAllSettings(context.Background())
+	if settings2["smtp_password_ciphertext"] != storedCT {
+		t.Fatal("updating SMTP config with empty password must preserve existing ciphertext")
+	}
+
+	// 5. POST /api/v1/admin/email/test rejects invalid email / CRLF injection
+	badTestRec := doAdminJSON(http.MethodPost, "/api/v1/admin/email/test", map[string]any{
+		"to": "evil@example.com\r\nBcc: attacker@evil.com",
+	})
+	if badTestRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid test email, got %d", badTestRec.Code)
+	}
+}

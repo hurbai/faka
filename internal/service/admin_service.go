@@ -50,12 +50,21 @@ var AvailableThemes = []ThemeOption{
 }
 
 type AdminService struct {
-	repo   *repository.Repository
-	cipher *security.Cipher
+	repo     *repository.Repository
+	cipher   *security.Cipher
+	emailSvc *EmailService
 }
 
 func NewAdminService(repo *repository.Repository, cipher *security.Cipher) *AdminService {
-	return &AdminService{repo: repo, cipher: cipher}
+	return &AdminService{
+		repo:     repo,
+		cipher:   cipher,
+		emailSvc: NewEmailService(repo, cipher),
+	}
+}
+
+func (s *AdminService) Email() *EmailService {
+	return s.emailSvc
 }
 
 func (s *AdminService) Login(ctx context.Context, username, password, ip string) (*repository.Admin, error) {

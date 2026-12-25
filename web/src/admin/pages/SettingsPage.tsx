@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Loader2, Send, Shield } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
-import type { AdminThemeConfig, StoreThemeId } from '../../types/api';
+import type { AdminThemeConfig, EmailConfig, StoreThemeId } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import { SaveButton, Select, TableCard, ToggleSwitch } from '../components/AdminUI';
 import { useAdminAuth } from '../components/AdminLayout';
 
-type SettingsTab = 'site' | 'theme' | 'security' | 'backup';
+type SettingsTab = 'site' | 'theme' | 'email' | 'security' | 'backup';
 
 interface SiteSettingsForm {
   site_name: string;
@@ -20,11 +20,29 @@ interface ThemeSettingsForm {
   allow_buyer_dark_toggle: boolean;
 }
 
+interface EmailSettingsForm {
+  enabled: boolean;
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+  from_email: string;
+  from_name: string;
+  tls_mode: 'ssl' | 'starttls' | 'none';
+}
+
 const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: 'site', label: '站点信息' },
   { id: 'theme', label: '前台主题' },
+  { id: 'email', label: '邮件发信' },
   { id: 'security', label: '安全密码' },
   { id: 'backup', label: '数据备份' },
+];
+
+const TLS_MODE_OPTIONS = [
+  { value: 'ssl', label: 'SSL / TLS（推荐 465）' },
+  { value: 'starttls', label: 'STARTTLS（587）' },
+  { value: 'none', label: '不加密（25）' },
 ];
 
 const THEME_OPTIONS: Array<{ value: StoreThemeId; label: string; description: string }> = [
@@ -57,6 +75,17 @@ const EMPTY_THEME: ThemeSettingsForm = {
   allow_buyer_dark_toggle: true,
 };
 
+const EMPTY_EMAIL: EmailSettingsForm = {
+  enabled: false,
+  host: '',
+  port: 465,
+  username: '',
+  password: '',
+  from_email: '',
+  from_name: '',
+  tls_mode: 'ssl',
+};
+
 export const SettingsPage: React.FC = () => {
   const { showToast } = useToast();
   const { refreshProfile } = useAdminAuth();
@@ -71,6 +100,13 @@ export const SettingsPage: React.FC = () => {
   const [initialThemeForm, setInitialThemeForm] = useState<ThemeSettingsForm>(EMPTY_THEME);
   const [savingTheme, setSavingTheme] = useState(false);
 
+  const [emailForm, setEmailForm] = useState<EmailSettingsForm>(EMPTY_EMAIL);
+  const [initialEmailForm, setInitialEmailForm] = useState<EmailSettingsForm>(EMPTY_EMAIL);
+  const [hasEmailPassword, setHasEmailPassword] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [testEmailTo, setTestEmailTo] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -80,9 +116,10 @@ export const SettingsPage: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const [res, themeRes] = await Promise.all([
+      const [res, themeRes, emailRes] = await Promise.all([
         apiRequest<Record<string, unknown>>('/api/v1/admin/settings'),
         apiRequest<AdminThemeConfig>('/api/v1/admin/theme'),
+        apiRequest<EmailConfig>('/api/v1/admin/email').catch(() => null),
       ]);
       const next: SiteSettingsForm = {
         site_name: typeof res?.site_name === 'string' ? res.site_name : '',
@@ -99,6 +136,25 @@ export const SettingsPage: React.FC = () => {
       };
       setThemeForm(nextTheme);
       setInitialThemeForm(nextTheme);
+
+      if (emailRes) {
+        const nextEmail: EmailSettingsForm = {
+          enabled: Boolean(emailRes.enabled),
+          host: emailRes.host || '',
+          port: emailRes.port || 465,
+          username: emailRes.username || '',
+          password: '',
+          from_email: emailRes.from_email || '',
+          from_name: emailRes.from_name || '',
+          tls_mode:
+            emailRes.tls_mode === 'starttls' || emailRes.tls_mode === 'none'
+              ? emailRes.tls_mode
+              : 'ssl',
+        };
+        setEmailForm(nextEmail);
+        setInitialEmailForm(nextEmail);
+        setHasEmailPassword(Boolean(emailRes.has_password));
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : '加载系统设置失败', 'error');
     }
@@ -116,6 +172,11 @@ export const SettingsPage: React.FC = () => {
   const themeDirty = useMemo(
     () => JSON.stringify(themeForm) !== JSON.stringify(initialThemeForm),
     [themeForm, initialThemeForm]
+  );
+
+  const emailDirty = useMemo(
+    () => JSON.stringify(emailForm) !== JSON.stringify(initialEmailForm),
+    [emailForm, initialEmailForm]
   );
 
   const selectedThemeMeta =
@@ -163,6 +224,69 @@ export const SettingsPage: React.FC = () => {
       showToast(err instanceof Error ? err.message : '保存主题配置失败', 'error');
     } finally {
       setSavingTheme(false);
+    }
+  };
+
+  const handleSaveEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (emailForm.enabled && !emailForm.host.trim()) {
+      showToast('启用邮件发卡前请先填写 SMTP 服务器地址', 'error');
+      return;
+    }
+    setSavingEmail(true);
+    try {
+      const payload = {
+        enabled: emailForm.enabled,
+        host: emailForm.host.trim(),
+        port: Math.max(1, Number(emailForm.port) || 465),
+        username: emailForm.username.trim(),
+        password: emailForm.password,
+        from_email: emailForm.from_email.trim(),
+        from_name: emailForm.from_name.trim(),
+        tls_mode: emailForm.tls_mode,
+      };
+      const updated = await apiRequest<EmailConfig>('/api/v1/admin/email', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      const resetForm: EmailSettingsForm = {
+        enabled: Boolean(updated?.enabled ?? payload.enabled),
+        host: updated?.host ?? payload.host,
+        port: updated?.port ?? payload.port,
+        username: updated?.username ?? payload.username,
+        password: '',
+        from_email: updated?.from_email ?? payload.from_email,
+        from_name: updated?.from_name ?? payload.from_name,
+        tls_mode: updated?.tls_mode ?? payload.tls_mode,
+      };
+      setEmailForm(resetForm);
+      setInitialEmailForm(resetForm);
+      setHasEmailPassword(Boolean(updated?.has_password ?? (hasEmailPassword || Boolean(payload.password))));
+      showToast('邮件发信配置已保存', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '保存邮件配置失败', 'error');
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    const to = testEmailTo.trim();
+    if (!to || !to.includes('@')) {
+      showToast('请输入有效的测试收件人邮箱', 'error');
+      return;
+    }
+    setSendingTestEmail(true);
+    try {
+      await apiRequest('/api/v1/admin/email/test', {
+        method: 'POST',
+        body: JSON.stringify({ to }),
+      });
+      showToast(`测试邮件已发送至 ${to}`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '发送测试邮件失败', 'error');
+    } finally {
+      setSendingTestEmail(false);
     }
   };
 
@@ -511,7 +635,279 @@ export const SettingsPage: React.FC = () => {
         </TableCard>
       )}
 
-      {/* Tab 3: Admin Password */}
+      {/* Tab 3: SMTP Email Delivery */}
+      {activeTab === 'email' && (
+        <TableCard>
+          <form onSubmit={handleSaveEmail}>
+            <div
+              className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-4"
+              style={{
+                backgroundColor: 'var(--ui-bg-subtle)',
+                borderBottom: '1px solid var(--ui-border)',
+              }}
+            >
+              <div className="min-w-0">
+                <h2 className="text-[14px] font-semibold" style={{ color: 'var(--ui-fg)' }}>
+                  SMTP 邮件发信配置
+                </h2>
+                <p className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  SMTP 授权码以 AES-256-GCM 加密托管，留空保存时自动保留已有密码。
+                </p>
+              </div>
+              <SaveButton
+                type="submit"
+                dirty={emailDirty}
+                saving={savingEmail}
+                label="保存配置"
+              />
+            </div>
+
+            <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <span className="text-[13px] font-medium sm:pt-0.5" style={{ color: 'var(--ui-fg)' }}>
+                  启用邮件发卡
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-3">
+                    <ToggleSwitch
+                      checked={emailForm.enabled}
+                      onChange={(v) => setEmailForm({ ...emailForm, enabled: v })}
+                      label="启用邮件发卡"
+                    />
+                    <span className="text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                      {emailForm.enabled ? '已启用' : '未启用'}
+                    </span>
+                  </div>
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    订单自动发货后，若买家填写了有效邮箱，自动将卡密发送至该邮箱。
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="smtp-host"
+                  className="text-[13px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  SMTP 服务器
+                </label>
+                <div className="min-w-0">
+                  <input
+                    id="smtp-host"
+                    type="text"
+                    value={emailForm.host}
+                    onChange={(e) => setEmailForm({ ...emailForm, host: e.target.value })}
+                    className="ui-input ui-mono w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    placeholder="smtp.qq.com / smtp.exmail.qq.com / smtp.gmail.com"
+                  />
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="smtp-port"
+                  className="text-[13px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  端口与加密
+                </label>
+                <div className="grid grid-cols-[120px_1fr] gap-2.5 min-w-0">
+                  <input
+                    id="smtp-port"
+                    type="number"
+                    min="1"
+                    max="65535"
+                    value={emailForm.port}
+                    onChange={(e) =>
+                      setEmailForm({ ...emailForm, port: Number(e.target.value) || 465 })
+                    }
+                    className="ui-input ui-mono ui-tabular w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                    placeholder="465"
+                  />
+                  <Select
+                    ariaLabel="选择加密方式"
+                    value={emailForm.tls_mode}
+                    onChange={(val) => {
+                      const mode = val as EmailSettingsForm['tls_mode'];
+                      const suggestedPort =
+                        mode === 'ssl' ? 465 : mode === 'starttls' ? 587 : 25;
+                      setEmailForm((prev) => ({
+                        ...prev,
+                        tls_mode: mode,
+                        port:
+                          prev.port === 465 || prev.port === 587 || prev.port === 25
+                            ? suggestedPort
+                            : prev.port,
+                      }));
+                    }}
+                    options={TLS_MODE_OPTIONS}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="smtp-username"
+                  className="text-[13px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  发信账号
+                </label>
+                <input
+                  id="smtp-username"
+                  type="text"
+                  autoComplete="off"
+                  value={emailForm.username}
+                  onChange={(e) => setEmailForm({ ...emailForm, username: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  placeholder="noreply@example.com"
+                />
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <div className="sm:pt-2">
+                  <label
+                    htmlFor="smtp-password"
+                    className="text-[13px] font-medium block"
+                    style={{ color: 'var(--ui-fg)' }}
+                  >
+                    授权码 / 密码
+                  </label>
+                  {hasEmailPassword && (
+                    <span
+                      className="inline-flex items-center gap-1 text-[11.5px] mt-1"
+                      style={{ color: 'var(--ui-success)' }}
+                    >
+                      <Shield className="w-3 h-3" />
+                      已加密保存
+                    </span>
+                  )}
+                </div>
+                <input
+                  id="smtp-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={emailForm.password}
+                  onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  placeholder={
+                    hasEmailPassword
+                      ? '已加密保存，留空则保持不变'
+                      : '输入 SMTP 授权码或密码'
+                  }
+                />
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="smtp-from-name"
+                  className="text-[13px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  发件人名称
+                </label>
+                <input
+                  id="smtp-from-name"
+                  type="text"
+                  value={emailForm.from_name}
+                  onChange={(e) => setEmailForm({ ...emailForm, from_name: e.target.value })}
+                  className="ui-input w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  placeholder="选填，留空默认使用站点名称"
+                />
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="smtp-from-email"
+                  className="text-[13px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  发件人邮箱
+                </label>
+                <input
+                  id="smtp-from-email"
+                  type="email"
+                  value={emailForm.from_email}
+                  onChange={(e) => setEmailForm({ ...emailForm, from_email: e.target.value })}
+                  className="ui-input ui-mono w-full h-[36px] !rounded-[8px] px-3 text-[13px]"
+                  placeholder="选填，留空默认与发信账号一致"
+                />
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="smtp-test-to"
+                  className="text-[13px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  发送测试邮件
+                </label>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                    <input
+                      id="smtp-test-to"
+                      type="email"
+                      value={testEmailTo}
+                      onChange={(e) => setTestEmailTo(e.target.value)}
+                      className="ui-input ui-mono flex-1 min-w-[200px] h-[36px] !rounded-[8px] px-3 text-[13px]"
+                      placeholder="输入接收测试邮件的邮箱"
+                    />
+                    <button
+                      type="button"
+                      disabled={sendingTestEmail}
+                      onClick={handleSendTestEmail}
+                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[8px] text-[13px] font-medium shrink-0 transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                      style={{
+                        border: '1px solid var(--ui-border-strong)',
+                        backgroundColor: 'var(--ui-surface)',
+                        color: 'var(--ui-fg)',
+                      }}
+                    >
+                      {sendingTestEmail ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      {sendingTestEmail ? '发送中…' : '发送测试'}
+                    </button>
+                  </div>
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    请先点击右上角「保存配置」，再发送测试邮件以验证 SMTP 连通性。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </form>
+        </TableCard>
+      )}
+
+      {/* Tab 4: Admin Password */}
       {activeTab === 'security' && (
         <TableCard>
           <form onSubmit={handleChangePassword}>

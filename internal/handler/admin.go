@@ -869,6 +869,45 @@ func (h *AdminHandler) UploadImage(c *gin.Context) {
 	ok(c, gin.H{"url": "/uploads/" + filename})
 }
 
+// ---------- Email (SMTP) ----------
+
+func (h *AdminHandler) GetEmailConfig(c *gin.Context) {
+	cfg, err := h.adminSvc.Email().GetAdminConfig(c.Request.Context())
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "加载邮件配置失败")
+		return
+	}
+	ok(c, cfg)
+}
+
+func (h *AdminHandler) UpdateEmailConfig(c *gin.Context) {
+	var input service.UpdateEmailConfigInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		fail(c, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	if err := h.adminSvc.Email().UpdateAdminConfig(c.Request.Context(), input, currentAdmin(c), c.ClientIP()); err != nil {
+		fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	ok(c, gin.H{"updated": true})
+}
+
+func (h *AdminHandler) SendTestEmail(c *gin.Context) {
+	var req struct {
+		To string `json:"to"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	if err := h.adminSvc.Email().SendTestEmail(c.Request.Context(), req.To, currentAdmin(c), c.ClientIP()); err != nil {
+		fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	ok(c, gin.H{"sent": true})
+}
+
 // ---------- Helpers ----------
 
 func parseIDParam(c *gin.Context, name string) (int64, error) {

@@ -107,6 +107,9 @@ func NewRouter(
 			admin.PUT("/settings", adm.UpdateSettings)
 			admin.GET("/backup", adm.DownloadBackup)
 			admin.POST("/uploads/image", adm.UploadImage)
+			admin.GET("/email", adm.GetEmailConfig)
+			admin.PUT("/email", adm.UpdateEmailConfig)
+			admin.POST("/email/test", adm.SendTestEmail)
 		}
 	}
 

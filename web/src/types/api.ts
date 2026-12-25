@@ -206,3 +206,14 @@ export interface PaginatedResult<T> {
   page: number;
   page_size: number;
 }
+
+export interface EmailConfig {
+  enabled: boolean;
+  host: string;
+  port: number;
+  username: string;
+  from_email: string;
+  from_name: string;
+  tls_mode: 'ssl' | 'starttls' | 'none';
+  has_password: boolean;
+}
