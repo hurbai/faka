@@ -71,14 +71,6 @@ export interface Product {
   skus: SKU[];
 }
 
-export interface CreateOrderRequest {
-  sku_id: number;
-  quantity: number;
-  buyer_email: string;
-  query_password: string;
-  pay_channel: string;
-}
-
 export interface CreateOrderResponse {
   order_no: string;
   delivery_token: string;

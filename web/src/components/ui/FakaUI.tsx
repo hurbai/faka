@@ -7,10 +7,6 @@ import {
   ListboxButton,
   ListboxOption,
   ListboxOptions,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
   Switch,
 } from '@headlessui/react';
 import {
@@ -22,7 +18,6 @@ import {
   ChevronDown,
   AlertTriangle,
   Info,
-  MoreVertical,
   Loader2,
 } from 'lucide-react';
 import { useToast } from './Toast';
@@ -119,69 +114,6 @@ export const TagChip: React.FC<{ label: string; className?: string }> = ({
     {label}
   </span>
 );
-
-/* ---------- Headless UI Row Action Menu (⋮) ---------- */
-export interface ActionMenuItem {
-  label: string;
-  icon?: React.ReactNode;
-  onClick: () => void;
-  danger?: boolean;
-  disabled?: boolean;
-}
-
-export interface ActionMenuProps {
-  items: ActionMenuItem[];
-  ariaLabel?: string;
-}
-
-export const ActionMenu: React.FC<ActionMenuProps> = ({
-  items,
-  ariaLabel = '更多操作',
-}) => {
-  const visibleItems = items.filter(Boolean);
-  if (visibleItems.length === 0) return null;
-
-  return (
-    <Menu as="div" className="relative inline-block text-left">
-      <MenuButton
-        aria-label={ariaLabel}
-        className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center transition-colors cursor-pointer text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg)] hover:bg-[var(--ui-surface-hover)] focus:outline-none"
-      >
-        <MoreVertical className="w-4 h-4" />
-      </MenuButton>
-
-      <MenuItems
-        anchor={{ to: 'bottom end', gap: 6, padding: 8 }}
-        className="z-[9990] min-w-[148px] rounded-[10px] p-1 whitespace-normal text-left focus:outline-none"
-        style={{
-          backgroundColor: 'var(--ui-surface)',
-          border: '1px solid var(--ui-border-strong)',
-          boxShadow: 'var(--ui-shadow-md)',
-        }}
-      >
-        {visibleItems.map((item) => (
-          <MenuItem key={item.label} disabled={item.disabled}>
-            {({ focus }) => (
-              <button
-                type="button"
-                disabled={item.disabled}
-                onClick={item.onClick}
-                className="w-full rounded-[7px] px-2.5 py-2 text-[13px] flex items-center gap-2 text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                style={{
-                  backgroundColor: focus ? 'var(--ui-surface-hover)' : 'transparent',
-                  color: item.danger ? 'var(--ui-danger)' : 'var(--ui-fg)',
-                }}
-              >
-                {item.icon && <span className="w-3.5 h-3.5 shrink-0 flex items-center justify-center opacity-80">{item.icon}</span>}
-                <span className="truncate">{item.label}</span>
-              </button>
-            )}
-          </MenuItem>
-        ))}
-      </MenuItems>
-    </Menu>
-  );
-};
 
 /* ---------- Smooth Sliding SegmentedTabs ---------- */
 export interface SegmentedTabOption<T extends string = string> {

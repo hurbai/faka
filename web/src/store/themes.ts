@@ -1,27 +1,5 @@
 import type { ColorMode, DefaultColorMode, StoreThemeId } from '../types/api';
 
-export interface StoreThemeDefinition {
-  id: StoreThemeId;
-  name: string;
-  subtitle: string;
-  layoutMode: 'grid' | 'compact-list';
-}
-
-export const STORE_THEMES: Record<StoreThemeId, StoreThemeDefinition> = {
-  'faka-warm': {
-    id: 'faka-warm',
-    name: '卡片网格',
-    subtitle: '三列暖羊皮纸商品卡片网格，支持深浅双色模式',
-    layoutMode: 'grid',
-  },
-  'faka-minimal': {
-    id: 'faka-minimal',
-    name: '极简列表',
-    subtitle: '单列清爽商品列表，点击直达详情选购，支持深浅双色模式',
-    layoutMode: 'compact-list',
-  },
-};
-
 const BUYER_MODE_STORAGE_KEY = 'faka_buyer_color_mode';
 
 export function normalizeThemeId(theme?: string | null): StoreThemeId {

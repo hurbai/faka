@@ -25,7 +25,6 @@
   --ui-fg-muted: #7C7A72;
   --ui-fg-faint: #A3A198;
   --ui-fg-on-primary: #FAF9F5;
-  --ui-fg-on-accent: #FFFFFF;
   --ui-disabled-bg: #959595;
   --ui-disabled-fg: #FFFFFF;
 
@@ -35,11 +34,8 @@
   --ui-ring: #F6E7DF;
 
   --ui-primary: #141413;
-  --ui-primary-hover: #2A2926;
   --ui-accent: #D97757;
-  --ui-accent-strong: #B55538;
   --ui-accent-wash: #F6E7DF;
-  --ui-accent-subtle: rgba(217, 119, 87, 0.13);
   --ui-accent-fg: #B55538;
 
   --ui-tone-oat: #ECE4D1;
@@ -47,10 +43,6 @@
   --ui-tone-sage: #DDE4D2;
   --ui-tone-heather: #E0DDE8;
   --ui-spot-clay: #D18160;
-
-  --ui-inverse: #1C1B18;
-  --ui-inverse-fg: #F4F2EC;
-  --ui-inverse-fg-muted: #B0AEA6;
 
   --ui-success: #529E66;
   --ui-olive: #528A5B;
@@ -63,15 +55,6 @@
   --ui-info: #35628F;
   --ui-info-subtle: rgba(53, 98, 143, 0.10);
 
-  --ui-radius-xs: 6px;
-  --ui-radius-sm: 10px;
-  --ui-radius-md: 12px;
-  --ui-radius-lg: 18px;
-  --ui-radius-xl: 20px;
-  --ui-radius-2xl: 24px;
-  --ui-radius-3xl: 32px;
-  --ui-radius-pill: 9999px;
-
   --ui-shadow-xs: 0 1px 2px rgba(26, 25, 21, 0.04);
   --ui-shadow-sm: 0 2px 8px rgba(26, 25, 21, 0.05), 0 1px 2px rgba(26, 25, 21, 0.02);
   --ui-shadow-md: 0 12px 32px rgba(26, 25, 21, 0.07), 0 2px 8px rgba(26, 25, 21, 0.03);
@@ -81,10 +64,6 @@
   --ui-font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "Georgia", serif;
   --ui-font-mono: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
 
-  --ui-control-h: 36px;
-  --ui-card-p: 24px;
-  --ui-row-h: 52px;
-  --ui-gap: 20px;
   --ui-text-base: 14px;
 }
 
@@ -124,7 +103,6 @@
   --ui-fg-muted: #8E8C84;
   --ui-fg-faint: #63615A;
   --ui-fg-on-primary: #1C1B18;
-  --ui-fg-on-accent: #FFFFFF;
   --ui-disabled-bg: #4A4944;
   --ui-disabled-fg: #9E9C94;
 
@@ -134,11 +112,8 @@
   --ui-ring: rgba(217, 119, 87, 0.24);
 
   --ui-primary: #F4F2EC;
-  --ui-primary-hover: #E3E0D6;
   --ui-accent: #D97757;
-  --ui-accent-strong: #E89578;
   --ui-accent-wash: rgba(217, 119, 87, 0.17);
-  --ui-accent-subtle: rgba(217, 119, 87, 0.15);
   --ui-accent-fg: #E89578;
 
   --ui-tone-oat: #2C2820;
@@ -146,10 +121,6 @@
   --ui-tone-sage: #232922;
   --ui-tone-heather: #27242E;
   --ui-spot-clay: #C97556;
-
-  --ui-inverse: #2B2A25;
-  --ui-inverse-fg: #F4F2EC;
-  --ui-inverse-fg-muted: #B0AEA6;
 
   --ui-success: #62B876;
   --ui-olive: #68A872;

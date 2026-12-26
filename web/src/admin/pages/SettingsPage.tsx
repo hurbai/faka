@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Loader2, Send, Shield } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
-import type { AdminThemeConfig, EmailConfig, StoreThemeId } from '../../types/api';
+import type { AdminThemeConfig, EmailConfig } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import { SaveButton, SegmentedTabs, Select, TableCard, ToggleSwitch } from '../components/AdminUI';
 import { useAdminAuth } from '../components/AdminLayout';
