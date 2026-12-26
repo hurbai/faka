@@ -6,7 +6,7 @@ services:
     container_name: faka
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "${FAKA_HOST_PORT:-18080}:8080"
     environment:
       FAKA_ENV: production
       FAKA_ADDR: ":8080"

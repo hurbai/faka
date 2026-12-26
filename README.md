@@ -107,7 +107,7 @@ mkdir -p /www/wwwroot/faka/data \
   && chown -R 10001:10001 /www/wwwroot/faka/data \
   && chmod 700 /www/wwwroot/faka/data
 
-# 生成 .env（首次无域名时可将 FAKA_BASE_URL 临时设为 http://公网IP:8080，绑定域名后再改为 https://你的域名）
+# 生成 .env（首次无域名时可将 FAKA_BASE_URL 临时设为 http://公网IP:18080，绑定域名后再改为 https://你的域名）
 printf "FAKA_CARD_KEY=%s\nFAKA_BASE_URL=https://shop.yourdomain.com\nFAKA_ENABLE_MOCK_PAY=false\nFAKA_COOKIE_SECURE=auto\n" \
   "$(openssl rand -hex 32)" > /www/wwwroot/faka/.env \
   && chmod 600 /www/wwwroot/faka/.env
@@ -116,7 +116,7 @@ printf "FAKA_CARD_KEY=%s\nFAKA_BASE_URL=https://shop.yourdomain.com\nFAKA_ENABLE
 docker compose up -d --build
 ```
 
-随后在 1Panel **网站 -> 创建网站 -> 反向代理**，将域名反代至 `http://127.0.0.1:8080`，并申请 Let's Encrypt HTTPS 证书。
+随后在 1Panel **网站 -> 创建网站 -> 反向代理**，将域名反代至 `http://127.0.0.1:18080`，并申请 Let's Encrypt HTTPS 证书（如需自定义宿主机端口，可在 `.env` 中设置 `FAKA_HOST_PORT`）。
 > **安全提醒**：切勿将 `/www/wwwroot/faka` 配置为静态网站根目录，避免公网访问到 `.env` 或 `data/`。
 
 #### 2. 日常更新 / 重新部署（保留现有数据）
