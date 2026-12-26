@@ -187,6 +187,10 @@ export const OrderPage: React.FC = () => {
     (cryptoNetwork === 'BINANCE_PAY' ? cryptoAddress : '');
   const binanceQrImage = order?.binance_qr_image || payMeta?.binance_qr_image || '';
 
+  const rawQrCode = order?.qr_code || payMeta?.qr_code || '';
+  const candidatePayUrl = (order?.pay_url || payMeta?.pay_url || '').trim();
+  const safePayUrl = /^https?:\/\//i.test(candidatePayUrl) ? candidatePayUrl : '';
+
   const effectivePayMode =
     payMeta?.pay_mode ||
     (order?.pay_channel === 'binance_c2c' || cryptoNetwork === 'BINANCE_PAY'
@@ -195,12 +199,18 @@ export const OrderPage: React.FC = () => {
       ? 'crypto'
       : order?.pay_channel === 'mock'
       ? 'mock'
+      : rawQrCode && !safePayUrl
+      ? 'qrcode'
+      : safePayUrl
+      ? 'redirect'
+      : rawQrCode
+      ? 'qrcode'
       : undefined);
 
-  // Generate QR code data URL for qrcode mode (payMeta.qr_code) or crypto mode (cryptoAddress)
+  // Generate QR code data URL for qrcode mode (rawQrCode) or crypto mode (cryptoAddress)
   useEffect(() => {
     const rawQr =
-      effectivePayMode === 'crypto' ? cryptoAddress : payMeta?.qr_code;
+      effectivePayMode === 'crypto' ? cryptoAddress : rawQrCode;
     if (!rawQr) {
       setQrDataUrl('');
       return;
@@ -223,7 +233,7 @@ export const OrderPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [effectivePayMode, cryptoAddress, payMeta?.qr_code]);
+  }, [effectivePayMode, cryptoAddress, rawQrCode]);
 
   const handleCopyField = async (key: string, value: string, label: string) => {
     if (!value) return;
@@ -556,7 +566,7 @@ export const OrderPage: React.FC = () => {
                 </div>
               )}
 
-              {effectivePayMode === 'redirect' && payMeta?.pay_url && (
+              {effectivePayMode === 'redirect' && safePayUrl && (
                 <div
                   className="rounded-[18px] p-5 sm:p-6 text-center space-y-4"
                   style={{
@@ -572,7 +582,7 @@ export const OrderPage: React.FC = () => {
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                     <a
-                      href={payMeta.pay_url}
+                      href={safePayUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 h-11 px-6 rounded-[10px] text-[14px] font-medium"
@@ -965,7 +975,7 @@ export const OrderPage: React.FC = () => {
               )}
 
               {!(effectivePayMode === 'qrcode' && qrDataUrl) &&
-                !(effectivePayMode === 'redirect' && payMeta?.pay_url) &&
+                !(effectivePayMode === 'redirect' && safePayUrl) &&
                 !(effectivePayMode === 'crypto' && cryptoAmount && cryptoAddress) &&
                 !(effectivePayMode === 'binance' && cryptoAmount) &&
                 effectivePayMode !== 'mock' && (

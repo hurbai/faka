@@ -825,3 +825,170 @@ func TestIntegration_MockPayDisabled(t *testing.T) {
 		t.Fatalf("expected 403 or 404 when FAKA_ENABLE_MOCK_PAY=false, got %d (%s)", w.Code, w.Body.String())
 	}
 }
+
+// 8. Audit regression suite: duplicate trade_no replay block, concurrent crypto allocation,
+// session revocation on password change, disabled category enforcement, and failed manual deliver safety
+func TestIntegration_SecurityAndLogicAuditRegressions(t *testing.T) {
+	env := setupTestEnv(t, true)
+	ctx := context.Background()
+
+	// (a) Duplicate trade_no across different orders on same provider must be rejected
+	skuID := env.createSKUWithCards("Replay Test SKU", 1000, []string{"R-CARD-1", "R-CARD-2", "R-CARD-3"})
+	ordA := env.createDirectOrder(skuID, 1000, 1, "usdt_trc20", "usdt", "a@example.com", "pass1234")
+	ordB := env.createDirectOrder(skuID, 1000, 1, "usdt_trc20", "usdt", "b@example.com", "pass1234")
+
+	if _, err := env.repo.FulfillOrderAtomic(ctx, ordA, "TX-UNIQUE-001", 1000, false); err != nil {
+		t.Fatalf("FulfillOrderAtomic ordA failed: %v", err)
+	}
+	if _, err := env.repo.FulfillOrderAtomic(ctx, ordB, "TX-UNIQUE-001", 1000, false); err == nil {
+		t.Fatal("expected duplicate trade_no replay on ordB to be rejected")
+	}
+	ordBAfter, _ := env.repo.GetOrderByNo(ctx, ordB)
+	if ordBAfter.Status != "pending" {
+		t.Fatalf("expected ordB to remain pending after duplicate trade_no rejection, got %s", ordBAfter.Status)
+	}
+
+	// (b) Failed AdminManualDeliver on 0-stock SKU must NOT flip pending order into paid
+	emptySKUID := env.createSKUWithCards("Empty SKU", 2000, nil)
+	ordEmpty := env.createDirectOrder(emptySKUID, 2000, 1, "mock", "mock", "empty@example.com", "pass1234")
+	if _, err := env.orderSvc.AdminManualDeliver(ctx, ordEmpty, "admin", "127.0.0.1"); err == nil {
+		t.Fatal("expected AdminManualDeliver on 0-stock SKU to fail")
+	}
+	ordEmptyAfter, _ := env.repo.GetOrderByNo(ctx, ordEmpty)
+	if ordEmptyAfter.Status != "pending" {
+		t.Fatalf("failed manual deliver must not mutate pending order to paid, got %s", ordEmptyAfter.Status)
+	}
+
+	// (c) Concurrent USDT order creation must allocate strictly unique 4-decimal amounts
+	if err := env.paymentSvc.UpdateAdminPayment(ctx, "usdt", service.UpdatePaymentConfigInput{
+		DisplayName: "USDT",
+		Enabled:     true,
+		Config: map[string]any{
+			"enable_trc20":  true,
+			"trc20_address": "TConcurrentTestAddress123456789",
+			"cny_rate":      "7.25",
+		},
+	}, "admin", "127.0.0.1"); err != nil {
+		t.Fatalf("UpdateAdminPayment usdt: %v", err)
+	}
+	cryptoSKUID := env.createSKUWithCards("Crypto Conc SKU", 1500, []string{"C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"})
+
+	const concOrders = 8
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	amounts := make(map[string]string)
+	for i := 0; i < concOrders; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			res, err := env.orderSvc.CreateOrder(ctx, service.CreateOrderInput{
+				SKUID:         cryptoSKUID,
+				Quantity:      1,
+				BuyerEmail:    fmt.Sprintf("conc%d@example.com", idx),
+				QueryPassword: "pass1234",
+				PayChannel:    "usdt_trc20",
+			}, fmt.Sprintf("10.9.0.%d", idx+1))
+			if err != nil {
+				t.Errorf("concurrent CreateOrder #%d failed: %v", idx, err)
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if prev, dup := amounts[res.CryptoAmount]; dup {
+				t.Errorf("duplicate crypto_amount %s allocated to both %s and %s", res.CryptoAmount, prev, res.OrderNo)
+			}
+			amounts[res.CryptoAmount] = res.OrderNo
+		}(i)
+	}
+	wg.Wait()
+	if len(amounts) != concOrders {
+		t.Fatalf("expected %d unique crypto amounts, got %d", concOrders, len(amounts))
+	}
+
+	// (d) Disabled category must block checkout even if product & SKU remain active
+	cats, _ := env.repo.ListCategories(ctx, false)
+	targetCat := cats[0]
+	targetCat.IsActive = false
+	if err := env.repo.UpdateCategory(ctx, &targetCat); err != nil {
+		t.Fatalf("disable category: %v", err)
+	}
+	if _, err := env.orderSvc.CreateOrder(ctx, service.CreateOrderInput{
+		SKUID:         skuID, // belongs to products[0] under cats[0]
+		Quantity:      1,
+		BuyerEmail:    "blocked@example.com",
+		QueryPassword: "pass1234",
+		PayChannel:    "mock",
+	}, "10.9.1.1"); err == nil {
+		t.Fatal("expected CreateOrder on SKU in disabled category to fail")
+	}
+	targetCat.IsActive = true
+	_ = env.repo.UpdateCategory(ctx, &targetCat)
+
+	// (e) Admin password change revokes old session cookies while rotating current browser cookie,
+	// and ListAuditLogs("login") returns login_success entries
+	wLogin1 := env.doJSON(http.MethodPost, "/api/v1/admin/login", map[string]string{
+		"username": "admin",
+		"password": "admin123",
+	}, "10.9.2.1")
+	if wLogin1.Code != http.StatusOK {
+		t.Fatalf("login 1 failed: %d", wLogin1.Code)
+	}
+	oldCookies := wLogin1.Result().Cookies()
+
+	wLogin2 := env.doJSON(http.MethodPost, "/api/v1/admin/login", map[string]string{
+		"username": "admin",
+		"password": "admin123",
+	}, "10.9.2.2")
+	curCookies := wLogin2.Result().Cookies()
+	var curCSRF string
+	for _, ck := range curCookies {
+		if ck.Name == handler.CSRFCookieName {
+			curCSRF = ck.Value
+		}
+	}
+
+	pwdBody, _ := json.Marshal(map[string]string{
+		"old_password": "admin123",
+		"new_password": "NewSecurePassword2026!",
+	})
+	pwdReq := httptest.NewRequest(http.MethodPost, "/api/v1/admin/password", bytes.NewReader(pwdBody))
+	pwdReq.Header.Set("Content-Type", "application/json")
+	pwdReq.Header.Set(handler.CSRFHeaderName, curCSRF)
+	for _, ck := range curCookies {
+		pwdReq.AddCookie(ck)
+	}
+	pwdRec := httptest.NewRecorder()
+	env.router.ServeHTTP(pwdRec, pwdReq)
+	if pwdRec.Code != http.StatusOK {
+		t.Fatalf("password change failed: %d %s", pwdRec.Code, pwdRec.Body.String())
+	}
+	rotatedCookies := pwdRec.Result().Cookies()
+
+	// Old session from Browser 1 must now receive 401 Unauthorized
+	meOldReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/me", nil)
+	for _, ck := range oldCookies {
+		meOldReq.AddCookie(ck)
+	}
+	meOldRec := httptest.NewRecorder()
+	env.router.ServeHTTP(meOldRec, meOldReq)
+	if meOldRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected revoked old admin session to get 401 after password change, got %d", meOldRec.Code)
+	}
+
+	// Rotated session from Browser 2 must remain authenticated (200 OK)
+	meNewReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/me", nil)
+	for _, ck := range rotatedCookies {
+		meNewReq.AddCookie(ck)
+	}
+	meNewRec := httptest.NewRecorder()
+	env.router.ServeHTTP(meNewRec, meNewReq)
+	if meNewRec.Code != http.StatusOK {
+		t.Fatalf("expected rotated admin session to stay 200 OK, got %d (%s)", meNewRec.Code, meNewRec.Body.String())
+	}
+
+	// Audit log filter action="login" must match login_success / login_failed entries
+	loginLogs, loginTotal, err := env.repo.ListAuditLogs(ctx, "login", 1, 20)
+	if err != nil || loginTotal < 2 || len(loginLogs) < 2 {
+		t.Fatalf("expected >= 2 audit logs for action='login', got total=%d err=%v", loginTotal, err)
+	}
+}

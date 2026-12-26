@@ -115,16 +115,23 @@ export const AdminLayout: React.FC = () => {
   useEffect(() => {
     const root = document.documentElement;
     const prevPreset = root.getAttribute('data-ui-preset');
+    const prevTheme = root.getAttribute('data-theme');
+    const nextMode = isDark ? 'dark' : 'light';
     root.removeAttribute('data-ui-preset');
+    root.setAttribute('data-theme', nextMode);
+    root.style.colorScheme = nextMode;
     root.classList.toggle('dark', isDark);
     try {
-      localStorage.setItem('faka_admin_theme', isDark ? 'dark' : 'light');
+      localStorage.setItem('faka_admin_theme', nextMode);
     } catch {
       // ignore storage errors
     }
     return () => {
       if (prevPreset) {
         root.setAttribute('data-ui-preset', prevPreset);
+      }
+      if (prevTheme) {
+        root.setAttribute('data-theme', prevTheme);
       }
     };
   }, [isDark]);

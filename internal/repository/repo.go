@@ -15,6 +15,7 @@ var (
 	ErrAmountMismatch    = errors.New("paid amount does not match order total")
 	ErrOrderNotPayable   = errors.New("order is not in a payable state")
 	ErrInsufficientStock = errors.New("insufficient available card stock")
+	ErrDuplicateTradeNo  = errors.New("payment trade_no already used by another order")
 )
 
 type Repository struct {
@@ -343,18 +344,19 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 func (r *Repository) GetSKUWithProduct(ctx context.Context, skuID int64) (*SKU, *Product, error) {
 	var s SKU
 	var p Product
-	var sActive, pActive int
+	var sActive, pActive, cActive int
 	err := r.db.QueryRowContext(ctx, `
 		SELECT s.id, s.product_id, s.name, s.price_fen, s.original_price_fen, s.max_per_order,
 		       s.low_stock_threshold, s.sort_order, s.is_active,
 		       (SELECT COUNT(1) FROM card_keys ck WHERE ck.sku_id = s.id AND ck.status = 'available') AS stock,
-		       p.id, p.category_id, p.name, p.slug, p.is_active
+		       p.id, p.category_id, p.name, p.slug, p.is_active, c.is_active
 		FROM skus s
 		JOIN products p ON p.id = s.product_id
+		JOIN categories c ON c.id = p.category_id
 		WHERE s.id = ?`, skuID,
 	).Scan(&s.ID, &s.ProductID, &s.Name, &s.PriceFen, &s.OriginalPriceFen, &s.MaxPerOrder,
 		&s.LowStockThreshold, &s.SortOrder, &sActive, &s.Stock,
-		&p.ID, &p.CategoryID, &p.Name, &p.Slug, &pActive)
+		&p.ID, &p.CategoryID, &p.Name, &p.Slug, &pActive, &cActive)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, ErrNotFound
 	}
@@ -363,6 +365,7 @@ func (r *Repository) GetSKUWithProduct(ctx context.Context, skuID int64) (*SKU, 
 	}
 	s.IsActive = sActive == 1
 	p.IsActive = pActive == 1
+	p.CategoryActive = cActive == 1
 	return &s, &p, nil
 }
 
@@ -851,6 +854,119 @@ func (r *Repository) ListPendingCryptoOrders(ctx context.Context) ([]Order, erro
 	return list, rows.Err()
 }
 
+// ListUsedTradeNos returns a set of non-empty trade_no values already bound to orders on payProvider.
+func (r *Repository) ListUsedTradeNos(ctx context.Context, payProvider string) (map[string]bool, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT trade_no FROM orders WHERE pay_provider = ? AND trade_no != ''`, payProvider,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	used := make(map[string]bool)
+	for rows.Next() {
+		var tn string
+		if err := rows.Scan(&tn); err != nil {
+			return nil, err
+		}
+		if trimmed := strings.TrimSpace(tn); trimmed != "" {
+			used[trimmed] = true
+		}
+	}
+	return used, rows.Err()
+}
+
+// CreateCryptoOrderAtomic atomically allocates the smallest unused 4-decimal USDT amount
+// for o.PayChannel and inserts the pending order inside a single BEGIN IMMEDIATE transaction
+// so concurrent checkouts can never receive the same crypto_amount.
+func (r *Repository) CreateCryptoOrderAtomic(ctx context.Context, o *Order, baseMicroUSDT int64) error {
+	if baseMicroUSDT <= 0 {
+		baseMicroUSDT = 1
+	}
+	conn, err := r.db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire db conn: %w", err)
+	}
+	defer conn.Close()
+
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return fmt.Errorf("begin immediate: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+		}
+	}()
+
+	rows, err := conn.QueryContext(ctx, `
+		SELECT crypto_amount FROM orders
+		WHERE status = 'pending'
+		  AND pay_channel = ?
+		  AND crypto_amount != ''
+		  AND expires_at >= ?`, o.PayChannel, time.Now())
+	if err != nil {
+		return err
+	}
+	used := make(map[int64]struct{})
+	for rows.Next() {
+		var amt string
+		if err := rows.Scan(&amt); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if v, ok := parseMicroUSDT(amt); ok {
+			used[v] = struct{}{}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	_ = rows.Close()
+
+	allocated := ""
+	for offset := int64(0); offset < 10000; offset++ {
+		candidate := baseMicroUSDT + offset
+		if _, exists := used[candidate]; !exists {
+			allocated = fmt.Sprintf("%d.%04d", candidate/10000, candidate%10000)
+			break
+		}
+	}
+	if allocated == "" {
+		return errors.New("当前并发加密货币订单过多，请稍后重试")
+	}
+	o.CryptoAmount = allocated
+
+	res, err := conn.ExecContext(ctx, `
+		INSERT INTO orders (
+			order_no, product_id, sku_id, product_name, sku_name,
+			quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
+			buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
+			trade_no, pay_url, qr_code,
+			crypto_amount, crypto_currency, crypto_network, crypto_address,
+			status, client_ip, expires_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		o.OrderNo, o.ProductID, o.SKUID, o.ProductName, o.SKUName,
+		o.Quantity, o.UnitPriceFen, o.FeeAmountFen, o.TotalAmountFen,
+		o.BuyerEmail, o.QueryPwdHash, o.QueryPwdCiphertext, o.PayChannel, o.PayProvider,
+		o.TradeNo, o.PayURL, o.QRCode,
+		o.CryptoAmount, o.CryptoCurrency, o.CryptoNetwork, o.CryptoAddress,
+		o.Status, o.ClientIP, o.ExpiresAt,
+	)
+	if err != nil {
+		return err
+	}
+	o.ID, _ = res.LastInsertId()
+
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	committed = true
+	return nil
+}
+
 // AllocateUniqueCryptoAmount picks the smallest unused 4-decimal USDT amount (in microUSDT = 1/10000 USDT)
 // starting from baseMicroUSDT among currently pending orders on the given payChannel.
 func (r *Repository) AllocateUniqueCryptoAmount(ctx context.Context, payChannel string, baseMicroUSDT int64) (string, error) {
@@ -967,12 +1083,31 @@ func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo st
 		return nil, fmt.Errorf("%w: expected %d fen, got %d fen", ErrAmountMismatch, order.TotalAmountFen, paidAmountFen)
 	}
 
-	if order.Status != "pending" && order.Status != "paid" && !(order.Status == "expired" && !skipAmountCheck) {
-		// Note: allow late payment callback on an expired order to still fulfill so buyer never loses money
-		if order.Status != "expired" {
+	tradeNo = strings.TrimSpace(tradeNo)
+	if tradeNo != "" {
+		var dupExists int
+		err := conn.QueryRowContext(ctx,
+			`SELECT 1 FROM orders WHERE pay_provider = ? AND trade_no = ? AND order_no != ? LIMIT 1`,
+			order.PayProvider, tradeNo, orderNo,
+		).Scan(&dupExists)
+		if err == nil && dupExists == 1 {
+			return nil, fmt.Errorf("%w: provider=%s trade_no=%s", ErrDuplicateTradeNo, order.PayProvider, tradeNo)
+		}
+	}
+
+	if skipAmountCheck {
+		// Admin manual deliver is only valid on pending or paid orders
+		if order.Status != "pending" && order.Status != "paid" {
+			return nil, fmt.Errorf("%w: status=%s", ErrOrderNotPayable, order.Status)
+		}
+	} else {
+		// Real payment callback: allow pending, paid, or late payment on expired order
+		if order.Status != "pending" && order.Status != "paid" && order.Status != "expired" {
 			return nil, fmt.Errorf("%w: status=%s", ErrOrderNotPayable, order.Status)
 		}
 	}
+
+	wasAlreadyPaid := order.Status == "paid"
 
 	// Fetch low_stock_threshold for this SKU
 	var threshold int
@@ -999,7 +1134,11 @@ func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo st
 
 	now := time.Now()
 	if len(cardIDs) < order.Quantity {
-		// Mark order as paid (awaiting manual restock + admin deliver) without partial delivery
+		if skipAmountCheck {
+			// Manual admin delivery must NOT mutate a pending order into 'paid' when out of stock
+			return nil, ErrInsufficientStock
+		}
+		// Real payment received while out of stock: record status = 'paid' awaiting restock without partial delivery
 		if _, err := conn.ExecContext(ctx, `
 			UPDATE orders
 			SET status = 'paid',
@@ -1024,6 +1163,7 @@ func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo st
 		}
 		return &FulfillResult{
 			Order:             order,
+			AlreadyPaid:       wasAlreadyPaid,
 			InsufficientStock: true,
 			RemainingStock:    len(cardIDs),
 			LowStockThreshold: threshold,
@@ -1086,6 +1226,7 @@ func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo st
 
 	return &FulfillResult{
 		Order:             order,
+		AlreadyPaid:       wasAlreadyPaid,
 		RemainingStock:    remaining,
 		LowStockThreshold: threshold,
 	}, nil
@@ -1159,7 +1300,9 @@ func (r *Repository) InsertAuditLog(ctx context.Context, actor, action, target, 
 func (r *Repository) ListAuditLogs(ctx context.Context, action string, page, pageSize int) ([]AuditLog, int, error) {
 	whereClause := ""
 	var args []any
-	if action != "" {
+	if action == "login" {
+		whereClause = " WHERE action IN ('login_success', 'login_failed', 'login')"
+	} else if action != "" {
 		whereClause = " WHERE action = ?"
 		args = append(args, action)
 	}

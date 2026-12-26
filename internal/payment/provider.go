@@ -83,7 +83,7 @@ func YuanToFen(s string) (int64, error) {
 		yuanPart = "0"
 	}
 	yuan, err := strconv.ParseInt(yuanPart, 10, 64)
-	if err != nil || yuan < 0 {
+	if err != nil || yuan < 0 || yuan > 1_000_000_000 {
 		return 0, fmt.Errorf("invalid yuan part: %q", s)
 	}
 

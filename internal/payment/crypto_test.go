@@ -212,4 +212,19 @@ func TestBinancePaySigningAndTransactionMatching(t *testing.T) {
 	if err3 != nil || paid3 {
 		t.Fatalf("Binance underpayment got (%v, %v), want (false, nil)", paid3, err3)
 	}
+
+	// 4. Note written for ORDER_NOTE (amount 2.1000) must NOT match a different order expecting 2.1000
+	paidCross, _, errCross := QueryBinancePayTransactions(context.Background(), srv.URL, "my-binance-key", secret, "FK20261225ORDER_OTHER", "2.1000", now)
+	if errCross != nil || paidCross {
+		t.Fatalf("Binance transfer noted for another order must not cross-match by amount: got (%v, %v)", paidCross, errCross)
+	}
+
+	// 5. Excluded already-consumed txID must be skipped
+	paidExcluded, _, errExcluded := QueryBinancePayTransactions(
+		context.Background(), srv.URL, "my-binance-key", secret, "FK20261225ORDER_EXACT", "2.0703", now,
+		map[string]bool{"bp_exact_match": true},
+	)
+	if errExcluded != nil || paidExcluded {
+		t.Fatalf("Excluded Binance txID should be skipped, got (%v, %v)", paidExcluded, errExcluded)
+	}
 }

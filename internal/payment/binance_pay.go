@@ -10,9 +10,29 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
+
+var noteOrderNoRe = regexp.MustCompile(`(?i)\bFK\d{8}[A-Z0-9_-]{4,}\b`)
+
+func extractUniqueNoteOrderNos(note string) []string {
+	matches := noteOrderNoRe.FindAllString(note, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(matches))
+	seen := make(map[string]struct{}, len(matches))
+	for _, m := range matches {
+		upper := strings.ToUpper(m)
+		if _, ok := seen[upper]; !ok {
+			seen[upper] = struct{}{}
+			out = append(out, m)
+		}
+	}
+	return out
+}
 
 type BinancePayConfig struct {
 	BinanceUID string `json:"binance_uid"`
@@ -37,6 +57,7 @@ func QueryBinancePayTransactions(
 	ctx context.Context,
 	apiBaseURL, apiKey, apiSecret, orderNo, expectedAmount string,
 	createdAfter time.Time,
+	excludeTxIDs ...map[string]bool,
 ) (bool, string, error) {
 	apiBaseURL = strings.TrimRight(strings.TrimSpace(apiBaseURL), "/")
 	if apiBaseURL == "" {
@@ -99,8 +120,16 @@ func QueryBinancePayTransactions(
 		return false, "", fmt.Errorf("binance pay api error: code=%s msg=%s", parsed.Code, parsed.Message)
 	}
 
+	var excluded map[string]bool
+	if len(excludeTxIDs) > 0 {
+		excluded = excludeTxIDs[0]
+	}
 	minMS := createdAfter.UnixMilli()
 	for _, tx := range parsed.Data {
+		txID := strings.TrimSpace(tx.TransactionID)
+		if txID == "" || (excluded != nil && excluded[txID]) {
+			continue
+		}
 		if tx.TransactionTime < minMS {
 			continue
 		}
@@ -117,13 +146,19 @@ func QueryBinancePayTransactions(
 			continue
 		}
 
-		// Match 1: buyer wrote orderNo in transfer note AND amount >= expected
-		if orderNo != "" && strings.Contains(tx.Note, orderNo) && txMicro >= expectedMicro {
-			return true, tx.TransactionID, nil
+		// If transfer note contains explicit FK order number(s), strictly bind this transfer
+		// to that single order only (blocks multi-order note stuffing & cross-order amount replay).
+		noteOrders := extractUniqueNoteOrderNos(tx.Note)
+		if len(noteOrders) > 0 {
+			if len(noteOrders) == 1 && orderNo != "" && strings.EqualFold(noteOrders[0], orderNo) && txMicro >= expectedMicro {
+				return true, txID, nil
+			}
+			continue
 		}
-		// Match 2: exact unique microUSDT amount match
+
+		// Otherwise (no FK order number in note): require exact unique microUSDT amount match
 		if txMicro == expectedMicro {
-			return true, tx.TransactionID, nil
+			return true, txID, nil
 		}
 	}
 	return false, "", nil

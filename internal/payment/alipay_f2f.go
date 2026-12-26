@@ -184,8 +184,8 @@ func (p *AlipayF2FProvider) VerifyNotifyParams(params map[string]string) (*Notif
 	}
 
 	tradeStatus := params["trade_status"]
-	if tradeStatus != "TRADE_SUCCESS" {
-		return nil, fmt.Errorf("trade_status is not TRADE_SUCCESS: %q", tradeStatus)
+	if tradeStatus != "TRADE_SUCCESS" && tradeStatus != "TRADE_FINISHED" {
+		return nil, fmt.Errorf("trade_status is not paid: %q", tradeStatus)
 	}
 
 	orderNo := strings.TrimSpace(params["out_trade_no"])
@@ -257,13 +257,16 @@ func (p *AlipayF2FProvider) QueryPayment(ctx context.Context, orderNo string) (*
 		return nil, fmt.Errorf("alipay_f2f query failed: code=%s sub_code=%s", resp.QueryResp.Code, resp.QueryResp.SubCode)
 	}
 
-	if resp.QueryResp.TradeStatus != "TRADE_SUCCESS" {
+	if resp.QueryResp.TradeStatus != "TRADE_SUCCESS" && resp.QueryResp.TradeStatus != "TRADE_FINISHED" {
 		return &QueryResult{
 			Paid:      false,
 			OrderNo:   orderNo,
 			TradeNo:   resp.QueryResp.TradeNo,
 			RawStatus: resp.QueryResp.TradeStatus,
 		}, nil
+	}
+	if outNo := strings.TrimSpace(resp.QueryResp.OutTradeNo); outNo != "" && outNo != orderNo {
+		return nil, fmt.Errorf("alipay_f2f query out_trade_no mismatch: got %q", outNo)
 	}
 
 	amountFen, err := YuanToFen(resp.QueryResp.TotalAmount)

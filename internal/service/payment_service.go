@@ -433,6 +433,27 @@ func (s *PaymentService) UpdateAdminPayment(ctx context.Context, provider string
 	if minAmt > 0 && maxAmt > 0 && maxAmt < minAmt {
 		return errors.New("单笔最高限额不能小于单笔最低金额")
 	}
+	if rawRate, ok := input.Config["cny_rate"]; ok {
+		rateStr := strings.TrimSpace(asString(rawRate))
+		if rateStr != "" {
+			if r, err := strconv.ParseFloat(rateStr, 64); err != nil || r <= 0 || math.IsNaN(r) || math.IsInf(r, 0) {
+				return errors.New("人民币汇率必须为大于 0 的有效数字")
+			}
+			input.Config["cny_rate"] = rateStr
+		}
+	}
+	for _, urlField := range []string{"gateway_url", "notify_base_url", "api_base_url", "notify_url", "return_url"} {
+		if rawU, ok := input.Config[urlField]; ok {
+			u := strings.TrimSpace(asString(rawU))
+			if u != "" {
+				lu := strings.ToLower(u)
+				if !strings.HasPrefix(lu, "https://") && !strings.HasPrefix(lu, "http://") {
+					return fmt.Errorf("%s 必须以 http:// 或 https:// 开头", urlField)
+				}
+			}
+			input.Config[urlField] = u
+		}
+	}
 
 	cfgBytes, err := json.Marshal(input.Config)
 	if err != nil {

@@ -38,6 +38,10 @@ func NewEpayProvider(cfg EpayConfig) (*EpayProvider, error) {
 	if cfg.GatewayURL == "" {
 		return nil, errors.New("epay: gateway_url is required")
 	}
+	lowerGW := strings.ToLower(cfg.GatewayURL)
+	if !strings.HasPrefix(lowerGW, "https://") && !strings.HasPrefix(lowerGW, "http://") {
+		return nil, errors.New("epay: gateway_url must start with http:// or https://")
+	}
 	if cfg.PID == "" {
 		return nil, errors.New("epay: pid is required")
 	}
@@ -81,6 +85,18 @@ func (p *EpayProvider) CreatePayment(ctx context.Context, req CreatePaymentReque
 	}
 
 	epayType := mapEpayChannel(req.PayChannel)
+	if len(p.cfg.Channels) > 0 {
+		allowed := false
+		for _, ch := range p.cfg.Channels {
+			if strings.EqualFold(strings.TrimSpace(ch), epayType) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return nil, ErrProviderDisabled
+		}
+	}
 	params := map[string]string{
 		"pid":          p.cfg.PID,
 		"type":         epayType,
@@ -116,6 +132,9 @@ func (p *EpayProvider) CreatePayment(ctx context.Context, req CreatePaymentReque
 		}
 		defer resp.Body.Close()
 
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("epay mapi gateway status %d", resp.StatusCode)
+		}
 		body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		if err != nil {
 			return nil, err
@@ -136,6 +155,12 @@ func (p *EpayProvider) CreatePayment(ctx context.Context, req CreatePaymentReque
 		mode := "redirect"
 		if mapiResp.QRCode != "" && mapiResp.PayURL == "" {
 			mode = "qrcode"
+		}
+		if mapiResp.PayURL != "" {
+			lowerPay := strings.ToLower(strings.TrimSpace(mapiResp.PayURL))
+			if !strings.HasPrefix(lowerPay, "https://") && !strings.HasPrefix(lowerPay, "http://") {
+				return nil, errors.New("epay mapi returned invalid payurl scheme")
+			}
 		}
 		return &CreatePaymentResult{
 			PayMode: mode,
@@ -233,6 +258,9 @@ func (p *EpayProvider) QueryPayment(ctx context.Context, orderNo string) (*Query
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("epay query gateway status %d", resp.StatusCode)
+	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return nil, err
@@ -250,6 +278,9 @@ func (p *EpayProvider) QueryPayment(ctx context.Context, orderNo string) (*Query
 	}
 	if apiResp.Code != 1 || apiResp.Status != 1 {
 		return &QueryResult{Paid: false, OrderNo: orderNo, RawStatus: fmt.Sprintf("code=%d,status=%d", apiResp.Code, apiResp.Status)}, nil
+	}
+	if outNo := strings.TrimSpace(apiResp.OutTradeNo); outNo != "" && outNo != orderNo {
+		return nil, fmt.Errorf("epay query out_trade_no mismatch: got %q", outNo)
 	}
 	amountFen, err := YuanToFen(apiResp.Money)
 	if err != nil {

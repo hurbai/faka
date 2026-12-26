@@ -262,7 +262,7 @@ export const SettingsPage: React.FC = () => {
         host: emailForm.host.trim(),
         port: Math.max(1, Number(emailForm.port) || 465),
         username: emailForm.username.trim(),
-        password: emailForm.password,
+        password: emailForm.password.trim(),
         from_email: emailForm.from_email.trim(),
         from_name: emailForm.from_name.trim(),
         tls_mode: emailForm.tls_mode,

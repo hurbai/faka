@@ -41,21 +41,22 @@ type SKU struct {
 }
 
 type Product struct {
-	ID            int64     `json:"id"`
-	CategoryID    int64     `json:"category_id"`
-	CategoryName  string    `json:"category_name,omitempty"`
-	Name          string    `json:"name"`
-	Slug          string    `json:"slug"`
-	Summary       string    `json:"summary"`
-	DescriptionMD string    `json:"description_md"`
-	CoverTone     string    `json:"cover_tone"`
-	CoverImage    string    `json:"cover_image"`
-	Badge         string    `json:"badge"`
-	SortOrder     int       `json:"sort_order"`
-	IsActive      bool      `json:"is_active"`
-	SKUs          []SKU     `json:"skus"`
-	CreatedAt     time.Time `json:"created_at,omitempty"`
-	UpdatedAt     time.Time `json:"updated_at,omitempty"`
+	ID             int64     `json:"id"`
+	CategoryID     int64     `json:"category_id"`
+	CategoryName   string    `json:"category_name,omitempty"`
+	CategoryActive bool      `json:"-"`
+	Name           string    `json:"name"`
+	Slug           string    `json:"slug"`
+	Summary        string    `json:"summary"`
+	DescriptionMD  string    `json:"description_md"`
+	CoverTone      string    `json:"cover_tone"`
+	CoverImage     string    `json:"cover_image"`
+	Badge          string    `json:"badge"`
+	SortOrder      int       `json:"sort_order"`
+	IsActive       bool      `json:"is_active"`
+	SKUs           []SKU     `json:"skus"`
+	CreatedAt      time.Time `json:"created_at,omitempty"`
+	UpdatedAt      time.Time `json:"updated_at,omitempty"`
 }
 
 type CardKey struct {
@@ -147,6 +148,7 @@ type DashboardStats struct {
 type FulfillResult struct {
 	Order             *Order
 	AlreadyDelivered  bool
+	AlreadyPaid       bool
 	InsufficientStock bool
 	RemainingStock    int
 	LowStockThreshold int

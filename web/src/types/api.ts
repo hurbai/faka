@@ -113,6 +113,8 @@ export interface OrderStatusResponse {
   total_amount_fen: number;
   buyer_email?: string;
   pay_channel: string;
+  pay_url?: string;
+  qr_code?: string;
   crypto_amount?: string;
   crypto_currency?: string;
   crypto_network?: string;

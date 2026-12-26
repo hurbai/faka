@@ -23,10 +23,13 @@ export const LoginPage: React.FC = () => {
 
   useEffect(() => {
     const root = document.documentElement;
+    const nextMode = isDark ? 'dark' : 'light';
     root.removeAttribute('data-ui-preset');
+    root.setAttribute('data-theme', nextMode);
+    root.style.colorScheme = nextMode;
     root.classList.toggle('dark', isDark);
     try {
-      localStorage.setItem('faka_admin_theme', isDark ? 'dark' : 'light');
+      localStorage.setItem('faka_admin_theme', nextMode);
     } catch {
       // ignore
     }

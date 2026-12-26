@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"faka/internal/config"
 	"faka/internal/events"
+	"faka/internal/mailer"
 	"faka/internal/payment"
 	"faka/internal/repository"
 	"faka/internal/security"
@@ -85,6 +87,9 @@ type OrderService struct {
 	paymentSvc *PaymentService
 	emailSvc   *EmailService
 	notifier   events.Notifier
+
+	pollMu       sync.Mutex
+	lastPollByNo map[string]time.Time
 }
 
 func NewOrderService(
@@ -95,13 +100,35 @@ func NewOrderService(
 	notifier events.Notifier,
 ) *OrderService {
 	return &OrderService{
-		repo:       repo,
-		cipher:     cipher,
-		cfg:        cfg,
-		paymentSvc: paymentSvc,
-		emailSvc:   NewEmailService(repo, cipher),
-		notifier:   notifier,
+		repo:         repo,
+		cipher:       cipher,
+		cfg:          cfg,
+		paymentSvc:   paymentSvc,
+		emailSvc:     NewEmailService(repo, cipher),
+		notifier:     notifier,
+		lastPollByNo: make(map[string]time.Time),
 	}
+}
+
+func (s *OrderService) shouldRunActiveQuery(orderNo string) bool {
+	const cooldown = 3 * time.Second
+	now := time.Now()
+	s.pollMu.Lock()
+	defer s.pollMu.Unlock()
+
+	if len(s.lastPollByNo) > 2048 {
+		cutoff := now.Add(-2 * time.Minute)
+		for k, t := range s.lastPollByNo {
+			if t.Before(cutoff) {
+				delete(s.lastPollByNo, k)
+			}
+		}
+	}
+	if last, ok := s.lastPollByNo[orderNo]; ok && now.Sub(last) < cooldown {
+		return false
+	}
+	s.lastPollByNo[orderNo] = now
+	return true
 }
 
 func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, clientIP string) (*CreateOrderResult, error) {
@@ -115,7 +142,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 	if input.Quantity <= 0 {
 		return nil, errors.New("购买数量必须大于 0")
 	}
-	if !strings.Contains(input.BuyerEmail, "@") || len(input.BuyerEmail) < 5 || len(input.BuyerEmail) > 120 {
+	if !mailer.IsValidEmail(input.BuyerEmail) || len(input.BuyerEmail) > 120 {
 		return nil, errors.New("请输入有效的接收邮箱")
 	}
 	if len(input.QueryPassword) < 4 || len(input.QueryPassword) > 64 {
@@ -174,7 +201,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		}
 		return nil, err
 	}
-	if !sku.IsActive || !prod.IsActive {
+	if !sku.IsActive || !prod.IsActive || !prod.CategoryActive {
 		return nil, errors.New("该商品已下架")
 	}
 	if input.Quantity > sku.MaxPerOrder {
@@ -210,15 +237,13 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 	expiresAt := time.Now().Add(time.Duration(s.cfg.OrderExpireMin) * time.Minute)
 
 	var cryptoAmount, cryptoCurrency, cryptoNetwork, cryptoAddress, binanceUID, binanceQRImage string
+	var baseMicroUSDT int64
 	if providerName == "usdt" {
 		baseMicro, err := payment.CNYFenToBaseMicroUSDT(totalFen, usdtCfg.CNYRate)
 		if err != nil {
 			return nil, fmt.Errorf("USDT 汇率换算失败: %w", err)
 		}
-		cryptoAmount, err = s.repo.AllocateUniqueCryptoAmount(ctx, input.PayChannel, baseMicro)
-		if err != nil {
-			return nil, err
-		}
+		baseMicroUSDT = baseMicro
 		cryptoCurrency = "USDT"
 		if input.PayChannel == "usdt_bep20" {
 			cryptoNetwork = "BEP20"
@@ -232,10 +257,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		if err != nil {
 			return nil, fmt.Errorf("币安 USDT 汇率换算失败: %w", err)
 		}
-		cryptoAmount, err = s.repo.AllocateUniqueCryptoAmount(ctx, input.PayChannel, baseMicro)
-		if err != nil {
-			return nil, err
-		}
+		baseMicroUSDT = baseMicro
 		cryptoCurrency = "USDT"
 		cryptoNetwork = "BINANCE_PAY"
 		cryptoAddress = binanceCfg.BinanceUID
@@ -258,7 +280,6 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		QueryPwdCiphertext: pwdCiphertext,
 		PayChannel:         input.PayChannel,
 		PayProvider:        providerName,
-		CryptoAmount:       cryptoAmount,
 		CryptoCurrency:     cryptoCurrency,
 		CryptoNetwork:      cryptoNetwork,
 		CryptoAddress:      cryptoAddress,
@@ -266,8 +287,15 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		ClientIP:           clientIP,
 		ExpiresAt:          expiresAt,
 	}
-	if err := s.repo.CreateOrder(ctx, order); err != nil {
-		return nil, fmt.Errorf("创建订单失败: %w", err)
+	if isCryptoProvider {
+		if err := s.repo.CreateCryptoOrderAtomic(ctx, order, baseMicroUSDT); err != nil {
+			return nil, fmt.Errorf("创建订单失败: %w", err)
+		}
+		cryptoAmount = order.CryptoAmount
+	} else {
+		if err := s.repo.CreateOrder(ctx, order); err != nil {
+			return nil, fmt.Errorf("创建订单失败: %w", err)
+		}
 	}
 
 	var payMode, qrCode, payURL string
@@ -342,8 +370,8 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 		return nil, err
 	}
 
-	// Active query compensation when pending
-	if order.Status == "pending" && order.PayProvider != "mock" {
+	// Active query compensation when pending (throttled per order_no to protect upstream gateway rate limits)
+	if order.Status == "pending" && order.PayProvider != "mock" && s.shouldRunActiveQuery(order.OrderNo) {
 		if order.PayProvider == "usdt" || order.PayProvider == "binance_pay" {
 			if updated := s.checkAndFulfillCryptoOrder(ctx, order); updated != nil {
 				order = updated
@@ -541,6 +569,15 @@ func (s *OrderService) SignOrderDeliveryToken(orderNo string) string {
 func (s *OrderService) AdminManualDeliver(ctx context.Context, orderNo, actor, ip string) (*repository.FulfillResult, error) {
 	fRes, err := s.fulfillAndNotify(ctx, orderNo, "", 0, true)
 	if err != nil {
+		if errors.Is(err, repository.ErrInsufficientStock) {
+			return nil, errors.New("当前规格可用卡密库存不足，请先补货后再执行手动发卡")
+		}
+		if errors.Is(err, repository.ErrOrderNotPayable) {
+			return nil, errors.New("当前订单状态不支持手动补单")
+		}
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, errors.New("订单不存在")
+		}
 		return nil, err
 	}
 	if fRes.InsufficientStock {
@@ -561,20 +598,22 @@ func (s *OrderService) fulfillAndNotify(ctx context.Context, orderNo, tradeNo st
 	}
 
 	o := res.Order
-	paidAt := time.Now()
-	if o.PaidAt != nil {
-		paidAt = *o.PaidAt
+	if !res.AlreadyPaid {
+		paidAt := time.Now()
+		if o.PaidAt != nil {
+			paidAt = *o.PaidAt
+		}
+		s.notifier.OnOrderPaid(ctx, events.OrderPaidEvent{
+			OrderNo:        o.OrderNo,
+			ProductName:    o.ProductName,
+			SKUName:        o.SKUName,
+			Quantity:       o.Quantity,
+			TotalAmountFen: o.TotalAmountFen,
+			PayChannel:     o.PayChannel,
+			BuyerEmail:     o.BuyerEmail,
+			PaidAt:         paidAt,
+		})
 	}
-	s.notifier.OnOrderPaid(ctx, events.OrderPaidEvent{
-		OrderNo:        o.OrderNo,
-		ProductName:    o.ProductName,
-		SKUName:        o.SKUName,
-		Quantity:       o.Quantity,
-		TotalAmountFen: o.TotalAmountFen,
-		PayChannel:     o.PayChannel,
-		BuyerEmail:     o.BuyerEmail,
-		PaidAt:         paidAt,
-	})
 
 	if !res.InsufficientStock && o.Status == "delivered" {
 		deliveredAt := time.Now()
@@ -649,6 +688,8 @@ func (s *OrderService) checkAndFulfillCryptoOrder(ctx context.Context, order *re
 	var txID string
 	var err error
 
+	usedTradeNos, _ := s.repo.ListUsedTradeNos(qCtx, order.PayProvider)
+
 	switch order.PayProvider {
 	case "usdt":
 		uc, loadErr := s.paymentSvc.LoadUSDTConfig(qCtx, false)
@@ -656,16 +697,16 @@ func (s *OrderService) checkAndFulfillCryptoOrder(ctx context.Context, order *re
 			return nil
 		}
 		if order.CryptoNetwork == "BEP20" {
-			paid, txID, err = payment.QueryBEP20(qCtx, order.CryptoAddress, order.CryptoAmount, order.CreatedAt, uc.BSCScanAPIKey)
+			paid, txID, err = payment.QueryBEP20(qCtx, order.CryptoAddress, order.CryptoAmount, order.CreatedAt, uc.BSCScanAPIKey, usedTradeNos)
 		} else {
-			paid, txID, err = payment.QueryTRC20(qCtx, order.CryptoAddress, order.CryptoAmount, order.CreatedAt, uc.TronGridAPIKey)
+			paid, txID, err = payment.QueryTRC20(qCtx, order.CryptoAddress, order.CryptoAmount, order.CreatedAt, uc.TronGridAPIKey, usedTradeNos)
 		}
 	case "binance_pay":
 		bc, loadErr := s.paymentSvc.LoadBinancePayConfig(qCtx, false)
 		if loadErr != nil || bc == nil {
 			return nil
 		}
-		paid, txID, err = payment.QueryBinancePayTransactions(qCtx, bc.APIBaseURL, bc.APIKey, bc.APISecret, order.OrderNo, order.CryptoAmount, order.CreatedAt)
+		paid, txID, err = payment.QueryBinancePayTransactions(qCtx, bc.APIBaseURL, bc.APIKey, bc.APISecret, order.OrderNo, order.CryptoAmount, order.CreatedAt, usedTradeNos)
 	default:
 		return nil
 	}

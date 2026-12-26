@@ -39,6 +39,7 @@ func NewRouter(
 
 	// Rate limiters per SECURITY_AND_PAYMENT.md
 	orderCreateLimiter := security.NewSlidingWindowLimiter(10, time.Minute)
+	orderStatusLimiter := security.NewSlidingWindowLimiter(60, time.Minute)
 	orderQueryLimiter := security.NewSlidingWindowLimiter(15, time.Minute)
 	adminLoginLimiter := security.NewSlidingWindowLimiter(10, 5*time.Minute)
 
@@ -51,7 +52,7 @@ func NewRouter(
 		api.GET("/products/:slug", pub.GetProductBySlug)
 
 		api.POST("/orders", rateLimitMiddleware(orderCreateLimiter, "下单过于频繁，请稍后再试"), pub.CreateOrder)
-		api.GET("/orders/:order_no/status", pub.GetOrderStatus)
+		api.GET("/orders/:order_no/status", rateLimitMiddleware(orderStatusLimiter, "请求过于频繁，请稍后再试"), pub.GetOrderStatus)
 		api.POST("/orders/query", rateLimitMiddleware(orderQueryLimiter, "查询过于频繁，请稍后再试"), pub.QueryOrders)
 
 		api.POST("/payments/mock/pay", pub.MockPay)
@@ -65,7 +66,7 @@ func NewRouter(
 
 		// Protected Admin APIs
 		admin := api.Group("/admin")
-		admin.Use(adminAuthMiddleware(cfg), csrfMiddleware())
+		admin.Use(adminAuthMiddleware(cfg, adm.repo), csrfMiddleware())
 		{
 			admin.POST("/logout", adm.Logout)
 			admin.GET("/me", adm.Me)
@@ -122,18 +123,13 @@ func NewRouter(
 	// Uploaded product images (registered before SPA fallback)
 	r.GET("/uploads/:filename", func(c *gin.Context) {
 		name := c.Param("filename")
-		if name == "" ||
-			strings.Contains(name, "/") ||
-			strings.Contains(name, "\\") ||
-			strings.Contains(name, "..") ||
-			strings.ContainsRune(name, '\x00') ||
-			filepath.Base(name) != name {
+		if !isSafeUploadFilename(name) || !isAllowedImageExt(name) {
 			fail(c, http.StatusBadRequest, "无效的文件名")
 			return
 		}
 		fullPath := filepath.Join(uploadsDir(cfg.DBPath), name)
-		info, err := os.Stat(fullPath)
-		if err != nil || info.IsDir() {
+		info, err := os.Lstat(fullPath)
+		if err != nil || !info.Mode().IsRegular() {
 			fail(c, http.StatusNotFound, "文件不存在")
 			return
 		}

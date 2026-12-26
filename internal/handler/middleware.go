@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"faka/internal/config"
+	"faka/internal/repository"
 	"faka/internal/security"
 )
 
@@ -29,7 +30,7 @@ func rateLimitMiddleware(limiter *security.SlidingWindowLimiter, errMsg string) 
 	}
 }
 
-func adminAuthMiddleware(cfg *config.Config) gin.HandlerFunc {
+func adminAuthMiddleware(cfg *config.Config, repo *repository.Repository) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, err := c.Cookie(AdminSessionCookie)
 		if err != nil || token == "" {
@@ -37,11 +38,25 @@ func adminAuthMiddleware(cfg *config.Config) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		username, valid := security.VerifyAdminSession(cfg.SessionSecret, token)
+		username, fp, valid := security.VerifyAdminSessionWithFingerprint(cfg.SessionSecret, token)
 		if !valid {
 			fail(c, http.StatusUnauthorized, "登录会话已过期，请重新登录")
 			c.Abort()
 			return
+		}
+		if repo != nil {
+			admin, err := repo.GetAdminByUsername(c.Request.Context(), username)
+			if err != nil || admin == nil {
+				fail(c, http.StatusUnauthorized, "登录会话已失效，请重新登录")
+				c.Abort()
+				return
+			}
+			expectedFP := security.PasswordFingerprint(cfg.SessionSecret, admin.PasswordHash)
+			if fp == "" || subtle.ConstantTimeCompare([]byte(fp), []byte(expectedFP)) != 1 {
+				fail(c, http.StatusUnauthorized, "密码已变更，请重新登录")
+				c.Abort()
+				return
+			}
 		}
 		c.Set(ctxAdminUserKey, username)
 		c.Next()

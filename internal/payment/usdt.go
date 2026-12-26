@@ -97,8 +97,8 @@ func ParseMicroUSDT(s string) (int64, error) {
 }
 
 // QueryTRC20 checks TronGrid confirmed TRC20 USDT transfers to address matching expectedAmount (6 decimals)
-// with block_timestamp >= createdAfter.
-func QueryTRC20(ctx context.Context, address, expectedAmount string, createdAfter time.Time, apiKey string) (bool, string, error) {
+// with block_timestamp >= createdAfter, skipping any transaction IDs present in excludeTxIDs.
+func QueryTRC20(ctx context.Context, address, expectedAmount string, createdAfter time.Time, apiKey string, excludeTxIDs ...map[string]bool) (bool, string, error) {
 	address = strings.TrimSpace(address)
 	if address == "" {
 		return false, "", errors.New("trc20 address is empty")
@@ -154,8 +154,16 @@ func QueryTRC20(ctx context.Context, address, expectedAmount string, createdAfte
 		return false, "", fmt.Errorf("trongrid parse: %w", err)
 	}
 
+	var excluded map[string]bool
+	if len(excludeTxIDs) > 0 {
+		excluded = excludeTxIDs[0]
+	}
 	minMS := createdAfter.UnixMilli()
 	for _, tx := range parsed.Data {
+		txID := strings.TrimSpace(tx.TransactionID)
+		if txID == "" || (excluded != nil && excluded[txID]) {
+			continue
+		}
 		if tx.BlockTimestamp < minMS {
 			continue
 		}
@@ -170,15 +178,15 @@ func QueryTRC20(ctx context.Context, address, expectedAmount string, createdAfte
 			continue
 		}
 		if val.Cmp(expectedRaw) == 0 {
-			return true, tx.TransactionID, nil
+			return true, txID, nil
 		}
 	}
 	return false, "", nil
 }
 
 // QueryBEP20 checks BSCScan-compatible BEP20 USDT transfers to address matching expectedAmount (18 decimals)
-// with timestamp >= createdAfter.
-func QueryBEP20(ctx context.Context, address, expectedAmount string, createdAfter time.Time, apiKey string) (bool, string, error) {
+// with timestamp >= createdAfter, skipping any transaction hashes present in excludeTxIDs.
+func QueryBEP20(ctx context.Context, address, expectedAmount string, createdAfter time.Time, apiKey string, excludeTxIDs ...map[string]bool) (bool, string, error) {
 	address = strings.TrimSpace(address)
 	if address == "" {
 		return false, "", errors.New("bep20 address is empty")
@@ -250,8 +258,16 @@ func QueryBEP20(ctx context.Context, address, expectedAmount string, createdAfte
 		return false, "", fmt.Errorf("bscscan result: %s", string(parsed.Result))
 	}
 
+	var excluded map[string]bool
+	if len(excludeTxIDs) > 0 {
+		excluded = excludeTxIDs[0]
+	}
 	minSec := createdAfter.Unix()
 	for _, tx := range txs {
+		txHash := strings.TrimSpace(tx.Hash)
+		if txHash == "" || (excluded != nil && excluded[txHash]) {
+			continue
+		}
 		ts, err := strconv.ParseInt(strings.TrimSpace(tx.TimeStamp), 10, 64)
 		if err != nil || ts < minSec {
 			continue
@@ -267,7 +283,7 @@ func QueryBEP20(ctx context.Context, address, expectedAmount string, createdAfte
 			continue
 		}
 		if val.Cmp(expectedRaw) == 0 {
-			return true, tx.Hash, nil
+			return true, txHash, nil
 		}
 	}
 	return false, "", nil

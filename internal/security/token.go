@@ -71,48 +71,72 @@ func VerifyDeliveryToken(secret []byte, orderNo, token string) bool {
 	return time.Now().Unix() <= exp
 }
 
+// PasswordFingerprint derives a 16-hex-char HMAC fingerprint of an admin's bcrypt password hash
+// so changing the admin password immediately invalidates all prior session tokens.
+func PasswordFingerprint(secret []byte, passwordHash string) string {
+	if passwordHash == "" {
+		return ""
+	}
+	sig := computeHMAC(secret, "pwd-fp:"+passwordHash)
+	return hex.EncodeToString(sig[:8])
+}
+
 // SignAdminSession creates an HMAC-SHA256 signed session cookie value for an admin user.
-func SignAdminSession(secret []byte, username string, ttl time.Duration) string {
+func SignAdminSession(secret []byte, username string, ttl time.Duration, passwordHash ...string) string {
 	exp := time.Now().Add(ttl).Unix()
 	payload := username + "|" + strconv.FormatInt(exp, 10)
+	if len(passwordHash) > 0 && passwordHash[0] != "" {
+		payload += "|" + PasswordFingerprint(secret, passwordHash[0])
+	}
 	sig := computeHMAC(secret, "admin-session:"+payload)
 	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + base64.RawURLEncoding.EncodeToString(sig)
 }
 
 // VerifyAdminSession verifies an admin session token and returns the username if valid.
 func VerifyAdminSession(secret []byte, token string) (string, bool) {
+	username, _, ok := VerifyAdminSessionWithFingerprint(secret, token)
+	return username, ok
+}
+
+// VerifyAdminSessionWithFingerprint verifies an admin session token and returns (username, pwdFingerprint, ok).
+func VerifyAdminSessionWithFingerprint(secret []byte, token string) (string, string, bool) {
 	if token == "" {
-		return "", false
+		return "", "", false
 	}
 	parts := strings.Split(token, ".")
 	if len(parts) != 2 {
-		return "", false
+		return "", "", false
 	}
 	payloadBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
 	sigBytes, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
 	payload := string(payloadBytes)
 	expected := computeHMAC(secret, "admin-session:"+payload)
 	if !hmac.Equal(sigBytes, expected) {
-		return "", false
+		return "", "", false
 	}
-	username, expStr, ok := strings.Cut(payload, "|")
-	if !ok || username == "" {
-		return "", false
+	fields := strings.Split(payload, "|")
+	if len(fields) != 2 && len(fields) != 3 {
+		return "", "", false
 	}
-	exp, err := strconv.ParseInt(expStr, 10, 64)
-	if err != nil {
-		return "", false
+	username := fields[0]
+	if username == "" {
+		return "", "", false
 	}
-	if time.Now().Unix() > exp {
-		return "", false
+	exp, err := strconv.ParseInt(fields[1], 10, 64)
+	if err != nil || time.Now().Unix() > exp {
+		return "", "", false
 	}
-	return username, true
+	fp := ""
+	if len(fields) == 3 {
+		fp = fields[2]
+	}
+	return username, fp, true
 }
 
 func computeHMAC(secret []byte, data string) []byte {

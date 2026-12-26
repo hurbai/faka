@@ -64,7 +64,7 @@ func (h *AdminHandler) Login(c *gin.Context) {
 		return
 	}
 
-	sessionTok := security.SignAdminSession(h.cfg.SessionSecret, admin.Username, h.cfg.AdminSessionTTL)
+	sessionTok := security.SignAdminSession(h.cfg.SessionSecret, admin.Username, h.cfg.AdminSessionTTL, admin.PasswordHash)
 	csrfTok, err := security.GenerateCSRFToken()
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "创建会话失败")
@@ -120,9 +120,17 @@ func (h *AdminHandler) ChangePassword(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "请求参数格式错误")
 		return
 	}
-	if err := h.adminSvc.ChangePassword(c.Request.Context(), currentAdmin(c), req.OldPassword, req.NewPassword, c.ClientIP()); err != nil {
+	username := currentAdmin(c)
+	if err := h.adminSvc.ChangePassword(c.Request.Context(), username, req.OldPassword, req.NewPassword, c.ClientIP()); err != nil {
 		fail(c, http.StatusBadRequest, err.Error())
 		return
+	}
+	// Rotate current browser's session & CSRF cookies so it remains logged in while all other sessions are revoked
+	if updatedAdmin, err := h.repo.GetAdminByUsername(c.Request.Context(), username); err == nil && updatedAdmin != nil {
+		sessionTok := security.SignAdminSession(h.cfg.SessionSecret, updatedAdmin.Username, h.cfg.AdminSessionTTL, updatedAdmin.PasswordHash)
+		if csrfTok, err := security.GenerateCSRFToken(); err == nil {
+			setAdminCookies(c, h.cfg, sessionTok, csrfTok, int(h.cfg.AdminSessionTTL.Seconds()))
+		}
 	}
 	ok(c, gin.H{"updated": true})
 }
@@ -399,12 +407,20 @@ func (h *AdminHandler) CreateSKU(c *gin.Context) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
-	if req.PriceFen <= 0 {
-		fail(c, http.StatusBadRequest, "价格必须大于 0 分")
+	if req.PriceFen <= 0 || req.PriceFen > 100_000_000 {
+		fail(c, http.StatusBadRequest, "价格需在 0.01 元至 1,000,000.00 元之间")
+		return
+	}
+	if req.OriginalPriceFen < 0 || req.OriginalPriceFen > 100_000_000 {
+		fail(c, http.StatusBadRequest, "划线原价不能为负数或超出上限")
 		return
 	}
 	if req.MaxPerOrder <= 0 {
 		req.MaxPerOrder = 10
+	}
+	if req.MaxPerOrder > 10000 {
+		fail(c, http.StatusBadRequest, "单笔限购数量不能超过 10000")
+		return
 	}
 	if req.LowStockThreshold < 0 {
 		req.LowStockThreshold = 5
@@ -450,12 +466,23 @@ func (h *AdminHandler) UpdateSKU(c *gin.Context) {
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
-	if req.PriceFen <= 0 {
-		fail(c, http.StatusBadRequest, "价格必须大于 0 分")
+	if req.PriceFen <= 0 || req.PriceFen > 100_000_000 {
+		fail(c, http.StatusBadRequest, "价格需在 0.01 元至 1,000,000.00 元之间")
+		return
+	}
+	if req.OriginalPriceFen < 0 || req.OriginalPriceFen > 100_000_000 {
+		fail(c, http.StatusBadRequest, "划线原价不能为负数或超出上限")
 		return
 	}
 	if req.MaxPerOrder <= 0 {
 		req.MaxPerOrder = 10
+	}
+	if req.MaxPerOrder > 10000 {
+		fail(c, http.StatusBadRequest, "单笔限购数量不能超过 10000")
+		return
+	}
+	if req.LowStockThreshold < 0 {
+		req.LowStockThreshold = 0
 	}
 	sku := &repository.SKU{
 		ID:                id,
@@ -625,6 +652,7 @@ func (h *AdminHandler) CloseOrder(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "仅待支付状态的订单可以关闭")
 		return
 	}
+	_ = h.repo.InsertAuditLog(c.Request.Context(), currentAdmin(c), "order_close", orderNo, "closed pending order", c.ClientIP())
 	ok(c, gin.H{"closed": true})
 }
 
@@ -993,7 +1021,7 @@ func (h *AdminHandler) ListUploadedImages(c *gin.Context) {
 
 func (h *AdminHandler) DeleteUploadedImage(c *gin.Context) {
 	name := c.Param("filename")
-	if !isSafeUploadFilename(name) {
+	if !isSafeUploadFilename(name) || !isAllowedImageExt(name) {
 		fail(c, http.StatusBadRequest, "无效的文件名")
 		return
 	}
@@ -1009,7 +1037,7 @@ func (h *AdminHandler) DeleteUploadedImage(c *gin.Context) {
 		return
 	}
 
-	info, err := os.Stat(target)
+	info, err := os.Lstat(target)
 	if err != nil {
 		if os.IsNotExist(err) {
 			fail(c, http.StatusNotFound, "图片不存在")
@@ -1018,8 +1046,8 @@ func (h *AdminHandler) DeleteUploadedImage(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "读取图片信息失败")
 		return
 	}
-	if info.IsDir() {
-		fail(c, http.StatusBadRequest, "不能删除目录")
+	if !info.Mode().IsRegular() {
+		fail(c, http.StatusBadRequest, "无效的图片文件")
 		return
 	}
 
@@ -1051,6 +1079,10 @@ func (h *AdminHandler) UpdateEmailConfig(c *gin.Context) {
 	}
 	if err := h.adminSvc.Email().UpdateAdminConfig(c.Request.Context(), input, currentAdmin(c), c.ClientIP()); err != nil {
 		fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	if cfg, err := h.adminSvc.Email().GetAdminConfig(c.Request.Context()); err == nil && cfg != nil {
+		ok(c, cfg)
 		return
 	}
 	ok(c, gin.H{"updated": true})
