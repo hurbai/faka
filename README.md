@@ -1,6 +1,6 @@
 # Faka 自动发卡平台
 
-轻量、高安全、单文件可部署的开源数字卡密自动发卡平台。采用 **Go + Gin + SQLite (纯 Go 零 CGO)** 与 **Vue 3 + TypeScript + Tailwind CSS** 构建，支持前端内嵌打包为单一可执行文件。
+轻量、高安全、单文件可部署的开源数字卡密自动发卡平台。采用 **Go + Gin + SQLite (纯 Go 零 CGO)** 与 **React 19 + TypeScript + Tailwind CSS** 构建，支持前端内嵌打包为单一可执行文件。
 
 ## 核心特性
 
@@ -96,19 +96,54 @@ make build
 
 ### 方式一：1Panel Docker 部署（推荐）
 
-1. 在服务器上生成加密密钥并妥善保存：
-   ```bash
-   openssl rand -hex 32
-   ```
-2. 将代码上传或 `git clone` 到服务器目录（如 `/opt/faka`）。
-3. 在 `/opt/faka` 创建 `.env` 文件：
-   ```env
-   FAKA_CARD_KEY=填入上面生成的64位密钥
-   FAKA_BASE_URL=https://shop.yourdomain.com
-   FAKA_ENABLE_MOCK_PAY=false
-   ```
-4. 在 1Panel 面板进入 **容器 -> 编排 -> 创建编排**（或在目录执行 `docker compose up -d --build`）。
-5. 在 1Panel **网站 -> 创建网站 -> 反向代理**，将域名反代至 `http://127.0.0.1:8080`，并申请 Let's Encrypt HTTPS 证书。
+#### 1. 首次全新部署
+
+```bash
+# 拉取代码到 /www/wwwroot/faka
+git clone https://github.com/hurbai/faka.git /www/wwwroot/faka && cd /www/wwwroot/faka
+
+# 创建数据目录并设置容器用户 (UID 10001) 权限
+mkdir -p /www/wwwroot/faka/data \
+  && chown -R 10001:10001 /www/wwwroot/faka/data \
+  && chmod 700 /www/wwwroot/faka/data
+
+# 生成 .env（首次无域名时可将 FAKA_BASE_URL 临时设为 http://公网IP:8080，绑定域名后再改为 https://你的域名）
+printf "FAKA_CARD_KEY=%s\nFAKA_BASE_URL=https://shop.yourdomain.com\nFAKA_ENABLE_MOCK_PAY=false\nFAKA_COOKIE_SECURE=auto\n" \
+  "$(openssl rand -hex 32)" > /www/wwwroot/faka/.env \
+  && chmod 600 /www/wwwroot/faka/.env
+
+# 构建并后台启动
+docker compose up -d --build
+```
+
+随后在 1Panel **网站 -> 创建网站 -> 反向代理**，将域名反代至 `http://127.0.0.1:8080`，并申请 Let's Encrypt HTTPS 证书。
+> **安全提醒**：切勿将 `/www/wwwroot/faka` 配置为静态网站根目录，避免公网访问到 `.env` 或 `data/`。
+
+#### 2. 日常更新 / 重新部署（保留现有数据）
+
+```bash
+cd /www/wwwroot/faka && git pull && docker compose up -d --build
+```
+
+> 若仅修改了 `.env` 环境变量（未更新代码），直接重启容器即可生效：
+> ```bash
+> cd /www/wwwroot/faka && docker compose up -d
+> ```
+
+#### 3. 备份与换机恢复（灾难重建）
+
+- **定时备份**：在 1Panel **计划任务 -> 备份目录** 中定期备份 `/www/wwwroot/faka/data`（包含 SQLite 数据库 `faka.db` 与上传图片 `uploads/`）；`/www/wwwroot/faka/.env` 中的 `FAKA_CARD_KEY` 建议单独离线保存在密码管理器中（与云端备份分离）。
+- **换机 / 重装后恢复部署**：
+  ```bash
+  # 1. 拉取代码
+  git clone https://github.com/hurbai/faka.git /www/wwwroot/faka && cd /www/wwwroot/faka
+
+  # 2. 将之前备份的 data/ 目录和 .env 文件还原到 /www/wwwroot/faka/ 后，修复权限并启动
+  chown -R 10001:10001 /www/wwwroot/faka/data \
+    && chmod 700 /www/wwwroot/faka/data \
+    && chmod 600 /www/wwwroot/faka/.env \
+    && docker compose up -d --build
+  ```
 
 ### 方式二：宝塔面板（Go 单二进制 + Nginx 反向代理）
 
