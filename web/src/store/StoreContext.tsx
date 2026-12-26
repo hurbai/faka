@@ -221,19 +221,47 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e: MediaQueryListEvent) => {
-      setSystemMode(e.matches ? 'dark' : 'light');
-      // When the user actively switches OS appearance, follow it immediately.
-      setBuyerOverride(null);
-      clearBuyerMode();
+    let lastSystem: ColorMode = mq.matches ? 'dark' : 'light';
+    setSystemMode(lastSystem);
+
+    const syncFromOS = (fromChangeEvent: boolean) => {
+      const next: ColorMode = mq.matches ? 'dark' : 'light';
+      const changed = next !== lastSystem;
+      lastSystem = next;
+      setSystemMode(next);
+      // When the user actively switches OS appearance (or returns to tab after toggling in Control Center/Settings), follow it immediately.
+      if (fromChangeEvent || changed) {
+        setBuyerOverride(null);
+        clearBuyerMode();
+      }
     };
-    setSystemMode(mq.matches ? 'dark' : 'light');
+
+    const onMediaChange = () => syncFromOS(true);
+    const onResume = () => {
+      if (document.visibilityState !== 'hidden') {
+        syncFromOS(false);
+      }
+    };
+
     if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
+      mq.addEventListener('change', onMediaChange);
+    } else {
+      mq.addListener(onMediaChange);
     }
-    mq.addListener(onChange);
-    return () => mq.removeListener(onChange);
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('pageshow', onResume);
+    window.addEventListener('focus', onResume);
+
+    return () => {
+      if (typeof mq.removeEventListener === 'function') {
+        mq.removeEventListener('change', onMediaChange);
+      } else {
+        mq.removeListener(onMediaChange);
+      }
+      document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('pageshow', onResume);
+      window.removeEventListener('focus', onResume);
+    };
   }, []);
 
   const refreshConfig = useCallback(async () => {

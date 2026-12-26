@@ -116,10 +116,24 @@ export function applyStoreTheme(
   const root = document.documentElement;
   root.setAttribute('data-ui-preset', preset);
   root.setAttribute('data-theme', colorMode);
+  root.style.colorScheme = colorMode;
 
   if (colorMode === 'dark') {
     root.classList.add('dark');
   } else {
     root.classList.remove('dark');
+  }
+
+  // Keep mobile Safari/Chrome browser status bar color in sync
+  if (typeof document !== 'undefined') {
+    const themeColor =
+      colorMode === 'dark' ? '#1C1B18' : preset === 'faka-minimal' ? '#F6F5F0' : '#FAF9F5';
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = themeColor;
   }
 }
