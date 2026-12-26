@@ -441,7 +441,7 @@ export const SettingsPage: React.FC = () => {
               />
             </div>
 
-            <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+            <div className="divide-y divide-[var(--ui-border)]">
               <div
                 className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
@@ -603,7 +603,7 @@ export const SettingsPage: React.FC = () => {
               />
             </div>
 
-            <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+            <div className="divide-y divide-[var(--ui-border)]">
               <div
                 className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
@@ -707,7 +707,7 @@ export const SettingsPage: React.FC = () => {
               />
             </div>
 
-            <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+            <div className="divide-y divide-[var(--ui-border)]">
               <div
                 className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
@@ -980,7 +980,7 @@ export const SettingsPage: React.FC = () => {
               />
             </div>
 
-            <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+            <div className="divide-y divide-[var(--ui-border)]">
               <div
                 className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
                 style={{ borderColor: 'var(--ui-border)' }}
@@ -1089,7 +1089,7 @@ export const SettingsPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+          <div className="divide-y divide-[var(--ui-border)]">
             <div
               className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
               style={{ borderColor: 'var(--ui-border)' }}

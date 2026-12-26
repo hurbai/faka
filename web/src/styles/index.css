@@ -1,2 +1,12 @@
 @import "tailwindcss";
 @import "./design-tokens.css";
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--ui-border);
+  }
+}

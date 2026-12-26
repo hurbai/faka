@@ -1161,7 +1161,7 @@ export const PaymentsPage: React.FC = () => {
                 <th className="px-4 font-medium text-right w-[9%]">操作</th>
               </tr>
             </thead>
-            <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+            <tbody className="divide-y divide-[var(--ui-border)]">
               {rows.map((row) => (
                 <tr
                   key={row.key}

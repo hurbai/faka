@@ -217,7 +217,7 @@ export const OrdersPage: React.FC = () => {
                     <th className="px-4 font-medium text-right">操作</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                <tbody className="divide-y divide-[var(--ui-border)]">
                   {result.items.map((order) => {
                     const st = getOrderStatusMeta(order.status);
                     const canDeliver = order.status === 'pending' || order.status === 'paid';
@@ -402,7 +402,7 @@ export const OrdersPage: React.FC = () => {
         }
       >
         {selectedOrder && (
-          <dl className="divide-y text-[13.5px]" style={{ borderColor: 'var(--ui-border)' }}>
+          <dl className="divide-y divide-[var(--ui-border)] text-[13.5px]">
             {[
               { k: '订单号', v: <CopyMonoText value={selectedOrder.order_no} /> },
               {

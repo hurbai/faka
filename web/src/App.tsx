@@ -300,7 +300,7 @@ const AdminPageSkeleton: React.FC<{ pathname: string }> = ({ pathname }) => {
         style={{ backgroundColor: 'var(--ui-surface)', borderColor: 'var(--ui-border)' }}
       >
         <div className="h-10 animate-pulse" style={{ backgroundColor: 'var(--ui-bg-subtle)' }} />
-        <div className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+        <div className="divide-y divide-[var(--ui-border)]">
           {[1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="px-4 py-4 flex items-center justify-between gap-4">
               <div className="h-4 w-1/3 rounded-[6px] animate-pulse" style={{ backgroundColor: 'var(--ui-sunken-strong)' }} />

@@ -277,7 +277,7 @@ export const CategoriesPage: React.FC = () => {
                   <th className="px-4 font-medium text-right w-[16%]">操作</th>
                 </tr>
               </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              <tbody className="divide-y divide-[var(--ui-border)]">
                 {items.map((cat) => (
                   <tr
                     key={cat.id}

@@ -175,7 +175,7 @@ export const DashboardPage: React.FC = () => {
                   <th className="px-4 font-medium text-right w-[90px]">操作</th>
                 </tr>
               </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              <tbody className="divide-y divide-[var(--ui-border)]">
                 {data.low_stock_skus.map((sku) => (
                   <tr
                     key={sku.sku_id}
@@ -277,7 +277,7 @@ export const DashboardPage: React.FC = () => {
                   <th className="px-4 font-medium text-right w-[90px]">操作</th>
                 </tr>
               </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+              <tbody className="divide-y divide-[var(--ui-border)]">
                 {data.recent_orders.map((order) => {
                   const st = getOrderStatusMeta(order.status);
                   return (

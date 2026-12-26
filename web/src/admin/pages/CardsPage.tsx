@@ -436,7 +436,7 @@ export const CardsPage: React.FC = () => {
                     <th className="px-4 font-medium text-right w-[164px]">操作</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                <tbody className="divide-y divide-[var(--ui-border)]">
                   {result.items.map((card) => {
                     const st = getCardStatusMeta(card.status);
                     const plain = revealed[card.id];

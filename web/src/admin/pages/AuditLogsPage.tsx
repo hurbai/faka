@@ -145,7 +145,7 @@ export const AuditLogsPage: React.FC = () => {
                     <th className="px-4 font-medium text-right">来源 IP</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                <tbody className="divide-y divide-[var(--ui-border)]">
                   {result.items.map((log) => (
                     <tr
                       key={log.id}

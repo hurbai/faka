@@ -730,7 +730,7 @@ export const ProductsPage: React.FC = () => {
                     <th className="px-4 font-medium text-right w-[10%]">操作</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                <tbody className="divide-y divide-[var(--ui-border)]">
                   {pagedProducts.map((prod) => {
                     const coverBg = resolveCoverBg(prod.cover_tone);
                     const stockInfo = getProductStockState(prod);
@@ -1604,7 +1604,7 @@ export const ProductsPage: React.FC = () => {
                             <th className="py-2.5 px-3.5 font-medium text-right">操作</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y" style={{ borderColor: 'var(--ui-border)' }}>
+                        <tbody className="divide-y divide-[var(--ui-border)]">
                           {editingProd.skus.map((sku) => {
                             const low = sku.low_stock_threshold ?? 5;
                             const isLow = sku.stock <= low;
