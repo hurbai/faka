@@ -146,31 +146,59 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({ children }) => {
         className="w-full"
         style={{ borderTop: '1px solid var(--ui-border)' }}
       >
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-8 py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
+        <div
+          className="max-w-[1160px] mx-auto px-4 sm:px-8 pt-7 sm:py-8 flex flex-col items-center text-center sm:flex-row sm:items-center sm:justify-between sm:text-left gap-4"
+          style={{ paddingBottom: 'max(1.75rem, env(safe-area-inset-bottom))' }}
+        >
+          <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2.5">
             <BrandLogo name={siteName} size="sm" />
-            <span className="text-[12.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-              · 24 小时自动发货，支付完成即刻交付卡密
+            <span
+              className="hidden sm:inline text-[12px] select-none"
+              style={{ color: 'var(--ui-border-strong)' }}
+              aria-hidden="true"
+            >
+              ·
+            </span>
+            <span className="text-[12.5px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+              24 小时自动发货，支付完成即刻交付卡密
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-[13px]" style={{ color: 'var(--ui-fg-muted)' }}>
-            <Link to="/" className="hover:underline underline-offset-4">
+          <nav
+            aria-label="页脚导航"
+            className="flex flex-wrap items-center justify-center sm:justify-end gap-x-1 gap-y-1 text-[13px]"
+            style={{ color: 'var(--ui-fg-muted)' }}
+          >
+            <Link
+              to="/"
+              className="px-2 py-1 rounded-[8px] transition-colors hover:text-[var(--ui-fg)]"
+            >
               首页
             </Link>
-            <Link to="/query" className="hover:underline underline-offset-4">
+            <span className="text-[11px] select-none opacity-45" aria-hidden="true">
+              ·
+            </span>
+            <Link
+              to="/query"
+              className="px-2 py-1 rounded-[8px] transition-colors hover:text-[var(--ui-fg)]"
+            >
               订单查询
             </Link>
             {contactInfo && (
-              <button
-                type="button"
-                onClick={() => setContactOpen(true)}
-                className="hover:underline underline-offset-4 cursor-pointer"
-              >
-                联系客服
-              </button>
+              <>
+                <span className="text-[11px] select-none opacity-45" aria-hidden="true">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setContactOpen(true)}
+                  className="px-2 py-1 rounded-[8px] transition-colors hover:text-[var(--ui-fg)] cursor-pointer"
+                >
+                  联系客服
+                </button>
+              </>
             )}
-          </div>
+          </nav>
         </div>
       </footer>
 
