@@ -22,7 +22,4 @@ services:
       # 反向代理场景可设为 auto / true
       FAKA_COOKIE_SECURE: "${FAKA_COOKIE_SECURE:-auto}"
     volumes:
-      - faka_data:/data
-
-volumes:
-  faka_data:
+      - ./data:/data
