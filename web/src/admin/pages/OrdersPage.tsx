@@ -167,9 +167,12 @@ export const OrdersPage: React.FC = () => {
             <TableLoading label="正在加载订单…" />
           ) : result.items.length === 0 ? (
             <EmptyState
+              illustration="orders"
               title="暂无匹配订单"
               description={
-                query || statusFilter ? '可尝试清空筛选条件查看全部订单流水。' : undefined
+                query || statusFilter
+                  ? '当前筛选条件下暂无订单记录，可清空筛选条件查看全部订单流水。'
+                  : '买家在前台下单后，所有交易流水与发货状态将实时展示在这里。'
               }
               action={
                 (query || statusFilter) && (

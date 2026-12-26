@@ -372,8 +372,48 @@ export const CardsPage: React.FC = () => {
             <TableLoading label="正在加载卡密…" />
           ) : result.items.length === 0 ? (
             <EmptyState
+              illustration="cards"
               title="暂无匹配卡密"
-              description="点击右上角「批量导入」为指定规格添加加密卡密库存。"
+              description={
+                skuFilter || statusFilter || searchQuery
+                  ? '当前筛选条件下没有卡密记录，可清空筛选查看全部库存。'
+                  : '为商品规格批量加密入库卡密后，买家付款完成即可自动发货。'
+              }
+              action={
+                skuFilter || statusFilter || searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSkuFilterChange('');
+                      setStatusFilter('');
+                      setSearchInput('');
+                      setSearchQuery('');
+                      setPage(1);
+                    }}
+                    className="inline-flex items-center justify-center h-[38px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                    style={{
+                      border: '1px solid var(--ui-border-strong)',
+                      backgroundColor: 'var(--ui-surface)',
+                      color: 'var(--ui-fg)',
+                    }}
+                  >
+                    清空筛选
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openImportDrawer}
+                    className="inline-flex items-center gap-1.5 h-[40px] px-5 rounded-[10px] text-[13.5px] font-medium cursor-pointer transition-opacity hover:opacity-90"
+                    style={{
+                      backgroundColor: 'var(--ui-primary)',
+                      color: 'var(--ui-fg-on-primary)',
+                    }}
+                  >
+                    <Upload className="w-4 h-4 shrink-0" />
+                    批量导入卡密
+                  </button>
+                )
+              }
             />
           ) : (
             <div className="overflow-x-auto">

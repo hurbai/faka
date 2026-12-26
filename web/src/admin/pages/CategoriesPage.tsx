@@ -234,20 +234,21 @@ export const CategoriesPage: React.FC = () => {
           <TableLoading label="正在加载分类…" />
         ) : items.length === 0 ? (
           <EmptyState
+            illustration="categories"
             title="暂无商品分类"
             description="创建分类后，商品即可按分类在前台展示与筛选。"
             action={
               <button
                 type="button"
                 onClick={openCreate}
-                className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-[40px] px-5 rounded-[10px] text-[13.5px] font-medium cursor-pointer transition-opacity hover:opacity-90"
                 style={{
                   backgroundColor: 'var(--ui-primary)',
                   color: 'var(--ui-fg-on-primary)',
                 }}
               >
-                <Plus className="w-3.5 h-3.5 shrink-0" />
-                新增分类
+                <Plus className="w-4 h-4 shrink-0" />
+                新增第一个分类
               </button>
             }
           />

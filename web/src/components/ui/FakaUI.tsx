@@ -875,24 +875,243 @@ export const TableLoading: React.FC<{ label?: string }> = ({ label = '正在加�
   </div>
 );
 
-/* ---------- Empty State ---------- */
+/* ---------- Empty State (Editorial Ink-Line + Terracotta Spot Illustration) ---------- */
+export type EmptyIllustrationType =
+  | 'default'
+  | 'products'
+  | 'categories'
+  | 'cards'
+  | 'images'
+  | 'orders'
+  | 'logs';
+
 export interface EmptyStateProps {
   title: string;
   description?: string;
   action?: React.ReactNode;
+  illustration?: EmptyIllustrationType;
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({ title, description, action }) => (
-  <div className="py-12 px-6 text-center">
-    <p className="text-[14.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+const EmptySpotIllustration: React.FC<{ type: EmptyIllustrationType }> = ({ type }) => {
+  const sparkle = (
+    <>
+      <circle cx="53" cy="14" r="9.5" fill="var(--ui-accent-wash)" />
+      <path
+        d="M53 9.5L54.15 12.85L57.5 14L54.15 15.15L53 18.5L51.85 15.15L48.5 14L51.85 12.85L53 9.5Z"
+        fill="var(--ui-accent)"
+      />
+    </>
+  );
+
+  if (type === 'products') {
+    return (
+      <svg width="72" height="58" viewBox="0 0 72 58" fill="none" aria-hidden="true">
+        {sparkle}
+        <path
+          d="M17 22L36 14L55 22V41L36 49L17 41V22Z"
+          fill="var(--ui-surface)"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M17 22L36 30L55 22"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M36 30V49"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+        />
+        <path
+          d="M26.5 18L45.5 26"
+          stroke="var(--ui-fg-muted)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          opacity="0.7"
+        />
+      </svg>
+    );
+  }
+
+  if (type === 'categories') {
+    return (
+      <svg width="72" height="58" viewBox="0 0 72 58" fill="none" aria-hidden="true">
+        {sparkle}
+        <path
+          d="M15 20C15 18.3431 16.3431 17 18 17H28.5L32.5 21H54C55.6569 21 57 22.3431 57 24V44C57 45.6569 55.6569 47 54 47H18C16.3431 47 15 45.6569 15 44V20Z"
+          fill="var(--ui-surface)"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M15 27H57"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M23 34H37M23 39.5H31"
+          stroke="var(--ui-fg-muted)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          opacity="0.7"
+        />
+      </svg>
+    );
+  }
+
+  if (type === 'cards') {
+    return (
+      <svg width="72" height="58" viewBox="0 0 72 58" fill="none" aria-hidden="true">
+        {sparkle}
+        <rect
+          x="14"
+          y="18"
+          width="44"
+          height="29"
+          rx="5"
+          fill="var(--ui-surface)"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.75"
+        />
+        <path
+          d="M14 26.5H58"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.6"
+        />
+        <circle cx="24" cy="36.5" r="3" stroke="var(--ui-fg)" strokeWidth="1.6" />
+        <path
+          d="M27 36.5H36M33 36.5V39.5M36 36.5V39"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M42 36.5H50"
+          stroke="var(--ui-fg-muted)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          opacity="0.7"
+        />
+      </svg>
+    );
+  }
+
+  if (type === 'images') {
+    return (
+      <svg width="72" height="58" viewBox="0 0 72 58" fill="none" aria-hidden="true">
+        {sparkle}
+        <rect
+          x="15"
+          y="16"
+          width="42"
+          height="31"
+          rx="5"
+          fill="var(--ui-surface)"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.75"
+        />
+        <circle cx="26" cy="25.5" r="2.6" stroke="var(--ui-fg-muted)" strokeWidth="1.5" />
+        <path
+          d="M16 42L27.5 31.5L35 38L42.5 30.5L56 42"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  if (type === 'logs') {
+    return (
+      <svg width="72" height="58" viewBox="0 0 72 58" fill="none" aria-hidden="true">
+        {sparkle}
+        <path
+          d="M36 14L52 20V31.5C52 40.5 45.2 46.8 36 50C26.8 46.8 20 40.5 20 31.5V20L36 14Z"
+          fill="var(--ui-surface)"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M29.5 31.5L34 36L43 27"
+          stroke="var(--ui-fg)"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  // Default & Orders: Editorial open ledger book
+  return (
+    <svg width="72" height="58" viewBox="0 0 72 58" fill="none" aria-hidden="true">
+      {sparkle}
+      <path
+        d="M36 22C31.5 18.2 24 17 16.5 18.2C15.6 18.35 15 19.1 15 20V43.5C15 44.4 15.8 45.1 16.7 45C24 43.9 31.5 45.1 36 48.5C40.5 45.1 48 43.9 55.3 45C56.2 45.1 57 44.4 57 43.5V20C57 19.1 56.4 18.35 55.5 18.2C48 17 40.5 18.2 36 22Z"
+        fill="var(--ui-surface)"
+        stroke="var(--ui-fg)"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M36 22V48.5"
+        stroke="var(--ui-fg)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M21.5 25.5C25.2 24.9 28.6 25.5 31 27M21.5 31.5C25.2 30.9 28.6 31.5 31 33M21.5 37.5C25.2 36.9 28.6 37.5 31 39"
+        stroke="var(--ui-fg-muted)"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+      <path
+        d="M50.5 25.5C46.8 24.9 43.4 25.5 41 27M50.5 31.5C46.8 30.9 43.4 31.5 41 33M50.5 37.5C46.8 36.9 43.4 37.5 41 39"
+        stroke="var(--ui-fg-muted)"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+    </svg>
+  );
+};
+
+export const EmptyState: React.FC<EmptyStateProps> = ({
+  title,
+  description,
+  action,
+  illustration = 'default',
+}) => (
+  <div className="py-16 sm:py-20 px-6 flex flex-col items-center justify-center text-center">
+    <div className="mb-4 select-none">
+      <EmptySpotIllustration type={illustration} />
+    </div>
+    <p
+      className="ui-serif text-[19px] sm:text-[20px] font-medium tracking-tight"
+      style={{ color: 'var(--ui-fg)' }}
+    >
       {title}
     </p>
     {description && (
-      <p className="text-[13px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+      <p
+        className="mt-2.5 max-w-[380px] text-[13.5px] leading-[1.7]"
+        style={{ color: 'var(--ui-fg-muted)' }}
+      >
         {description}
       </p>
     )}
-    {action && <div className="mt-4 flex justify-center">{action}</div>}
+    {action && <div className="mt-6 flex items-center justify-center gap-2.5">{action}</div>}
   </div>
 );
 

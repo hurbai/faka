@@ -97,8 +97,32 @@ export const AuditLogsPage: React.FC = () => {
             <TableLoading label="正在加载审计日志…" />
           ) : result.items.length === 0 ? (
             <EmptyState
+              illustration="logs"
               title="暂无匹配审计记录"
-              description={actionFilter ? '可切换为「全部操作」查看完整安全记录。' : undefined}
+              description={
+                actionFilter
+                  ? '当前操作分类下暂无安全审计记录，可切换为「全部操作」查看完整台账。'
+                  : '登录、改密、卡密查看与数据备份等关键安全操作将自动记录在这里。'
+              }
+              action={
+                actionFilter ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionFilter('');
+                      setPage(1);
+                    }}
+                    className="inline-flex items-center justify-center h-[38px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                    style={{
+                      border: '1px solid var(--ui-border-strong)',
+                      backgroundColor: 'var(--ui-surface)',
+                      color: 'var(--ui-fg)',
+                    }}
+                  >
+                    查看全部操作
+                  </button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="overflow-x-auto">

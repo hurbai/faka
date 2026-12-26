@@ -685,20 +685,21 @@ export const ProductsPage: React.FC = () => {
             <TableLoading label="正在加载商品…" />
           ) : pagedProducts.length === 0 ? (
             <EmptyState
+              illustration="products"
               title="暂无商品"
               description="创建商品并在编辑弹窗中配置多规格 SKU，即可导入卡密对外售卖。"
               action={
                 <button
                   type="button"
                   onClick={openCreateProduct}
-                  className="inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-[40px] px-5 rounded-[10px] text-[13.5px] font-medium cursor-pointer transition-opacity hover:opacity-90"
                   style={{
                     backgroundColor: 'var(--ui-primary)',
                     color: 'var(--ui-fg-on-primary)',
                   }}
                 >
-                  <Plus className="w-3.5 h-3.5 shrink-0" />
-                  新增商品
+                  <Plus className="w-4 h-4 shrink-0" />
+                  添加第一个商品
                 </button>
               }
             />

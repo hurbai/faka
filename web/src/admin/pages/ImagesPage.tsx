@@ -218,22 +218,23 @@ export const ImagesPage: React.FC = () => {
       ) : filteredImages.length === 0 ? (
         <TableCard>
           <EmptyState
+            illustration="images"
             title={filter === 'all' ? '暂无已上传图片' : '当前筛选下暂无图片'}
             description={
               filter === 'all'
-                ? '点击右上角「上传图片」或在商品管理、支付配置中上传图片后，将在此集中展示。'
+                ? '点击下方按钮上传图片，或在商品管理、支付配置中上传后将在此集中展示。'
                 : '可切换「全部」查看所有已上传的图片文件。'
             }
             action={
               filter === 'all' ? (
                 <Button
                   variant="primary"
-                  size="md"
+                  size="lg"
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
-                  上传图片
+                  <Upload className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+                  上传第一张图片
                 </Button>
               ) : (
                 <Button variant="secondary" size="md" onClick={() => setFilter('all')}>

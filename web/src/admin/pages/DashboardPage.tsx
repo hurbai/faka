@@ -252,6 +252,7 @@ export const DashboardPage: React.FC = () => {
           <TableLoading label="正在加载订单…" />
         ) : !data || data.recent_orders.length === 0 ? (
           <EmptyState
+            illustration="orders"
             title="暂无订单记录"
             description="买家下单后，最新成交流水将实时显示在这里。"
           />
