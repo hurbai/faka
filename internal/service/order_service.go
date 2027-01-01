@@ -482,8 +482,10 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 				res.DeliveryContent = plain
 			}
 		}
-		if note, err := s.repo.GetProductDeliveryNote(ctx, order.ProductID); err == nil && note != "" {
-			res.DeliveryNote = note
+		if order.DeliveryType != "manual" {
+			if note, err := s.repo.GetProductDeliveryNote(ctx, order.ProductID); err == nil && note != "" {
+				res.DeliveryNote = note
+			}
 		}
 	}
 
@@ -565,8 +567,10 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 					item.DeliveryContent = plain
 				}
 			}
-			if note, err := s.repo.GetProductDeliveryNote(ctx, o.ProductID); err == nil && note != "" {
-				item.DeliveryNote = note
+			if o.DeliveryType != "manual" {
+				if note, err := s.repo.GetProductDeliveryNote(ctx, o.ProductID); err == nil && note != "" {
+					item.DeliveryNote = note
+				}
 			}
 		}
 		matched = append(matched, item)
@@ -678,8 +682,8 @@ func (s *OrderService) AdminManualDeliver(ctx context.Context, orderNo, actor, i
 				DeliveredAt: deliveredAt,
 			})
 			if s.emailSvc != nil {
-				deliveryNote, _ := s.repo.GetProductDeliveryNote(ctx, o.ProductID)
-				s.emailSvc.SendOrderDeliveryAsync(o, nil, deliveryNote, plainContent)
+				manualNote, _ := s.repo.GetProductManualPaidNote(ctx, o.ProductID)
+				s.emailSvc.SendOrderDeliveryAsync(o, nil, manualNote, plainContent)
 			}
 		}
 		_ = s.repo.InsertAuditLog(ctx, actor, "order_manual_deliver", orderNo,

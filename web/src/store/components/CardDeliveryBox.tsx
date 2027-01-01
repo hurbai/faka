@@ -305,28 +305,22 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({
         </div>
       )}
 
-      {trimmedManualPaidNote && (
-        <PostPaymentNoteCard
-          title="使用说明"
-          content={trimmedManualPaidNote}
-          className={cards.length > 0 || trimmedContent || deliveryType === 'manual' ? 'mt-4' : ''}
-        />
-      )}
-
-      {trimmedNote && (
-        <PostPaymentNoteCard
-          title="使用说明"
-          content={trimmedNote}
-          className={
-            cards.length > 0 || trimmedContent || trimmedManualPaidNote || deliveryType === 'manual'
-              ? 'mt-4'
-              : ''
-          }
-        />
-      )}
+      {(() => {
+        const displayNote = deliveryType === 'manual' ? trimmedManualPaidNote : trimmedNote;
+        if (!displayNote) return null;
+        return (
+          <PostPaymentNoteCard
+            title="使用说明"
+            content={displayNote}
+            className={cards.length > 0 || trimmedContent || deliveryType === 'manual' ? 'mt-4' : ''}
+          />
+        );
+      })()}
 
       <p className="mt-3 text-[12.5px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
-        请妥善保存以上卡密。后续也可随时通过「订单查询」凭下单邮箱或订单号与查单密码再次查看。
+        {deliveryType === 'manual'
+          ? '请妥善保存以上交付信息。后续也可随时通过「订单查询」凭下单邮箱或订单号与查单密码再次查看。'
+          : '请妥善保存以上卡密。后续也可随时通过「订单查询」凭下单邮箱或订单号与查单密码再次查看。'}
       </p>
     </div>
   );

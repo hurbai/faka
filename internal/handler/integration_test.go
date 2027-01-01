@@ -1319,13 +1319,13 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 		t.Fatalf("delivery_content must be encrypted at rest in DB, got %q", rawCT)
 	}
 
-	// 5. Buyer status with valid token & QueryOrders both receive decrypted delivery_content + delivery_note
+	// 5. Buyer status with valid token & QueryOrders both receive decrypted delivery_content + manual_paid_note (and never duplicate auto delivery_note)
 	wStatus := env.doJSON(http.MethodGet, "/api/v1/orders/"+created.OrderNo+"/status?token="+created.DeliveryToken, nil, "10.12.0.1")
 	var stEnv apiEnvelope
 	_ = json.Unmarshal(wStatus.Body.Bytes(), &stEnv)
 	var stRes service.OrderStatusResult
 	_ = json.Unmarshal(stEnv.Data, &stRes)
-	if stRes.Status != "delivered" || stRes.DeliveryContent != manualMsg || stRes.DeliveryNote != prod.DeliveryNote || stRes.BuyerNote != buyerNote {
+	if stRes.Status != "delivered" || !stRes.TokenValid || stRes.DeliveryContent != manualMsg || stRes.ManualPaidNote != prod.ManualPaidNote || stRes.DeliveryNote != "" || stRes.BuyerNote != buyerNote {
 		t.Fatalf("unexpected delivered manual status result: %+v", stRes)
 	}
 
@@ -1337,7 +1337,7 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 	_ = json.Unmarshal(wQuery.Body.Bytes(), &qEnv)
 	var qRes []service.OrderStatusResult
 	_ = json.Unmarshal(qEnv.Data, &qRes)
-	if len(qRes) != 1 || qRes[0].DeliveryContent != manualMsg || qRes[0].DeliveryNote != prod.DeliveryNote || qRes[0].BuyerNote != buyerNote {
+	if len(qRes) != 1 || !qRes[0].TokenValid || qRes[0].DeliveryContent != manualMsg || qRes[0].ManualPaidNote != prod.ManualPaidNote || qRes[0].DeliveryNote != "" || qRes[0].BuyerNote != buyerNote {
 		t.Fatalf("unexpected QueryOrders result for manual order: %+v", qRes)
 	}
 

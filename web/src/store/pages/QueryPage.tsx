@@ -562,7 +562,11 @@ export const QueryPage: React.FC = () => {
                         className="text-[12px] font-medium px-2.5 py-0.5 rounded-full"
                         style={{ backgroundColor: badge.bg, color: badge.fg }}
                       >
-                        {badge.label}
+                        {item.delivery_type === 'manual' && item.status === 'delivered'
+                          ? '已发货'
+                          : item.delivery_type === 'manual' && item.status === 'paid'
+                          ? '待发货'
+                          : badge.label}
                       </span>
                       <span
                         className="ui-mono text-[13.5px] font-medium break-all"
@@ -592,7 +596,12 @@ export const QueryPage: React.FC = () => {
                       style={{ color: 'var(--ui-fg-muted)' }}
                     >
                       {item.created_at && <span>下单：{formatDateTime(item.created_at)}</span>}
-                      {item.delivered_at && <span>发卡：{formatDateTime(item.delivered_at)}</span>}
+                      {item.delivered_at && (
+                        <span>
+                          {item.delivery_type === 'manual' ? '发货' : '发卡'}：
+                          {formatDateTime(item.delivered_at)}
+                        </span>
+                      )}
                     </div>
                   </div>
 

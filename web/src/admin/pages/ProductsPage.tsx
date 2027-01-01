@@ -1486,32 +1486,34 @@ export const ProductsPage: React.FC = () => {
               </p>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label className="block text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
-                  使用说明（选填）
-                </label>
-                <span
-                  className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11.5px] font-medium"
-                  style={{
-                    backgroundColor: 'var(--ui-accent-wash)',
-                    color: 'var(--ui-accent-fg)',
-                  }}
-                >
-                  仅付款成功后可见
-                </span>
+            {prodForm.delivery_type === 'auto' && (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
+                    使用说明（选填）
+                  </label>
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11.5px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--ui-accent-wash)',
+                      color: 'var(--ui-accent-fg)',
+                    }}
+                  >
+                    仅付款成功后可见
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  value={prodForm.delivery_note}
+                  onChange={(e) => setProdForm({ ...prodForm, delivery_note: e.target.value })}
+                  className="ui-input w-full px-3 py-2.5 text-[13px] leading-relaxed resize-y"
+                  placeholder={'例如：兑换地址 https://redeem.example.com\n操作步骤：登录账号 → 粘贴上方卡密 → 立即激活'}
+                />
+                <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                  买家付款成功发卡后，会展示在卡密下方及发货邮件中（其中的 http/https 链接将自动可点击）；未付款前不会在前台任何位置暴露。
+                </p>
               </div>
-              <textarea
-                rows={3}
-                value={prodForm.delivery_note}
-                onChange={(e) => setProdForm({ ...prodForm, delivery_note: e.target.value })}
-                className="ui-input w-full px-3 py-2.5 text-[13px] leading-relaxed resize-y"
-                placeholder={'例如：兑换地址 https://redeem.example.com\n操作步骤：登录账号 → 粘贴上方卡密 → 立即激活'}
-              />
-              <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
-                买家付款成功发卡后，会展示在卡密下方及发货邮件中（其中的 http/https 链接将自动可点击）；未付款前不会在前台任何位置暴露。
-              </p>
-            </div>
+            )}
 
             {!editingProd && (
               <div
