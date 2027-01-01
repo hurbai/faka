@@ -500,8 +500,8 @@ export const HomePage: React.FC = () => {
                           ? '有货'
                           : product.stock_display_mode === 'status'
                           ? product.stock_level === 'high'
-                            ? '库存大量'
-                            : '库存少量'
+                            ? '有库存'
+                            : '库存紧张'
                           : `余 ${totalStock} 件`}
                       </div>
                     )}
@@ -717,8 +717,8 @@ export const HomePage: React.FC = () => {
                           ? '有货'
                           : product.stock_display_mode === 'status'
                           ? product.stock_level === 'high'
-                            ? '大量'
-                            : '少量'
+                            ? '有库存'
+                            : '库存紧张'
                           : `库存 ${totalStock}`}
                       </span>
                     )}
