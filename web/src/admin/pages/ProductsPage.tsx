@@ -1077,6 +1077,9 @@ export const ProductsPage: React.FC = () => {
               <div>
                 <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
                   排序权重
+                  <span className="font-normal text-[11.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                    （数字越小越靠前）
+                  </span>
                 </label>
                 <input
                   type="number"
@@ -1084,9 +1087,6 @@ export const ProductsPage: React.FC = () => {
                   onChange={(e) => setProdForm({ ...prodForm, sort_order: Number(e.target.value) })}
                   className="ui-input ui-tabular w-full h-[36px] px-3 text-[13px]"
                 />
-                <p className="text-[11.5px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
-                  数字越小越靠前，前台同步按此顺序展示
-                </p>
               </div>
             </div>
 
