@@ -233,6 +233,27 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 		}
 	}
 
+	// 2c. Product-specific seo_keywords & seo_description override global keywords & summary
+	prod.SEOKeywords = "云端笔记专属词,Markdown同步,激活码"
+	prod.SEODescription = "商品专属SEO描述：多端同步激活码即时自动发货。"
+	if err := repo.UpdateProduct(context.Background(), prod); err != nil {
+		t.Fatalf("UpdateProduct with SEO fields: %v", err)
+	}
+	pCustomReq := httptest.NewRequest(http.MethodGet, "/product/cloud-notes-pro", nil)
+	pCustomReq.Header.Set("User-Agent", browserUA)
+	pCustomRec := httptest.NewRecorder()
+	router.ServeHTTP(pCustomRec, pCustomReq)
+	pCustomHTML := pCustomRec.Body.String()
+	for _, want := range []string{
+		`name="description" content="商品专属SEO描述：多端同步激活码即时自动发货。"`,
+		`name="keywords" content="云端笔记专属词,Markdown同步,激活码"`,
+		`property="og:description" content="商品专属SEO描述：多端同步激活码即时自动发货。"`,
+	} {
+		if !strings.Contains(pCustomHTML, want) {
+			t.Fatalf("product custom SEO HTML missing %q\ngot: %s", want, pCustomHTML)
+		}
+	}
+
 	// 3. /admin and /order/FK123 must include noindex, nofollow and keep #root empty
 	for _, privatePath := range []string{"/admin", "/admin/orders", "/order/FK202612250001"} {
 		rec := httptest.NewRecorder()

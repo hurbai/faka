@@ -103,9 +103,10 @@ export const HomePage: React.FC = () => {
     const siteSubtitle = siteConfig?.site_subtitle?.trim();
     setPageMeta(
       siteSubtitle ? `${siteName} - ${siteSubtitle}` : siteName,
-      siteSubtitle || `${siteName}，全天 24 小时自动发货数字商品平台。`
+      siteSubtitle || `${siteName}，全天 24 小时自动发货数字商品平台。`,
+      siteConfig?.seo_keywords
     );
-  }, [siteConfig?.site_name, siteConfig?.site_subtitle]);
+  }, [siteConfig?.site_name, siteConfig?.site_subtitle, siteConfig?.seo_keywords]);
 
   const isMinimalTheme = themeId === 'faka-minimal';
   const announcement = (siteConfig?.announcement || '').trim();
