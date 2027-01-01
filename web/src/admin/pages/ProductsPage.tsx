@@ -1103,6 +1103,47 @@ export const ProductsPage: React.FC = () => {
               />
             </div>
 
+            <div
+              className="rounded-[12px] p-4 space-y-3.5"
+              style={{
+                backgroundColor: 'var(--ui-bg-subtle)',
+                border: '1px solid var(--ui-border)',
+              }}
+            >
+              <div>
+                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                  商品 SEO 设置（选填）
+                </div>
+                <div className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  用于搜索引擎收录与社交分享卡片；留空时自动沿用商品简介与全站 SEO 关键词。
+                </div>
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  SEO 关键词
+                </label>
+                <input
+                  type="text"
+                  value={prodForm.seo_keywords}
+                  onChange={(e) => setProdForm({ ...prodForm, seo_keywords: e.target.value })}
+                  className="ui-input w-full h-[36px] px-3 text-[13px]"
+                  placeholder="多个关键词请用英文逗号分隔，如：云端笔记,激活码,正版授权"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  SEO 描述
+                </label>
+                <textarea
+                  rows={2}
+                  value={prodForm.seo_description}
+                  onChange={(e) => setProdForm({ ...prodForm, seo_description: e.target.value })}
+                  className="ui-input w-full px-3 py-2 text-[13px] leading-relaxed resize-y"
+                  placeholder="建议 50-160 字，概括商品核心卖点与发货方式"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
                 商品封面图
@@ -1479,47 +1520,6 @@ export const ProductsPage: React.FC = () => {
                     { value: 'status', label: '库存状态' },
                     { value: 'hidden', label: '隐藏库存' },
                   ]}
-                />
-              </div>
-            </div>
-
-            <div
-              className="rounded-[12px] p-4 space-y-3.5"
-              style={{
-                backgroundColor: 'var(--ui-bg-subtle)',
-                border: '1px solid var(--ui-border)',
-              }}
-            >
-              <div>
-                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-                  商品 SEO 设置（选填）
-                </div>
-                <div className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                  用于搜索引擎收录与社交分享卡片；留空时自动沿用商品简介与全站 SEO 关键词。
-                </div>
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                  SEO 关键词
-                </label>
-                <input
-                  type="text"
-                  value={prodForm.seo_keywords}
-                  onChange={(e) => setProdForm({ ...prodForm, seo_keywords: e.target.value })}
-                  className="ui-input w-full h-[36px] px-3 text-[13px]"
-                  placeholder="多个关键词请用英文逗号分隔，如：云端笔记,激活码,正版授权"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
-                  SEO 描述
-                </label>
-                <textarea
-                  rows={2}
-                  value={prodForm.seo_description}
-                  onChange={(e) => setProdForm({ ...prodForm, seo_description: e.target.value })}
-                  className="ui-input w-full px-3 py-2 text-[13px] leading-relaxed resize-y"
-                  placeholder="建议 50-160 字，概括商品核心卖点与发货方式"
                 />
               </div>
             </div>
