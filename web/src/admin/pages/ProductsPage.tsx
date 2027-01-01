@@ -182,7 +182,7 @@ export const ProductsPage: React.FC = () => {
   const [defaultOrigPriceYuan, setDefaultOrigPriceYuan] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryTarget, setGalleryTarget] = useState<'cover' | 'markdown' | null>(null);
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [galleryImages, setGalleryImages] = useState<GalleryImageItem[]>([]);
 
@@ -348,8 +348,8 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
-  const openCoverGallery = async () => {
-    setGalleryOpen(true);
+  const openImageGallery = async (target: 'cover' | 'markdown') => {
+    setGalleryTarget(target);
     setGalleryLoading(true);
     try {
       const list = await apiRequest<GalleryImageItem[]>('/api/v1/admin/uploads');
@@ -359,6 +359,33 @@ export const ProductsPage: React.FC = () => {
     } finally {
       setGalleryLoading(false);
     }
+  };
+
+  const handleSelectGalleryImage = (img: GalleryImageItem) => {
+    if (galleryTarget === 'markdown') {
+      const textarea = mdTextareaRef.current;
+      const cur = prodForm.description_md || '';
+      const start = textarea ? textarea.selectionStart : cur.length;
+      const end = textarea ? textarea.selectionEnd : cur.length;
+      const safeStart = Math.min(start, cur.length);
+      const safeEnd = Math.min(end, cur.length);
+      const insertion = `\n![图片说明](${img.url})\n`;
+      setMdMode('edit');
+      setProdForm((prev) => ({
+        ...prev,
+        description_md:
+          (prev.description_md || '').slice(0, safeStart) +
+          insertion +
+          (prev.description_md || '').slice(safeEnd),
+      }));
+      setGalleryTarget(null);
+      showToast('图片已插入商品详情', 'success');
+      return;
+    }
+
+    setProdForm((prev) => ({ ...prev, cover_image: img.url }));
+    setGalleryTarget(null);
+    showToast('已选择封面图', 'success');
   };
 
   const uploadAndInsertMdImages = async (rawFiles: File[]) => {
@@ -1240,7 +1267,7 @@ export const ProductsPage: React.FC = () => {
                     <button
                       type="button"
                       disabled={uploadingImage}
-                      onClick={() => void openCoverGallery()}
+                      onClick={() => void openImageGallery('cover')}
                       className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
                       style={{
                         border: '1px solid var(--ui-border-strong)',
@@ -1381,6 +1408,21 @@ export const ProductsPage: React.FC = () => {
                       <ImagePlus className="w-3.5 h-3.5" />
                     )}
                     {uploadingMdImage ? '上传中…' : '插入图片'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={uploadingMdImage}
+                    onClick={() => void openImageGallery('markdown')}
+                    className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                    style={{
+                      border: '1px solid var(--ui-border-strong)',
+                      backgroundColor: 'var(--ui-surface)',
+                      color: 'var(--ui-fg)',
+                    }}
+                  >
+                    <Images className="w-3.5 h-3.5" />
+                    图库选择
                   </button>
 
                   <SegmentedTabs
@@ -1958,21 +2000,30 @@ export const ProductsPage: React.FC = () => {
         </div>
       </Modal>
 
-      {/* Uploaded Image Library Picker Modal */}
+      {/* Uploaded Image Library Picker Modal (Cover + Markdown Detail) */}
       <Modal
-        open={galleryOpen}
-        onClose={() => setGalleryOpen(false)}
-        title="从图片库选择封面图"
-        subtitle="点击任意已上传图片即可应用为当前商品封面"
+        open={Boolean(galleryTarget)}
+        onClose={() => setGalleryTarget(null)}
+        title={galleryTarget === 'markdown' ? '从图片库插入详情图片' : '从图片库选择封面图'}
+        subtitle={
+          galleryTarget === 'markdown'
+            ? '点击任意已上传图片即可插入到商品详情光标处'
+            : '点击任意已上传图片即可应用为当前商品封面'
+        }
         width={680}
         footer={
           <>
             <button
               type="button"
-              disabled={uploadingImage}
+              disabled={uploadingImage || uploadingMdImage}
               onClick={() => {
-                setGalleryOpen(false);
-                fileInputRef.current?.click();
+                const target = galleryTarget;
+                setGalleryTarget(null);
+                if (target === 'markdown') {
+                  mdFileInputRef.current?.click();
+                } else {
+                  fileInputRef.current?.click();
+                }
               }}
               className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
               style={{
@@ -1986,7 +2037,7 @@ export const ProductsPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setGalleryOpen(false)}
+              onClick={() => setGalleryTarget(null)}
               className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
               style={{
                 border: '1px solid var(--ui-border-strong)',
@@ -2036,8 +2087,13 @@ export const ProductsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setGalleryOpen(false);
-                  fileInputRef.current?.click();
+                  const target = galleryTarget;
+                  setGalleryTarget(null);
+                  if (target === 'markdown') {
+                    mdFileInputRef.current?.click();
+                  } else {
+                    fileInputRef.current?.click();
+                  }
                 }}
                 className="inline-flex items-center justify-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
                 style={{
@@ -2053,16 +2109,15 @@ export const ProductsPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[55vh] overflow-y-auto pr-0.5">
             {galleryImages.map((img) => {
-              const selected = prodForm.cover_image === img.url;
+              const selected =
+                galleryTarget === 'cover'
+                  ? prodForm.cover_image === img.url
+                  : (prodForm.description_md || '').includes(img.url);
               return (
                 <button
                   key={img.filename}
                   type="button"
-                  onClick={() => {
-                    setProdForm((prev) => ({ ...prev, cover_image: img.url }));
-                    setGalleryOpen(false);
-                    showToast('已选择封面图', 'success');
-                  }}
+                  onClick={() => handleSelectGalleryImage(img)}
                   className="group text-left rounded-[10px] overflow-hidden transition-all cursor-pointer focus:outline-none focus-visible:outline-none"
                   style={{
                     backgroundColor: 'var(--ui-surface)',
