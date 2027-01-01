@@ -556,7 +556,7 @@ export const SettingsPage: React.FC = () => {
                     >
                       <div className="flex items-center gap-1.5 mb-2">
                         <Bell
-                          className="w-4 h-4 shrink-0"
+                          className="w-3.5 h-3.5 shrink-0"
                           style={{ color: 'var(--ui-accent)' }}
                           aria-hidden="true"
                         />

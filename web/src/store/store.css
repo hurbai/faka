@@ -147,7 +147,7 @@
 
 /* Compact variant for storefront announcement callout & admin preview */
 .store-markdown.store-markdown-compact {
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.7;
 }
 
@@ -155,7 +155,7 @@
 .store-markdown.store-markdown-compact h2,
 .store-markdown.store-markdown-compact h3,
 .store-markdown.store-markdown-compact h4 {
-  font-size: 14.5px;
+  font-size: 14px;
   margin-top: 0.65em;
   margin-bottom: 0.35em;
 }
