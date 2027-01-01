@@ -512,6 +512,7 @@ func renderSkeletonHTML(opts skeletonOptions) string {
 
 	var b strings.Builder
 	b.WriteString(`<style>` +
+		`html{scrollbar-gutter:stable}` +
 		`@keyframes faka-pulse{0%,100%{opacity:1}50%{opacity:.45}}` +
 		`.faka-sk{animation:faka-pulse 1.6s ease-in-out infinite}` +
 		`.faka-sk-nav{max-width:1160px;height:100%;margin:0 auto;padding:0 16px;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box}` +

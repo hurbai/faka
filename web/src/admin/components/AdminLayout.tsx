@@ -423,7 +423,7 @@ export const AdminLayout: React.FC = () => {
           </header>
 
           {/* Independently Scrollable Full-Width Workspace Content */}
-          <main className="flex-1 w-full min-w-0 overflow-y-auto overflow-x-clip">
+          <main className="flex-1 w-full min-w-0 overflow-y-auto overflow-x-clip [scrollbar-gutter:stable]">
             <div key={refreshKey} className="w-full px-5 sm:px-8 py-6 sm:py-8">
               <Outlet />
             </div>

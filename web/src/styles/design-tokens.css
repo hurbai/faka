@@ -150,6 +150,16 @@ body {
   overflow-x: clip;
 }
 
+/* Reserve classic scrollbar gutter on storefront so centered header/logo/content never shift horizontally */
+html[data-ui-preset] {
+  scrollbar-gutter: stable;
+}
+
+/* Avoid double right-gutter when Headless UI Dialog applies overflow:hidden + padding-right */
+html[data-ui-preset][style*="overflow: hidden"] {
+  scrollbar-gutter: auto;
+}
+
 .ui-serif {
   font-family: var(--ui-font-serif);
 }
