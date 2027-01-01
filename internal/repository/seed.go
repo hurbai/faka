@@ -8,9 +8,10 @@ import (
 	"faka/internal/security"
 )
 
-// Seed populates initial admin account, site settings, payment configs, and sample catalog
-// on a fresh database. All operations are idempotent.
-func (r *Repository) Seed(ctx context.Context, cipher *security.Cipher) error {
+// SeedBase populates only essential system records (default admin account, site settings,
+// and empty payment channel shells) on a fresh database, with ZERO demo categories, products, or cards.
+// All operations are idempotent.
+func (r *Repository) SeedBase(ctx context.Context) error {
 	// 1. Default admin (admin / admin123, must_change_password = 1)
 	var adminCount int
 	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(1) FROM admins").Scan(&adminCount); err != nil {
@@ -34,8 +35,8 @@ func (r *Repository) Seed(ctx context.Context, cipher *security.Cipher) error {
 	defaultSettings := map[string]string{
 		"site_name":               "Faka",
 		"site_subtitle":           "轻量、高安全自动发卡平台",
-		"announcement":            "全天 24 小时自动发卡，支付成功后自动展示卡密。请妥善保管订单号与查询密码。",
-		"contact_info":            "support@example.com",
+		"announcement":            "",
+		"contact_info":            "",
 		"seo_keywords":            "自动发卡,数字商品,卡密商城",
 		"theme":                   "faka-warm",
 		"default_color_mode":      "system",
@@ -49,7 +50,7 @@ func (r *Repository) Seed(ctx context.Context, cipher *security.Cipher) error {
 		}
 	}
 
-	// 3. Default payment configs
+	// 3. Default payment configs (all real gateways disabled by default)
 	paymentSeeds := []struct {
 		provider    string
 		displayName string
@@ -70,6 +71,22 @@ func (r *Repository) Seed(ctx context.Context, cipher *security.Cipher) error {
 			return fmt.Errorf("seed payment_config %s: %w", ps.provider, err)
 		}
 	}
+
+	return nil
+}
+
+// Seed populates essential base records plus sample categories, products, SKUs, and test card keys
+// (used by automated tests or when FAKA_SEED_DEMO=true). All operations are idempotent.
+func (r *Repository) Seed(ctx context.Context, cipher *security.Cipher) error {
+	if err := r.SeedBase(ctx); err != nil {
+		return err
+	}
+
+	// Populate demo announcement/contact only when demo seed is explicitly requested and still blank
+	_, _ = r.db.ExecContext(ctx, `UPDATE site_settings SET value = ? WHERE key = 'announcement' AND value = ''`,
+		"全天 24 小时自动发卡，支付成功后自动展示卡密。请妥善保管订单号与查询密码。")
+	_, _ = r.db.ExecContext(ctx, `UPDATE site_settings SET value = ? WHERE key = 'contact_info' AND value = ''`,
+		"support@example.com")
 
 	// 4. Sample categories, products, SKUs, and encrypted test card keys (only when categories is empty)
 	var catCount int

@@ -37,8 +37,14 @@ func main() {
 	defer db.Close()
 
 	repo := repository.New(db)
-	if err := repo.Seed(context.Background(), cipher); err != nil {
-		log.Fatalf("seed database: %v", err)
+	if cfg.SeedDemo {
+		if err := repo.Seed(context.Background(), cipher); err != nil {
+			log.Fatalf("seed database: %v", err)
+		}
+	} else {
+		if err := repo.SeedBase(context.Background()); err != nil {
+			log.Fatalf("init database: %v", err)
+		}
 	}
 
 	notifier := events.NewLogNotifier()

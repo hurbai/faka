@@ -15,7 +15,7 @@
 
 ## 默认管理员账号
 
-首次启动会自动初始化数据库与示例商品数据：
+首次启动会自动初始化纯净空库（仅创建默认管理员账号与基础配置，**不写入任何演示商品或卡密**；如需体验示例商品可设置环境变量 `FAKA_SEED_DEMO=true`）：
 
 - **后台入口**：`/admin`
 - **默认用户名**：`admin`
@@ -38,6 +38,7 @@
 | `FAKA_CARD_KEY` | *(空)* | **重要**：AES-256-GCM 主密钥，可用 `openssl rand -hex 32` 生成。请务必离线备份，丢失将无法解密已有卡密！ |
 | `FAKA_SESSION_SECRET` | *(空)* | 可选，后台会话与发卡 Token 签名密钥；留空时自动基于 `FAKA_CARD_KEY` 派生。 |
 | `FAKA_ENABLE_MOCK_PAY` | `false` | 是否启用测试模拟支付，**生产环境严禁设为 `true`**。 |
+| `FAKA_SEED_DEMO` | `false` | 首次启动是否写入演示分类/商品/测试卡密；默认 `false`（纯净无数据）。 |
 | `FAKA_ORDER_EXPIRE_MINUTES` | `15` | 待支付订单超时关闭分钟数。 |
 | `FAKA_COOKIE_SECURE` | `auto` | Cookie `Secure` 标志策略：`auto` / `true` / `false`。 |
 | `FAKA_TRUSTED_PROXIES` | *(空)* | 可信反向代理 IP（逗号分隔），用于准确获取客户端真实 IP。 |

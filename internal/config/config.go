@@ -19,6 +19,7 @@ type Config struct {
 	CardKey           string
 	SessionSecret     []byte
 	EnableMockPay     bool
+	SeedDemo          bool
 	OrderExpireMin    int
 	TrustedProxies    []string
 	CookieSecureMode  string // "auto" | "true" | "false"
@@ -82,6 +83,7 @@ func Load() (*Config, error) {
 		CardKey:          cardKey,
 		SessionSecret:    sessionSecret,
 		EnableMockPay:    strings.EqualFold(strings.TrimSpace(os.Getenv("FAKA_ENABLE_MOCK_PAY")), "true"),
+		SeedDemo:         strings.EqualFold(strings.TrimSpace(os.Getenv("FAKA_SEED_DEMO")), "true"),
 		OrderExpireMin:   orderExpireMin,
 		TrustedProxies:   trustedProxies,
 		CookieSecureMode: strings.ToLower(strings.TrimSpace(getEnv("FAKA_COOKIE_SECURE", "auto"))),

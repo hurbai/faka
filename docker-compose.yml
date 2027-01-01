@@ -19,6 +19,8 @@ services:
       FAKA_BASE_URL: "${FAKA_BASE_URL:-https://faka.example.com}"
       # 生产环境务必保持 false，切勿开启模拟支付
       FAKA_ENABLE_MOCK_PAY: "${FAKA_ENABLE_MOCK_PAY:-false}"
+      # 是否写入演示商品/测试卡密（默认 false，纯净无数据部署）
+      FAKA_SEED_DEMO: "${FAKA_SEED_DEMO:-false}"
       # 反向代理场景可设为 auto / true
       FAKA_COOKIE_SECURE: "${FAKA_COOKIE_SECURE:-auto}"
       # 订单未支付自动过期分钟数
