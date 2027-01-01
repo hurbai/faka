@@ -234,6 +234,7 @@ export const ProductDetailPage: React.FC = () => {
   const [selectedSkuId, setSelectedSkuId] = useState<number>(0);
   const [quantity, setQuantity] = useState(1);
   const [buyerEmail, setBuyerEmail] = useState('');
+  const [buyerNote, setBuyerNote] = useState('');
   const [queryPassword, setQueryPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [payChannel, setPayChannel] = useState('');
@@ -386,6 +387,8 @@ export const ProductDetailPage: React.FC = () => {
       ? (selectedSku.original_price_fen - selectedSku.price_fen) * quantity
       : 0;
 
+  const isManualProduct = product?.delivery_type === 'manual';
+
   const canSubmit =
     !submitting &&
     !outOfStock &&
@@ -393,7 +396,8 @@ export const ProductDetailPage: React.FC = () => {
     !noEligibleChannel &&
     Boolean(selectedChannelState) &&
     buyerEmail.trim().includes('@') &&
-    queryPassword.trim().length >= 4;
+    queryPassword.trim().length >= 4 &&
+    (!isManualProduct || buyerNote.trim().length > 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -403,6 +407,10 @@ export const ProductDetailPage: React.FC = () => {
     }
     if (!buyerEmail.trim() || !buyerEmail.includes('@')) {
       showToast('请输入有效的接收邮箱', 'error');
+      return;
+    }
+    if (isManualProduct && !buyerNote.trim()) {
+      showToast('请填写发货所需的预留信息', 'error');
       return;
     }
     if (queryPassword.trim().length < 4) {
@@ -422,6 +430,7 @@ export const ProductDetailPage: React.FC = () => {
           sku_id: selectedSku.id,
           quantity,
           buyer_email: buyerEmail.trim(),
+          buyer_note: isManualProduct ? buyerNote.trim() : '',
           query_password: queryPassword.trim(),
           pay_channel: selectedChannelState.ch.code,
         }),
@@ -846,6 +855,37 @@ export const ProductDetailPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Buyer Reserved Info (Manual delivery products only) */}
+          {isManualProduct && (
+            <div>
+              <label
+                htmlFor="buyer-note"
+                className="block text-[13px] font-medium mb-1.5"
+                style={{ color: 'var(--ui-fg)' }}
+              >
+                预留信息 <span style={{ color: 'var(--ui-danger)' }}>*</span>
+              </label>
+              <textarea
+                id="buyer-note"
+                required
+                rows={2}
+                maxLength={500}
+                value={buyerNote}
+                onChange={(e) => setBuyerNote(e.target.value)}
+                placeholder={
+                  product?.manual_note_prompt?.trim() ||
+                  '请填写充值账号、联系微信/TG 等发货所需信息'
+                }
+                className="ui-input w-full px-3.5 py-2.5 text-[14px] leading-relaxed resize-y"
+              />
+              <p className="mt-1 text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                {product?.manual_note_prompt?.trim()
+                  ? '该商品为手动发货，请按提示准确填写，提交后将加密保存仅商家可见。'
+                  : '该商品为手动发货，请准确填写用于发货或充值的账号/联系方式，加密保存仅商家可见。'}
+              </p>
+            </div>
+          )}
 
           {/* Buyer Email */}
           <div>

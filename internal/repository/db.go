@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS products (
     description_md TEXT NOT NULL DEFAULT '',
     delivery_note TEXT NOT NULL DEFAULT '',
     delivery_type TEXT NOT NULL DEFAULT 'auto',
+    manual_note_prompt TEXT NOT NULL DEFAULT '',
     stock_display_mode TEXT NOT NULL DEFAULT 'exact',
     seo_keywords TEXT NOT NULL DEFAULT '',
     seo_description TEXT NOT NULL DEFAULT '',
@@ -111,6 +112,7 @@ CREATE TABLE IF NOT EXISTS orders (
     crypto_network TEXT NOT NULL DEFAULT '',
     crypto_address TEXT NOT NULL DEFAULT '',
     delivery_type TEXT NOT NULL DEFAULT 'auto',
+    buyer_note_ciphertext TEXT NOT NULL DEFAULT '',
     delivery_content_ciphertext TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'delivered', 'expired', 'closed', 'refunded')),
     client_ip TEXT NOT NULL DEFAULT '',
@@ -220,6 +222,11 @@ func OpenDB(dbPath string) (*sql.DB, error) {
 		return nil, fmt.Errorf("migrate products.delivery_type: %w", err)
 	}
 
+	if err := migrateAddColumnIfMissing(db, "products", "manual_note_prompt", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate products.manual_note_prompt: %w", err)
+	}
+
 	for _, col := range []string{"seo_keywords", "seo_description"} {
 		if err := migrateAddColumnIfMissing(db, "products", col, "TEXT NOT NULL DEFAULT ''"); err != nil {
 			_ = db.Close()
@@ -230,6 +237,11 @@ func OpenDB(dbPath string) (*sql.DB, error) {
 	if err := migrateAddColumnIfMissing(db, "orders", "delivery_type", "TEXT NOT NULL DEFAULT 'auto'"); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate orders.delivery_type: %w", err)
+	}
+
+	if err := migrateAddColumnIfMissing(db, "orders", "buyer_note_ciphertext", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate orders.buyer_note_ciphertext: %w", err)
 	}
 
 	if err := migrateAddColumnIfMissing(db, "orders", "delivery_content_ciphertext", "TEXT NOT NULL DEFAULT ''"); err != nil {

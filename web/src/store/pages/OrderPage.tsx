@@ -1040,6 +1040,25 @@ export const OrderPage: React.FC = () => {
                   <p className="text-[13.5px] max-w-[440px] mx-auto leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
                     本商品为人工发货商品，商家处理完成后将自动更新在本页面并发送至您的邮箱。您也可随时凭订单号与查单密码在「订单查询」查看进度。
                   </p>
+                  {order.buyer_note && (
+                    <div
+                      className="mt-3 max-w-[440px] mx-auto rounded-[12px] px-4 py-3 text-left"
+                      style={{
+                        backgroundColor: 'var(--ui-bg-subtle)',
+                        border: '1px solid var(--ui-border)',
+                      }}
+                    >
+                      <div className="text-[12px] mb-1" style={{ color: 'var(--ui-fg-muted)' }}>
+                        您的预留信息
+                      </div>
+                      <div
+                        className="text-[13.5px] whitespace-pre-wrap break-words"
+                        style={{ color: 'var(--ui-fg)' }}
+                      >
+                        {order.buyer_note}
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <>

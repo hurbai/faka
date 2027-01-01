@@ -23,6 +23,7 @@ type CreateOrderInput struct {
 	BuyerEmail    string `json:"buyer_email"`
 	QueryPassword string `json:"query_password"`
 	PayChannel    string `json:"pay_channel"`
+	BuyerNote     string `json:"buyer_note"`
 }
 
 type CreateOrderResult struct {
@@ -71,6 +72,7 @@ type OrderStatusResult struct {
 	ExpiresAt       time.Time  `json:"expires_at"`
 	CreatedAt       time.Time  `json:"created_at"`
 	DeliveryType    string     `json:"delivery_type"`
+	BuyerNote       string     `json:"buyer_note,omitempty"`
 	Cards           []string   `json:"cards,omitempty"`
 	DeliveryContent string     `json:"delivery_content,omitempty"`
 	DeliveryNote    string     `json:"delivery_note,omitempty"`
@@ -138,6 +140,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 	input.BuyerEmail = strings.TrimSpace(input.BuyerEmail)
 	input.QueryPassword = strings.TrimSpace(input.QueryPassword)
 	input.PayChannel = strings.TrimSpace(input.PayChannel)
+	input.BuyerNote = strings.TrimSpace(input.BuyerNote)
 
 	if input.SKUID <= 0 {
 		return nil, errors.New("请选择商品规格")
@@ -214,6 +217,21 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		return nil, errors.New("库存不足，请减少购买数量或稍后再试")
 	}
 
+	var buyerNoteCiphertext string
+	if prod.DeliveryType == "manual" {
+		if input.BuyerNote == "" {
+			return nil, errors.New("请填写发货所需的预留信息")
+		}
+		if len([]rune(input.BuyerNote)) > 500 {
+			return nil, errors.New("预留信息不能超过 500 字")
+		}
+		ct, err := s.cipher.Encrypt(input.BuyerNote)
+		if err != nil {
+			return nil, fmt.Errorf("加密预留信息失败: %w", err)
+		}
+		buyerNoteCiphertext = ct
+	}
+
 	orderNo, err := security.GenerateOrderNo()
 	if err != nil {
 		return nil, fmt.Errorf("生成订单号失败: %w", err)
@@ -286,8 +304,9 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		CryptoCurrency:     cryptoCurrency,
 		CryptoNetwork:      cryptoNetwork,
 		CryptoAddress:      cryptoAddress,
-		DeliveryType:       prod.DeliveryType,
-		Status:             "pending",
+		DeliveryType:        prod.DeliveryType,
+		BuyerNoteCiphertext: buyerNoteCiphertext,
+		Status:              "pending",
 		ClientIP:           clientIP,
 		ExpiresAt:          expiresAt,
 	}
@@ -436,8 +455,15 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 		DeliveryType:   repository.NormalizeDeliveryType(order.DeliveryType),
 	}
 
+	hasValidToken := security.VerifyDeliveryToken(s.cfg.SessionSecret, order.OrderNo, token)
+	if hasValidToken && strings.TrimSpace(order.BuyerNoteCiphertext) != "" {
+		if plain, decErr := s.cipher.Decrypt(order.BuyerNoteCiphertext); decErr == nil {
+			res.BuyerNote = plain
+		}
+	}
+
 	// Strictly require valid delivery token bound to order_no before exposing cards, manual delivery content, or delivery_note
-	if order.Status == "delivered" && security.VerifyDeliveryToken(s.cfg.SessionSecret, order.OrderNo, token) {
+	if order.Status == "delivered" && hasValidToken {
 		cards, err := s.decryptOrderCards(ctx, order.OrderNo)
 		if err != nil {
 			return nil, err
@@ -508,6 +534,11 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 			CreatedAt:      o.CreatedAt,
 			DeliveryType:   repository.NormalizeDeliveryType(o.DeliveryType),
 			DeliveryToken:  security.SignDeliveryToken(s.cfg.SessionSecret, o.OrderNo, s.cfg.DeliveryTokenTTL),
+		}
+		if strings.TrimSpace(o.BuyerNoteCiphertext) != "" {
+			if plain, decErr := s.cipher.Decrypt(o.BuyerNoteCiphertext); decErr == nil {
+				item.BuyerNote = plain
+			}
 		}
 		if o.Status == "delivered" {
 			cards, err := s.decryptOrderCards(ctx, o.OrderNo)

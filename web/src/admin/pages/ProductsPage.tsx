@@ -31,6 +31,7 @@ interface ProductForm {
   description_md: string;
   delivery_note: string;
   delivery_type: DeliveryType;
+  manual_note_prompt: string;
   stock_display_mode: StockDisplayMode;
   seo_keywords: string;
   seo_description: string;
@@ -146,6 +147,7 @@ export const ProductsPage: React.FC = () => {
     description_md: '',
     delivery_note: '',
     delivery_type: 'auto',
+    manual_note_prompt: '',
     stock_display_mode: 'exact',
     seo_keywords: '',
     seo_description: '',
@@ -237,6 +239,7 @@ export const ProductsPage: React.FC = () => {
       description_md: '',
       delivery_note: '',
       delivery_type: 'auto',
+      manual_note_prompt: '',
       stock_display_mode: 'exact',
       seo_keywords: '',
       seo_description: '',
@@ -273,6 +276,7 @@ export const ProductsPage: React.FC = () => {
       description_md: p.description_md || '',
       delivery_note: p.delivery_note || '',
       delivery_type: p.delivery_type === 'manual' ? 'manual' : 'auto',
+      manual_note_prompt: p.manual_note_prompt || '',
       stock_display_mode:
         p.stock_display_mode === 'status' || p.stock_display_mode === 'hidden'
           ? p.stock_display_mode
@@ -441,6 +445,7 @@ export const ProductsPage: React.FC = () => {
         slug: prodForm.slug.trim(),
         summary: prodForm.summary.trim(),
         delivery_note: prodForm.delivery_note.trim(),
+        manual_note_prompt: prodForm.manual_note_prompt.trim(),
         seo_keywords: prodForm.seo_keywords.trim(),
         seo_description: prodForm.seo_description.trim(),
         cover_image: prodForm.cover_image.trim(),
@@ -523,6 +528,7 @@ export const ProductsPage: React.FC = () => {
           description_md: prod.description_md || '',
           delivery_note: prod.delivery_note || '',
           delivery_type: prod.delivery_type === 'manual' ? 'manual' : 'auto',
+          manual_note_prompt: prod.manual_note_prompt || '',
           stock_display_mode: prod.stock_display_mode || 'exact',
           seo_keywords: prod.seo_keywords || '',
           seo_description: prod.seo_description || '',
@@ -561,6 +567,7 @@ export const ProductsPage: React.FC = () => {
           description_md: prod.description_md || '',
           delivery_note: prod.delivery_note || '',
           delivery_type: prod.delivery_type === 'manual' ? 'manual' : 'auto',
+          manual_note_prompt: prod.manual_note_prompt || '',
           stock_display_mode: prod.stock_display_mode || 'exact',
           seo_keywords: prod.seo_keywords || '',
           seo_description: prod.seo_description || '',
@@ -1496,6 +1503,23 @@ export const ProductsPage: React.FC = () => {
                   ]}
                 />
               </div>
+              {prodForm.delivery_type === 'manual' && (
+                <div className="pt-2.5" style={{ borderTop: '1px solid var(--ui-border)' }}>
+                  <label className="block text-[12.5px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                    买家预留信息提示（选填）
+                  </label>
+                  <input
+                    type="text"
+                    value={prodForm.manual_note_prompt}
+                    onChange={(e) => setProdForm({ ...prodForm, manual_note_prompt: e.target.value })}
+                    className="ui-input w-full h-[36px] px-3 text-[13px]"
+                    placeholder="例如：请填写需要开通会员的 Telegram @用户名（留空使用默认提示）"
+                  />
+                  <p className="text-[11.5px] mt-1" style={{ color: 'var(--ui-fg-muted)' }}>
+                    买家下单手动发货商品时必须填写预留信息，方便您在后台核对并交付。
+                  </p>
+                </div>
+              )}
             </div>
 
             <div

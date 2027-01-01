@@ -1195,9 +1195,10 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 		Name:           "代充服务 Pro",
 		Slug:           "manual-topup-pro",
 		Summary:        "官方人工代充",
-		DeliveryNote:   "充值说明：请保持账号在线",
-		DeliveryType:   "manual",
-		SEOKeywords:    "代充,人工发货,VIP充值",
+		DeliveryNote:     "充值说明：请保持账号在线",
+		DeliveryType:     "manual",
+		ManualNotePrompt: "请填写需要开通会员的 Telegram @用户名",
+		SEOKeywords:      "代充,人工发货,VIP充值",
 		SEODescription: "专业人工代充服务，快速到账安全可靠。",
 		CoverTone:      "clay",
 		IsActive:       true,
@@ -1233,11 +1234,25 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 		t.Fatalf("expected manual SKU public stock=2 (max_per_order), got %+v", pubProd.SKUs)
 	}
 
-	// 2. Buyer creates order with 0 card_keys in DB -> succeeds
+	// 2a. Buyer creating manual order WITHOUT buyer_note must be rejected
+	wMissingNote := env.doJSON(http.MethodPost, "/api/v1/orders", map[string]any{
+		"sku_id":         sku.ID,
+		"quantity":       1,
+		"buyer_email":    "manualbuyer@example.com",
+		"query_password": "manual-pwd-123",
+		"pay_channel":    "mock",
+	}, "10.12.0.1")
+	if wMissingNote.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when manual order omits buyer_note, got %d %s", wMissingNote.Code, wMissingNote.Body.String())
+	}
+
+	// 2b. Buyer creates manual order with buyer_note -> succeeds (0 card_keys in DB)
+	buyerNote := "TG账号：@alice_vip_2027"
 	wCreate := env.doJSON(http.MethodPost, "/api/v1/orders", map[string]any{
 		"sku_id":         sku.ID,
 		"quantity":       1,
 		"buyer_email":    "manualbuyer@example.com",
+		"buyer_note":     buyerNote,
 		"query_password": "manual-pwd-123",
 		"pay_channel":    "mock",
 	}, "10.12.0.1")
@@ -1248,6 +1263,19 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 	_ = json.Unmarshal(wCreate.Body.Bytes(), &createEnv)
 	var created service.CreateOrderResult
 	_ = json.Unmarshal(createEnv.Data, &created)
+
+	// Verify buyer_note is encrypted at rest and never exposed without token
+	var rawBuyerNoteCT string
+	if err := env.db.QueryRow(`SELECT buyer_note_ciphertext FROM orders WHERE order_no = ?`, created.OrderNo).Scan(&rawBuyerNoteCT); err != nil {
+		t.Fatalf("query buyer_note_ciphertext: %v", err)
+	}
+	if rawBuyerNoteCT == "" || strings.Contains(rawBuyerNoteCT, buyerNote) {
+		t.Fatalf("buyer_note must be encrypted at rest in DB, got %q", rawBuyerNoteCT)
+	}
+	wNoTokNote := env.doJSON(http.MethodGet, "/api/v1/orders/"+created.OrderNo+"/status", nil, "10.12.0.2")
+	if strings.Contains(wNoTokNote.Body.String(), buyerNote) {
+		t.Fatalf("unauthenticated order status leaked buyer_note!")
+	}
 
 	// 3. Buyer pays -> order stays status="paid" awaiting manual fulfillment
 	wPay := env.doJSON(http.MethodPost, "/api/v1/payments/mock/pay", map[string]any{
@@ -1289,7 +1317,7 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 	_ = json.Unmarshal(wStatus.Body.Bytes(), &stEnv)
 	var stRes service.OrderStatusResult
 	_ = json.Unmarshal(stEnv.Data, &stRes)
-	if stRes.Status != "delivered" || stRes.DeliveryContent != manualMsg || stRes.DeliveryNote != prod.DeliveryNote {
+	if stRes.Status != "delivered" || stRes.DeliveryContent != manualMsg || stRes.DeliveryNote != prod.DeliveryNote || stRes.BuyerNote != buyerNote {
 		t.Fatalf("unexpected delivered manual status result: %+v", stRes)
 	}
 
@@ -1301,7 +1329,17 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 	_ = json.Unmarshal(wQuery.Body.Bytes(), &qEnv)
 	var qRes []service.OrderStatusResult
 	_ = json.Unmarshal(qEnv.Data, &qRes)
-	if len(qRes) != 1 || qRes[0].DeliveryContent != manualMsg || qRes[0].DeliveryNote != prod.DeliveryNote {
+	if len(qRes) != 1 || qRes[0].DeliveryContent != manualMsg || qRes[0].DeliveryNote != prod.DeliveryNote || qRes[0].BuyerNote != buyerNote {
 		t.Fatalf("unexpected QueryOrders result for manual order: %+v", qRes)
+	}
+
+	// Admin order decrypt helper exposes decrypted buyer_note
+	admOrder, err := env.repo.GetOrderByNo(ctx, created.OrderNo)
+	if err != nil {
+		t.Fatalf("GetOrderByNo: %v", err)
+	}
+	env.adminSvc.DecryptOrderQueryPassword(admOrder)
+	if admOrder.BuyerNote != buyerNote {
+		t.Fatalf("expected admin decrypted buyer_note=%q, got %q", buyerNote, admOrder.BuyerNote)
 	}
 }

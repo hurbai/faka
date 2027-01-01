@@ -217,7 +217,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 
 	query := `
 		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note,
-		       p.delivery_type, p.stock_display_mode, p.seo_keywords, p.seo_description,
+		       p.delivery_type, p.manual_note_prompt, p.stock_display_mode, p.seo_keywords, p.seo_description,
 		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id`
@@ -238,7 +238,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 		var p Product
 		var isActive int
 		if err := rows.Scan(&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote,
-			&p.DeliveryType, &p.StockDisplayMode, &p.SEOKeywords, &p.SEODescription,
+			&p.DeliveryType, &p.ManualNotePrompt, &p.StockDisplayMode, &p.SEOKeywords, &p.SEODescription,
 			&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -314,7 +314,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOnly bool) (*Product, error) {
 	query := `
 		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note,
-		       p.delivery_type, p.stock_display_mode, p.seo_keywords, p.seo_description,
+		       p.delivery_type, p.manual_note_prompt, p.stock_display_mode, p.seo_keywords, p.seo_description,
 		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id
@@ -327,7 +327,7 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	var isActive int
 	err := r.db.QueryRowContext(ctx, query, slug).Scan(
 		&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote,
-		&p.DeliveryType, &p.StockDisplayMode, &p.SEOKeywords, &p.SEODescription,
+		&p.DeliveryType, &p.ManualNotePrompt, &p.StockDisplayMode, &p.SEOKeywords, &p.SEODescription,
 		&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -473,9 +473,9 @@ func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
 	p.DeliveryType = NormalizeDeliveryType(p.DeliveryType)
 	p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO products (category_id, name, slug, summary, description_md, delivery_note, delivery_type, stock_display_mode, seo_keywords, seo_description, cover_tone, cover_image, badge, sort_order, is_active)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.DeliveryType, p.StockDisplayMode, p.SEOKeywords, p.SEODescription, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
+		`INSERT INTO products (category_id, name, slug, summary, description_md, delivery_note, delivery_type, manual_note_prompt, stock_display_mode, seo_keywords, seo_description, cover_tone, cover_image, badge, sort_order, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.DeliveryType, p.ManualNotePrompt, p.StockDisplayMode, p.SEOKeywords, p.SEODescription, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
 	)
 	if err != nil {
 		return err
@@ -489,11 +489,11 @@ func (r *Repository) UpdateProduct(ctx context.Context, p *Product) error {
 	p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE products SET category_id = ?, name = ?, slug = ?, summary = ?, description_md = ?, delivery_note = ?,
-		 delivery_type = ?, stock_display_mode = ?, seo_keywords = ?, seo_description = ?,
+		 delivery_type = ?, manual_note_prompt = ?, stock_display_mode = ?, seo_keywords = ?, seo_description = ?,
 		 cover_tone = ?, cover_image = ?, badge = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
 		 WHERE id = ?`,
 		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote,
-		p.DeliveryType, p.StockDisplayMode, p.SEOKeywords, p.SEODescription,
+		p.DeliveryType, p.ManualNotePrompt, p.StockDisplayMode, p.SEOKeywords, p.SEODescription,
 		p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
 	)
 	if err != nil {
@@ -798,15 +798,15 @@ func (r *Repository) CreateOrder(ctx context.Context, o *Order) error {
 			buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 			trade_no, pay_url, qr_code,
 			crypto_amount, crypto_currency, crypto_network, crypto_address,
-			delivery_type, delivery_content_ciphertext,
+			delivery_type, buyer_note_ciphertext, delivery_content_ciphertext,
 			status, client_ip, expires_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		o.OrderNo, o.ProductID, o.SKUID, o.ProductName, o.SKUName,
 		o.Quantity, o.UnitPriceFen, o.FeeAmountFen, o.TotalAmountFen,
 		o.BuyerEmail, o.QueryPwdHash, o.QueryPwdCiphertext, o.PayChannel, o.PayProvider,
 		o.TradeNo, o.PayURL, o.QRCode,
 		o.CryptoAmount, o.CryptoCurrency, o.CryptoNetwork, o.CryptoAddress,
-		o.DeliveryType, o.DeliveryContentCiphertext,
+		o.DeliveryType, o.BuyerNoteCiphertext, o.DeliveryContentCiphertext,
 		o.Status, o.ClientIP, o.ExpiresAt,
 	)
 	if err != nil {
@@ -832,7 +832,7 @@ func (r *Repository) GetOrderByNo(ctx context.Context, orderNo string) (*Order, 
 		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address,
-		       delivery_type, delivery_content_ciphertext, status, client_ip,
+		       delivery_type, buyer_note_ciphertext, delivery_content_ciphertext, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE order_no = ?`, orderNo)
 	return scanOrder(row)
@@ -844,7 +844,7 @@ func (r *Repository) ListOrdersByEmail(ctx context.Context, email string) ([]Ord
 		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address,
-		       delivery_type, delivery_content_ciphertext, status, client_ip,
+		       delivery_type, buyer_note_ciphertext, delivery_content_ciphertext, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE LOWER(buyer_email) = LOWER(?) ORDER BY created_at DESC LIMIT 50`, email)
 	if err != nil {
@@ -891,7 +891,7 @@ func (r *Repository) ListOrdersAdmin(ctx context.Context, status, q string, page
 		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address,
-		       delivery_type, delivery_content_ciphertext, status, client_ip,
+		       delivery_type, buyer_note_ciphertext, delivery_content_ciphertext, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders` + whereClause + ` ORDER BY created_at DESC LIMIT ? OFFSET ?`
 	args = append(args, pageSize, offset)
@@ -945,7 +945,7 @@ func (r *Repository) ListPendingCryptoOrders(ctx context.Context) ([]Order, erro
 		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address,
-		       delivery_type, delivery_content_ciphertext, status, client_ip,
+		       delivery_type, buyer_note_ciphertext, delivery_content_ciphertext, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders
 		WHERE status = 'pending'
@@ -1061,15 +1061,15 @@ func (r *Repository) CreateCryptoOrderAtomic(ctx context.Context, o *Order, base
 			buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 			trade_no, pay_url, qr_code,
 			crypto_amount, crypto_currency, crypto_network, crypto_address,
-			delivery_type, delivery_content_ciphertext,
+			delivery_type, buyer_note_ciphertext, delivery_content_ciphertext,
 			status, client_ip, expires_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		o.OrderNo, o.ProductID, o.SKUID, o.ProductName, o.SKUName,
 		o.Quantity, o.UnitPriceFen, o.FeeAmountFen, o.TotalAmountFen,
 		o.BuyerEmail, o.QueryPwdHash, o.QueryPwdCiphertext, o.PayChannel, o.PayProvider,
 		o.TradeNo, o.PayURL, o.QRCode,
 		o.CryptoAmount, o.CryptoCurrency, o.CryptoNetwork, o.CryptoAddress,
-		o.DeliveryType, o.DeliveryContentCiphertext,
+		o.DeliveryType, o.BuyerNoteCiphertext, o.DeliveryContentCiphertext,
 		o.Status, o.ClientIP, o.ExpiresAt,
 	)
 	if err != nil {
@@ -1180,7 +1180,7 @@ func (r *Repository) FulfillOrderAtomic(ctx context.Context, orderNo, tradeNo st
 		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address,
-		       delivery_type, delivery_content_ciphertext, status, client_ip,
+		       delivery_type, buyer_note_ciphertext, delivery_content_ciphertext, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE order_no = ?`, orderNo)
 	order, err := scanOrder(row)
@@ -1405,7 +1405,7 @@ func (r *Repository) DeliverManualOrderAtomic(ctx context.Context, orderNo, cont
 		       quantity, unit_price_fen, fee_amount_fen, total_amount_fen,
 		       buyer_email, query_pwd_hash, query_pwd_ciphertext, pay_channel, pay_provider,
 		       trade_no, pay_url, qr_code, crypto_amount, crypto_currency, crypto_network, crypto_address,
-		       delivery_type, delivery_content_ciphertext, status, client_ip,
+		       delivery_type, buyer_note_ciphertext, delivery_content_ciphertext, status, client_ip,
 		       expires_at, paid_at, delivered_at, created_at, updated_at
 		FROM orders WHERE order_no = ?`, orderNo)
 	order, err := scanOrder(row)
@@ -1626,7 +1626,7 @@ func scanOrder(s rowScanner) (*Order, error) {
 		&o.Quantity, &o.UnitPriceFen, &o.FeeAmountFen, &o.TotalAmountFen,
 		&o.BuyerEmail, &o.QueryPwdHash, &o.QueryPwdCiphertext, &o.PayChannel, &o.PayProvider,
 		&o.TradeNo, &o.PayURL, &o.QRCode, &o.CryptoAmount, &o.CryptoCurrency, &o.CryptoNetwork, &o.CryptoAddress,
-		&o.DeliveryType, &o.DeliveryContentCiphertext, &o.Status, &o.ClientIP,
+		&o.DeliveryType, &o.BuyerNoteCiphertext, &o.DeliveryContentCiphertext, &o.Status, &o.ClientIP,
 		&o.ExpiresAt, &paidAt, &deliveredAt, &o.CreatedAt, &o.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {

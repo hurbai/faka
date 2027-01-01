@@ -377,14 +377,21 @@ func (s *AdminService) ValidateCoverImageURL(u string) error {
 	return nil
 }
 
-// DecryptOrderQueryPassword decrypts query_pwd_ciphertext into QueryPassword for admin order views.
-// Legacy orders with empty ciphertext leave QueryPassword as "".
+// DecryptOrderQueryPassword decrypts query_pwd_ciphertext and buyer_note_ciphertext for admin order views.
+// Legacy orders with empty ciphertexts leave the corresponding fields as "".
 func (s *AdminService) DecryptOrderQueryPassword(o *repository.Order) {
-	if o == nil || strings.TrimSpace(o.QueryPwdCiphertext) == "" {
+	if o == nil {
 		return
 	}
-	if plain, err := s.cipher.Decrypt(o.QueryPwdCiphertext); err == nil {
-		o.QueryPassword = plain
+	if strings.TrimSpace(o.QueryPwdCiphertext) != "" {
+		if plain, err := s.cipher.Decrypt(o.QueryPwdCiphertext); err == nil {
+			o.QueryPassword = plain
+		}
+	}
+	if strings.TrimSpace(o.BuyerNoteCiphertext) != "" {
+		if plain, err := s.cipher.Decrypt(o.BuyerNoteCiphertext); err == nil {
+			o.BuyerNote = plain
+		}
 	}
 }
 

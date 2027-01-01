@@ -607,6 +607,21 @@ export const QueryPage: React.FC = () => {
                   </div>
                 </div>
 
+                {item.buyer_note && (
+                  <div
+                    className="rounded-[12px] px-3.5 py-2.5 text-[13px]"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      border: '1px solid var(--ui-border)',
+                    }}
+                  >
+                    <span style={{ color: 'var(--ui-fg-muted)' }}>预留信息：</span>
+                    <span className="whitespace-pre-wrap break-words" style={{ color: 'var(--ui-fg)' }}>
+                      {item.buyer_note}
+                    </span>
+                  </div>
+                )}
+
                 {item.status === 'paid' && item.delivery_type === 'manual' && (
                   <div
                     className="rounded-[14px] px-4 py-3 text-[13px] leading-relaxed"

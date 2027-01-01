@@ -254,6 +254,15 @@ export const OrdersPage: React.FC = () => {
                           <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
                             {order.sku_name ? `${order.sku_name} × ${order.quantity}` : `× ${order.quantity}`}
                           </div>
+                          {order.buyer_note && (
+                            <div
+                              className="text-[11.5px] mt-0.5 truncate max-w-[240px]"
+                              style={{ color: 'var(--ui-accent-fg)' }}
+                              title={`预留信息：${order.buyer_note}`}
+                            >
+                              预留：{order.buyer_note}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3.5 px-4" style={{ color: 'var(--ui-fg-secondary)' }}>
                           {order.buyer_email}
@@ -414,7 +423,30 @@ export const OrdersPage: React.FC = () => {
           </>
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-4">
+          {deliverTarget?.buyer_note && (
+            <div
+              className="rounded-[12px] p-3.5 space-y-1.5"
+              style={{
+                backgroundColor: 'var(--ui-bg-subtle)',
+                border: '1px solid var(--ui-border)',
+                borderLeft: '3px solid var(--ui-accent)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-medium" style={{ color: 'var(--ui-fg-muted)' }}>
+                  买家预留信息
+                </span>
+                <CopyMonoText value={deliverTarget.buyer_note} display="复制" />
+              </div>
+              <div
+                className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-all"
+                style={{ color: 'var(--ui-fg)' }}
+              >
+                {deliverTarget.buyer_note}
+              </div>
+            </div>
+          )}
           <div>
             <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
               发货内容 / 交付说明（选填）
@@ -551,6 +583,21 @@ export const OrdersPage: React.FC = () => {
                 v: `${formatYuan(selectedOrder.total_amount_fen)}（单价 ${formatYuan(selectedOrder.unit_price_fen)}）`,
               },
               { k: '买家邮箱', v: selectedOrder.buyer_email },
+              ...(selectedOrder.buyer_note
+                ? [
+                    {
+                      k: '预留信息',
+                      v: (
+                        <div className="inline-flex flex-col items-end gap-1 max-w-[340px]">
+                          <span className="whitespace-pre-wrap break-all text-left">
+                            {selectedOrder.buyer_note}
+                          </span>
+                          <CopyMonoText value={selectedOrder.buyer_note} display="复制预留信息" />
+                        </div>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 k: '查单密码',
                 v: selectedOrder.query_password ? (

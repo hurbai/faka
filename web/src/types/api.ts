@@ -69,6 +69,7 @@ export interface Product {
   description_md: string;
   delivery_note?: string;
   delivery_type?: DeliveryType;
+  manual_note_prompt?: string;
   stock_display_mode?: StockDisplayMode;
   stock_level?: 'high' | 'low' | 'out';
   seo_keywords?: string;
@@ -128,6 +129,7 @@ export interface OrderStatusResponse {
   expires_at: string;
   created_at?: string;
   delivery_type?: DeliveryType;
+  buyer_note?: string;
   delivery_token?: string;
   cards?: string[];
   delivery_content?: string;
@@ -169,6 +171,7 @@ export interface AdminOrder {
   fee_amount_fen?: number;
   total_amount_fen: number;
   buyer_email: string;
+  buyer_note?: string;
   query_password?: string;
   pay_channel: string;
   pay_provider: string;

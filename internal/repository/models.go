@@ -52,6 +52,7 @@ type Product struct {
 	DescriptionMD    string    `json:"description_md"`
 	DeliveryNote     string    `json:"delivery_note,omitempty"`
 	DeliveryType     string    `json:"delivery_type"`
+	ManualNotePrompt string    `json:"manual_note_prompt,omitempty"`
 	StockDisplayMode string    `json:"stock_display_mode"`
 	StockLevel       string    `json:"stock_level,omitempty"`
 	SEOKeywords      string    `json:"seo_keywords,omitempty"`
@@ -106,6 +107,8 @@ type Order struct {
 	CryptoNetwork  string     `json:"crypto_network,omitempty"`
 	CryptoAddress             string     `json:"crypto_address,omitempty"`
 	DeliveryType              string     `json:"delivery_type"`
+	BuyerNoteCiphertext       string     `json:"-"`
+	BuyerNote                 string     `json:"buyer_note,omitempty"`
 	DeliveryContentCiphertext string     `json:"-"`
 	Status                    string     `json:"status"`
 	ClientIP       string     `json:"client_ip,omitempty"`
