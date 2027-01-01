@@ -543,7 +543,7 @@ func renderSkeletonHTML(opts skeletonOptions) string {
 	default:
 		// Pure-shimmer announcement skeleton matching exact HomePage announcement height (no raw text flash)
 		if lines := estimateAnnouncementLines(opts.Announcement); lines > 0 {
-			b.WriteString(fmt.Sprintf(`<aside class="faka-sk-gap" style="border-radius:10px;padding:14px 16px;background:%s;border:1px solid %s;border-left:3px solid %s;box-sizing:border-box;"><div class="faka-sk" style="width:62px;height:14px;border-radius:5px;background:%s;margin-bottom:8px;"></div>`, shimmer, border, accent, borderStrong))
+			b.WriteString(fmt.Sprintf(`<aside class="faka-sk-gap" style="border-radius:10px;padding:14px 16px;background:%s;border:1px solid %s;border-left:3px solid %s;box-sizing:border-box;"><div class="faka-sk" style="width:78px;height:16px;border-radius:5px;background:%s;margin-bottom:8px;"></div>`, shimmer, border, accent, borderStrong))
 			for i := 0; i < lines; i++ {
 				w := "82%"
 				if i == lines-1 && lines > 1 {

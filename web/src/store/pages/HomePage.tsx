@@ -137,14 +137,14 @@ export const HomePage: React.FC = () => {
           }}
           aria-label="站点公告"
         >
-          <div className="flex items-center gap-1.5 mb-1.5">
+          <div className="flex items-center gap-1.5 mb-2">
             <Bell
-              className="w-3.5 h-3.5 shrink-0"
+              className="w-4 h-4 shrink-0"
               style={{ color: 'var(--ui-accent)' }}
               aria-hidden="true"
             />
             <span
-              className="text-[12px] font-semibold tracking-wide"
+              className="text-[14px] leading-none font-semibold tracking-wide"
               style={{ color: 'var(--ui-accent-fg)' }}
             >
               站点公告
