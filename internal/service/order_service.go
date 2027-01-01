@@ -78,6 +78,7 @@ type OrderStatusResult struct {
 	DeliveryNote    string     `json:"delivery_note,omitempty"`
 	ManualPaidNote  string     `json:"manual_paid_note,omitempty"`
 	DeliveryToken   string     `json:"delivery_token,omitempty"`
+	TokenValid      bool       `json:"token_valid"`
 }
 
 type QueryOrdersInput struct {
@@ -457,6 +458,7 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 	}
 
 	hasValidToken := security.VerifyDeliveryToken(s.cfg.SessionSecret, order.OrderNo, token)
+	res.TokenValid = hasValidToken
 	if hasValidToken && strings.TrimSpace(order.BuyerNoteCiphertext) != "" {
 		if plain, decErr := s.cipher.Decrypt(order.BuyerNoteCiphertext); decErr == nil {
 			res.BuyerNote = plain
@@ -540,6 +542,7 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 			CreatedAt:      o.CreatedAt,
 			DeliveryType:   repository.NormalizeDeliveryType(o.DeliveryType),
 			DeliveryToken:  security.SignDeliveryToken(s.cfg.SessionSecret, o.OrderNo, s.cfg.DeliveryTokenTTL),
+			TokenValid:     true,
 		}
 		if strings.TrimSpace(o.BuyerNoteCiphertext) != "" {
 			if plain, decErr := s.cipher.Decrypt(o.BuyerNoteCiphertext); decErr == nil {

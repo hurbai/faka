@@ -104,7 +104,16 @@ export const QueryPage: React.FC = () => {
       const data = await apiRequest<OrderStatusResponse>(
         `/api/v1/orders/${encodeURIComponent(rec.order_no)}/status?token=${encodeURIComponent(rec.delivery_token)}`
       );
-      if (data.status === 'delivered' && (!data.cards || data.cards.length === 0)) {
+      const isTokenValid =
+        typeof data.token_valid === 'boolean'
+          ? data.token_valid
+          : Boolean(
+              (data.cards && data.cards.length > 0) ||
+                data.delivery_content ||
+                data.delivery_note ||
+                data.manual_paid_note
+            );
+      if (data.status === 'delivered' && !isTokenValid) {
         showToast('免密凭证已过期，请输入查单密码验证查看', 'info');
         handleFillRecent(rec);
         return;

@@ -1108,7 +1108,11 @@ export const OrderPage: React.FC = () => {
               </div>
 
               {(order.cards && order.cards.length > 0) ||
-              (order.delivery_type === 'manual' && Boolean(deliveryToken)) ? (
+              (order.delivery_type === 'manual' &&
+                (order.token_valid === true ||
+                  Boolean(order.delivery_content) ||
+                  Boolean(order.delivery_note) ||
+                  Boolean(order.manual_paid_note))) ? (
                 <CardDeliveryBox
                   cards={order.cards || []}
                   orderNo={order.order_no}

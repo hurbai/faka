@@ -133,6 +133,7 @@ export interface OrderStatusResponse {
   delivery_type?: DeliveryType;
   buyer_note?: string;
   delivery_token?: string;
+  token_valid?: boolean;
   cards?: string[];
   delivery_content?: string;
   delivery_note?: string;
