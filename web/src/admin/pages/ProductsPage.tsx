@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Layers, Pencil, Trash2, Upload, ImagePlus, Loader2, X } from 'lucide-react';
+import { Plus, Layers, Pencil, Trash2, Upload, ImagePlus, Images, Check, Loader2, X } from 'lucide-react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { apiRequest, formatYuan } from '../../lib/api';
@@ -51,6 +51,20 @@ interface SkuForm {
   low_stock_threshold: number;
   sort_order: number;
   is_active: boolean;
+}
+
+interface GalleryImageItem {
+  filename: string;
+  url: string;
+  size_bytes: number;
+  created_at: string;
+  used_by: string[];
+}
+
+function formatImageSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 const TONE_OPTIONS: Array<{ value: 'oat' | 'clay' | 'sage' | 'heather'; label: string; varName: string }> = [
@@ -168,6 +182,9 @@ export const ProductsPage: React.FC = () => {
   const [defaultOrigPriceYuan, setDefaultOrigPriceYuan] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryImages, setGalleryImages] = useState<GalleryImageItem[]>([]);
 
   // Markdown editor state (image insert, paste/drop, preview)
   const [mdMode, setMdMode] = useState<'edit' | 'preview'>('edit');
@@ -328,6 +345,19 @@ export const ProductsPage: React.FC = () => {
       showToast(err instanceof Error ? err.message : '图片上传失败', 'error');
     } finally {
       setUploadingImage(false);
+    }
+  };
+
+  const openCoverGallery = async () => {
+    setGalleryOpen(true);
+    setGalleryLoading(true);
+    try {
+      const list = await apiRequest<GalleryImageItem[]>('/api/v1/admin/uploads');
+      setGalleryImages(list || []);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '加载图片库失败', 'error');
+    } finally {
+      setGalleryLoading(false);
     }
   };
 
@@ -1207,6 +1237,21 @@ export const ProductsPage: React.FC = () => {
                           : '上传图片'}
                     </button>
 
+                    <button
+                      type="button"
+                      disabled={uploadingImage}
+                      onClick={() => void openCoverGallery()}
+                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 hover:bg-[var(--ui-surface-hover)]"
+                      style={{
+                        border: '1px solid var(--ui-border-strong)',
+                        backgroundColor: 'var(--ui-surface)',
+                        color: 'var(--ui-fg)',
+                      }}
+                    >
+                      <Images className="w-3.5 h-3.5" />
+                      从图片库选择
+                    </button>
+
                     {prodForm.cover_image && (
                       <button
                         type="button"
@@ -1911,6 +1956,174 @@ export const ProductsPage: React.FC = () => {
             )}
           </div>
         </div>
+      </Modal>
+
+      {/* Uploaded Image Library Picker Modal */}
+      <Modal
+        open={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+        title="从图片库选择封面图"
+        subtitle="点击任意已上传图片即可应用为当前商品封面"
+        width={680}
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={uploadingImage}
+              onClick={() => {
+                setGalleryOpen(false);
+                fileInputRef.current?.click();
+              }}
+              className="inline-flex items-center justify-center gap-1.5 h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+              style={{
+                border: '1px solid var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-surface)',
+                color: 'var(--ui-fg)',
+              }}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              上传新图片
+            </button>
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(false)}
+              className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+              style={{
+                border: '1px solid var(--ui-border-strong)',
+                backgroundColor: 'var(--ui-surface)',
+                color: 'var(--ui-fg)',
+              }}
+            >
+              取消
+            </button>
+          </>
+        }
+      >
+        {galleryLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div
+                key={i}
+                className="rounded-[10px] overflow-hidden border"
+                style={{
+                  backgroundColor: 'var(--ui-surface)',
+                  borderColor: 'var(--ui-border)',
+                }}
+              >
+                <div
+                  className="aspect-[4/3] animate-pulse"
+                  style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                />
+                <div className="p-2.5 space-y-1.5">
+                  <div
+                    className="h-3 w-3/4 rounded-[4px] animate-pulse"
+                    style={{ backgroundColor: 'var(--ui-sunken-strong)' }}
+                  />
+                  <div
+                    className="h-2.5 w-1/2 rounded-[4px] animate-pulse"
+                    style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : galleryImages.length === 0 ? (
+          <EmptyState
+            illustration="images"
+            title="图片库暂无图片"
+            description="上传过的商品封面、详情配图与支付图标都会统一归档在这里，可随时复用。"
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setGalleryOpen(false);
+                  fileInputRef.current?.click();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--ui-primary)',
+                  color: 'var(--ui-fg-on-primary)',
+                }}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                上传第一张图片
+              </button>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[55vh] overflow-y-auto pr-0.5">
+            {galleryImages.map((img) => {
+              const selected = prodForm.cover_image === img.url;
+              return (
+                <button
+                  key={img.filename}
+                  type="button"
+                  onClick={() => {
+                    setProdForm((prev) => ({ ...prev, cover_image: img.url }));
+                    setGalleryOpen(false);
+                    showToast('已选择封面图', 'success');
+                  }}
+                  className="group text-left rounded-[10px] overflow-hidden transition-all cursor-pointer focus:outline-none focus-visible:outline-none"
+                  style={{
+                    backgroundColor: 'var(--ui-surface)',
+                    border: selected
+                      ? '1px solid var(--ui-accent)'
+                      : '1px solid var(--ui-border-strong)',
+                    boxShadow: selected ? '0 0 0 1px var(--ui-accent)' : 'none',
+                  }}
+                >
+                  <div
+                    className="relative aspect-[4/3] w-full flex items-center justify-center p-2.5 overflow-hidden"
+                    style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+                  >
+                    <img
+                      src={img.url}
+                      alt={img.filename}
+                      loading="lazy"
+                      className="max-w-full max-h-full object-contain rounded-[6px] transition-transform duration-200 group-hover:scale-[1.04]"
+                    />
+                    {selected && (
+                      <span
+                        className="absolute top-2 right-2 w-5 h-5 rounded-full inline-flex items-center justify-center"
+                        style={{
+                          backgroundColor: 'var(--ui-accent)',
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        <Check className="w-3 h-3" strokeWidth={2.5} />
+                      </span>
+                    )}
+                  </div>
+                  <div className="px-2.5 py-2">
+                    <div
+                      className="ui-mono text-[11.5px] truncate"
+                      style={{ color: 'var(--ui-fg)' }}
+                      title={img.filename}
+                    >
+                      {img.filename}
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] ui-tabular">
+                      <span style={{ color: 'var(--ui-fg-muted)' }}>
+                        {formatImageSize(img.size_bytes)}
+                      </span>
+                      {img.used_by && img.used_by.length > 0 && (
+                        <span
+                          className="px-1.5 py-0.5 rounded-[5px] text-[10px] leading-none"
+                          style={{
+                            backgroundColor: 'var(--ui-success-subtle)',
+                            color: 'var(--ui-success)',
+                          }}
+                        >
+                          使用中
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </Modal>
     </div>
   );
