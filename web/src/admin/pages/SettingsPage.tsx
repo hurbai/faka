@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Loader2, Send, Shield } from 'lucide-react';
+import { Bell, Download, Loader2, Send, Shield } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
+import { renderSafeMarkdown } from '../../lib/markdown';
+import '../../store/store.css';
 import type { AdminThemeConfig, EmailConfig } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import { SaveButton, SegmentedTabs, Select, TableCard, ToggleSwitch } from '../components/AdminUI';
@@ -106,6 +108,7 @@ export const SettingsPage: React.FC = () => {
   const [settings, setSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
   const [initialSettings, setInitialSettings] = useState<SiteSettingsForm>(EMPTY_SETTINGS);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [announcementMode, setAnnouncementMode] = useState<'edit' | 'preview'>('edit');
 
   const [themeForm, setThemeForm] = useState<ThemeSettingsForm>(EMPTY_THEME);
   const [initialThemeForm, setInitialThemeForm] = useState<ThemeSettingsForm>(EMPTY_THEME);
@@ -191,6 +194,14 @@ export const SettingsPage: React.FC = () => {
   const settingsDirty = useMemo(
     () => JSON.stringify(settings) !== JSON.stringify(initialSettings),
     [settings, initialSettings]
+  );
+
+  const announcementPreviewHtml = useMemo(
+    () =>
+      announcementMode === 'preview'
+        ? renderSafeMarkdown(settings.announcement, { breaks: true })
+        : '',
+    [announcementMode, settings.announcement]
   );
 
   const themeDirty = useMemo(
@@ -510,16 +521,71 @@ export const SettingsPage: React.FC = () => {
                   前台公告
                 </label>
                 <div className="min-w-0">
-                  <textarea
-                    id="setting-announcement"
-                    rows={3}
-                    value={settings.announcement}
-                    onChange={(e) => setSettings({ ...settings, announcement: e.target.value })}
-                    className="ui-input w-full !rounded-[10px] px-3 py-2 text-[13px] resize-y"
-                    placeholder="全天 24 小时自动发卡，支付成功后自动展示卡密。"
-                  />
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                      支持 Markdown 语法
+                    </span>
+                    <SegmentedTabs
+                      size="sm"
+                      ariaLabel="前台公告视图切换"
+                      value={announcementMode}
+                      onChange={setAnnouncementMode}
+                      options={[
+                        { value: 'edit', label: '编辑' },
+                        { value: 'preview', label: '预览' },
+                      ]}
+                    />
+                  </div>
+                  {announcementMode === 'edit' ? (
+                    <textarea
+                      id="setting-announcement"
+                      rows={4}
+                      value={settings.announcement}
+                      onChange={(e) => setSettings({ ...settings, announcement: e.target.value })}
+                      className="ui-input ui-mono w-full !rounded-[10px] px-3 py-2 text-[12.5px] leading-relaxed resize-y"
+                      placeholder={'全天 24 小时自动发卡，支付成功后自动展示卡密。\n支持 **加粗**、[链接](https://example.com) 与列表。'}
+                    />
+                  ) : announcementPreviewHtml ? (
+                    <div
+                      className="rounded-[10px] px-4 py-3.5"
+                      style={{
+                        backgroundColor: 'var(--ui-bg-subtle)',
+                        border: '1px solid var(--ui-border)',
+                        borderLeft: '3px solid var(--ui-accent)',
+                      }}
+                    >
+                      <div className="flex items-center gap-1.5 mb-1.5">
+                        <Bell
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: 'var(--ui-accent)' }}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className="text-[12px] font-semibold tracking-wide"
+                          style={{ color: 'var(--ui-accent-fg)' }}
+                        >
+                          站点公告
+                        </span>
+                      </div>
+                      <div
+                        className="store-markdown store-markdown-compact"
+                        dangerouslySetInnerHTML={{ __html: announcementPreviewHtml }}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className="rounded-[10px] px-3.5 py-4 text-[12.5px]"
+                      style={{
+                        backgroundColor: 'var(--ui-bg-subtle)',
+                        border: '1px dashed var(--ui-border-strong)',
+                        color: 'var(--ui-fg-muted)',
+                      }}
+                    >
+                      暂无公告内容（留空时前台自动隐藏公告栏）
+                    </div>
+                  )}
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                    留空则自动隐藏前台顶部公告提示栏。
+                    支持加粗、斜体、链接、列表与换行；留空则自动隐藏前台顶部公告提示栏。
                   </p>
                 </div>
               </div>

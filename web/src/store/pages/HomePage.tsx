@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bell,
@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest, formatYuan } from '../../lib/api';
+import { renderSafeMarkdown } from '../../lib/markdown';
 import { SegmentedTabs } from '../../components/ui';
 import type { Category, Product } from '../../types/api';
 import { getStoreBootCategories, getStoreBootMeta, useStore } from '../StoreContext';
@@ -116,13 +117,17 @@ export const HomePage: React.FC = () => {
 
   const isMinimalTheme = themeId === 'faka-minimal';
   const announcement = (siteConfig?.announcement || '').trim();
+  const announcementHtml = useMemo(
+    () => renderSafeMarkdown(announcement, { breaks: true }),
+    [announcement]
+  );
   const bootMeta = getStoreBootMeta();
   const skeletonItems = Array.from({ length: bootMeta.productCount }, (_, idx) => idx);
 
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Editorial Announcement Callout */}
-      {announcement && (
+      {announcementHtml && (
         <aside
           className="rounded-[10px] px-4 py-3.5"
           style={{
@@ -146,11 +151,9 @@ export const HomePage: React.FC = () => {
             </span>
           </div>
           <div
-            className="text-[13.5px] leading-[1.7] whitespace-pre-line break-words"
-            style={{ color: 'var(--ui-fg-secondary)' }}
-          >
-            {announcement}
-          </div>
+            className="store-markdown store-markdown-compact"
+            dangerouslySetInnerHTML={{ __html: announcementHtml }}
+          />
         </aside>
       )}
 

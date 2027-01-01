@@ -144,3 +144,45 @@
   border: 1px solid var(--ui-border);
   background-color: var(--ui-bg-subtle);
 }
+
+/* Compact variant for storefront announcement callout & admin preview */
+.store-markdown.store-markdown-compact {
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.store-markdown.store-markdown-compact h1,
+.store-markdown.store-markdown-compact h2,
+.store-markdown.store-markdown-compact h3,
+.store-markdown.store-markdown-compact h4 {
+  font-size: 14px;
+  margin-top: 0.65em;
+  margin-bottom: 0.35em;
+}
+
+.store-markdown.store-markdown-compact p,
+.store-markdown.store-markdown-compact ul,
+.store-markdown.store-markdown-compact ol {
+  margin-bottom: 0.45em;
+}
+
+.store-markdown.store-markdown-compact li {
+  margin-bottom: 0.18em;
+}
+
+.store-markdown.store-markdown-compact blockquote {
+  margin: 0.5em 0;
+  padding: 0.4rem 0.75rem;
+}
+
+.store-markdown.store-markdown-compact pre {
+  padding: 0.6rem 0.8rem;
+  margin: 0.55em 0;
+  border-radius: 8px;
+}
+
+.store-markdown.store-markdown-compact img {
+  margin: 8px 0;
+  max-height: 240px;
+  border-radius: 10px;
+}
