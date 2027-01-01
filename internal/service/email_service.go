@@ -205,7 +205,7 @@ func (s *EmailService) SendTestEmail(ctx context.Context, to, actor, ip string) 
 
 // SendOrderDeliveryAsync sends the delivered card keys to the buyer's email in a background goroutine
 // when the buyer provided a valid email address and SMTP delivery is enabled.
-func (s *EmailService) SendOrderDeliveryAsync(order *repository.Order, cards []string) {
+func (s *EmailService) SendOrderDeliveryAsync(order *repository.Order, cards []string, deliveryNote ...string) {
 	if order == nil || len(cards) == 0 || !mailer.IsValidEmail(order.BuyerEmail) {
 		return
 	}
@@ -213,6 +213,10 @@ func (s *EmailService) SendOrderDeliveryAsync(order *repository.Order, cards []s
 	// Copy slices/fields so background goroutine is decoupled from caller mutations
 	orderCopy := *order
 	cardsCopy := append([]string(nil), cards...)
+	noteCopy := ""
+	if len(deliveryNote) > 0 {
+		noteCopy = strings.TrimSpace(deliveryNote[0])
+	}
 
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -231,8 +235,9 @@ func (s *EmailService) SendOrderDeliveryAsync(order *repository.Order, cards []s
 			SKUName:     orderCopy.SKUName,
 			Quantity:    orderCopy.Quantity,
 			AmountYuan:  payment.FenToYuan(orderCopy.TotalAmountFen),
-			ContactInfo: contactInfo,
-			Cards:       cardsCopy,
+			ContactInfo:  contactInfo,
+			Cards:        cardsCopy,
+			DeliveryNote: noteCopy,
 		})
 
 		if err := mailer.SendHTML(ctx, cfg, orderCopy.BuyerEmail, subject, htmlBody); err != nil {

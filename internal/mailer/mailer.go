@@ -34,8 +34,9 @@ type CardDeliveryEmailData struct {
 	SKUName     string
 	Quantity    int
 	AmountYuan  string
-	ContactInfo string
-	Cards       []string
+	ContactInfo  string
+	Cards        []string
+	DeliveryNote string
 }
 
 // IsValidEmail strictly validates an email address and blocks header/CRLF injection.
@@ -200,6 +201,11 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
 		cardsBuf.WriteString(`</div>`)
 	}
 
+	deliveryNoteBlock := ""
+	if note := strings.TrimSpace(data.DeliveryNote); note != "" {
+		deliveryNoteBlock = fmt.Sprintf(`<div style="margin-top:16px;padding:12px 14px;background:#FAF9F5;border:1px solid #E8E5DD;border-left:3px solid #D97757;border-radius:8px;"><div style="font-size:13px;font-weight:600;color:#141413;margin-bottom:6px;">交付使用说明</div><div style="font-size:13px;color:#4A4843;line-height:1.65;white-space:pre-wrap;word-break:break-word;">%s</div></div>`, html.EscapeString(note))
+	}
+
 	footerContact := ""
 	if contact != "" {
 		footerContact = fmt.Sprintf(`<p style="margin:6px 0 0;font-size:12px;color:#6B6860;">如需售后协助，请联系：%s</p>`, contact)
@@ -237,6 +243,7 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
       </table>
       <div style="font-size:13px;font-weight:600;color:#141413;margin-bottom:10px;">卡密内容</div>
       %s
+      %s
       <p style="margin:14px 0 0;font-size:12px;color:#6B6860;line-height:1.6;">请妥善保管您的卡密，切勿泄露给他人。您也可随时使用订单号与查单密码在网站自助查单。</p>
     </div>
     <div style="padding:14px 24px;background:#FAF9F5;border-top:1px solid #EFECE5;font-size:12px;color:#8A867E;">
@@ -245,7 +252,7 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
     </div>
   </div>
 </body>
-</html>`, siteName, orderNo, prodTitle, data.Quantity, amount, cardsBuf.String(), footerContact)
+</html>`, siteName, orderNo, prodTitle, data.Quantity, amount, cardsBuf.String(), deliveryNoteBlock, footerContact)
 }
 
 // RenderTestEmailHTML renders a Faka UI warm parchment test email.

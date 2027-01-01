@@ -1068,7 +1068,11 @@ export const OrderPage: React.FC = () => {
               </div>
 
               {order.cards && order.cards.length > 0 ? (
-                <CardDeliveryBox cards={order.cards} orderNo={order.order_no} />
+                <CardDeliveryBox
+                  cards={order.cards}
+                  orderNo={order.order_no}
+                  deliveryNote={order.delivery_note}
+                />
               ) : (
                 <div
                   className="rounded-[16px] p-5 space-y-3"

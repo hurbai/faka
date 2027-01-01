@@ -71,6 +71,7 @@ type OrderStatusResult struct {
 	ExpiresAt      time.Time  `json:"expires_at"`
 	CreatedAt      time.Time  `json:"created_at"`
 	Cards          []string   `json:"cards,omitempty"`
+	DeliveryNote   string     `json:"delivery_note,omitempty"`
 	DeliveryToken  string     `json:"delivery_token,omitempty"`
 }
 
@@ -431,13 +432,16 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 		CreatedAt:      order.CreatedAt,
 	}
 
-	// Strictly require valid delivery token bound to order_no before exposing cards
+	// Strictly require valid delivery token bound to order_no before exposing cards or delivery_note
 	if order.Status == "delivered" && security.VerifyDeliveryToken(s.cfg.SessionSecret, order.OrderNo, token) {
 		cards, err := s.decryptOrderCards(ctx, order.OrderNo)
 		if err != nil {
 			return nil, err
 		}
 		res.Cards = cards
+		if note, err := s.repo.GetProductDeliveryNote(ctx, order.ProductID); err == nil && note != "" {
+			res.DeliveryNote = note
+		}
 	}
 
 	return res, nil
@@ -501,6 +505,9 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 				return nil, err
 			}
 			item.Cards = cards
+			if note, err := s.repo.GetProductDeliveryNote(ctx, o.ProductID); err == nil && note != "" {
+				item.DeliveryNote = note
+			}
 		}
 		matched = append(matched, item)
 	}
@@ -630,7 +637,8 @@ func (s *OrderService) fulfillAndNotify(ctx context.Context, orderNo, tradeNo st
 		})
 		if s.emailSvc != nil {
 			if cards, err := s.decryptOrderCards(ctx, o.OrderNo); err == nil && len(cards) > 0 {
-				s.emailSvc.SendOrderDeliveryAsync(o, cards)
+				deliveryNote, _ := s.repo.GetProductDeliveryNote(ctx, o.ProductID)
+				s.emailSvc.SendOrderDeliveryAsync(o, cards, deliveryNote)
 			}
 		}
 	}

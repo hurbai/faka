@@ -992,3 +992,118 @@ func TestIntegration_SecurityAndLogicAuditRegressions(t *testing.T) {
 		t.Fatalf("expected >= 2 audit logs for action='login', got total=%d err=%v", loginTotal, err)
 	}
 }
+
+func TestIntegration_DeliveryNotePostPaymentOnly(t *testing.T) {
+	env := setupTestEnv(t, true)
+	ctx := context.Background()
+
+	secretRedeemURL := "https://redeem.secret.example.com/claim?code=paste-here"
+	deliveryNote := "兑换地址：" + secretRedeemURL + "\n请登录后兑换激活"
+
+	cats, err := env.repo.ListCategories(ctx, false)
+	if err != nil || len(cats) == 0 {
+		t.Fatalf("list categories: %v", err)
+	}
+
+	prod := &repository.Product{
+		CategoryID:   cats[0].ID,
+		Name:         "兑换码专属商品",
+		Slug:         "redeem-only-prod",
+		Summary:      "付款后展示兑换地址",
+		DeliveryNote: deliveryNote,
+		CoverTone:    "oat",
+		IsActive:     true,
+	}
+	if err := env.repo.CreateProduct(ctx, prod); err != nil {
+		t.Fatalf("CreateProduct: %v", err)
+	}
+	sku := &repository.SKU{
+		ProductID:         prod.ID,
+		Name:              "标准兑换码",
+		PriceFen:          990,
+		MaxPerOrder:       5,
+		LowStockThreshold: 1,
+		IsActive:          true,
+	}
+	if err := env.repo.CreateSKU(ctx, sku); err != nil {
+		t.Fatalf("CreateSKU: %v", err)
+	}
+	if _, err := env.adminSvc.ImportCards(ctx, sku.ID, "REDEEM-KEY-1234", "test", "admin", "127.0.0.1"); err != nil {
+		t.Fatalf("ImportCards: %v", err)
+	}
+
+	// 1. Public catalog & detail APIs must NEVER leak delivery_note
+	wList := env.doJSON(http.MethodGet, "/api/v1/products", nil, "10.10.0.1")
+	if wList.Code != http.StatusOK || strings.Contains(wList.Body.String(), secretRedeemURL) {
+		t.Fatalf("public /api/v1/products leaked delivery_note! code=%d", wList.Code)
+	}
+	wDetail := env.doJSON(http.MethodGet, "/api/v1/products/redeem-only-prod", nil, "10.10.0.1")
+	if wDetail.Code != http.StatusOK || strings.Contains(wDetail.Body.String(), secretRedeemURL) {
+		t.Fatalf("public /api/v1/products/:slug leaked delivery_note! code=%d", wDetail.Code)
+	}
+
+	// 2. Pending order status must NOT leak delivery_note (even with valid delivery token)
+	wCreate := env.doJSON(http.MethodPost, "/api/v1/orders", map[string]any{
+		"sku_id":         sku.ID,
+		"quantity":       1,
+		"buyer_email":    "buyer@example.com",
+		"query_password": "pwd-redeem-123",
+		"pay_channel":    "mock",
+	}, "10.10.0.1")
+	if wCreate.Code != http.StatusOK {
+		t.Fatalf("create order failed: %d %s", wCreate.Code, wCreate.Body.String())
+	}
+	var createEnv apiEnvelope
+	_ = json.Unmarshal(wCreate.Body.Bytes(), &createEnv)
+	var created service.CreateOrderResult
+	_ = json.Unmarshal(createEnv.Data, &created)
+
+	wPending := env.doJSON(http.MethodGet, "/api/v1/orders/"+created.OrderNo+"/status?token="+created.DeliveryToken, nil, "10.10.0.1")
+	if wPending.Code != http.StatusOK || strings.Contains(wPending.Body.String(), secretRedeemURL) {
+		t.Fatalf("pending order status leaked delivery_note! code=%d", wPending.Code)
+	}
+
+	// 3. Complete payment via mock pay
+	wPay := env.doJSON(http.MethodPost, "/api/v1/payments/mock/pay", map[string]any{
+		"order_no": created.OrderNo,
+		"token":    created.DeliveryToken,
+	}, "10.10.0.1")
+	if wPay.Code != http.StatusOK {
+		t.Fatalf("mock pay failed: %d %s", wPay.Code, wPay.Body.String())
+	}
+
+	// 4. Delivered order WITHOUT token must NOT leak delivery_note
+	wNoTok := env.doJSON(http.MethodGet, "/api/v1/orders/"+created.OrderNo+"/status", nil, "10.10.0.2")
+	if wNoTok.Code != http.StatusOK || strings.Contains(wNoTok.Body.String(), secretRedeemURL) {
+		t.Fatalf("delivered order status without token leaked delivery_note!")
+	}
+
+	// 5. Delivered order WITH valid token MUST include delivery_note
+	wWithTok := env.doJSON(http.MethodGet, "/api/v1/orders/"+created.OrderNo+"/status?token="+created.DeliveryToken, nil, "10.10.0.1")
+	if wWithTok.Code != http.StatusOK {
+		t.Fatalf("delivered order status with token failed: %d", wWithTok.Code)
+	}
+	var statusEnv apiEnvelope
+	_ = json.Unmarshal(wWithTok.Body.Bytes(), &statusEnv)
+	var statusRes service.OrderStatusResult
+	_ = json.Unmarshal(statusEnv.Data, &statusRes)
+	if statusRes.DeliveryNote != deliveryNote {
+		t.Fatalf("expected delivery_note=%q on delivered order status, got %q", deliveryNote, statusRes.DeliveryNote)
+	}
+
+	// 6. QueryOrders with valid password MUST include delivery_note
+	wQuery := env.doJSON(http.MethodPost, "/api/v1/orders/query", map[string]any{
+		"order_no":       created.OrderNo,
+		"query_password": "pwd-redeem-123",
+	}, "10.10.0.1")
+	if wQuery.Code != http.StatusOK {
+		t.Fatalf("query orders failed: %d %s", wQuery.Code, wQuery.Body.String())
+	}
+	var qEnv apiEnvelope
+	_ = json.Unmarshal(wQuery.Body.Bytes(), &qEnv)
+	var qRes []service.OrderStatusResult
+	_ = json.Unmarshal(qEnv.Data, &qRes)
+	if len(qRes) != 1 || qRes[0].DeliveryNote != deliveryNote {
+		t.Fatalf("expected delivery_note=%q on QueryOrders, got %+v", deliveryNote, qRes)
+	}
+}

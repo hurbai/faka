@@ -269,6 +269,7 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		Slug          string `json:"slug"`
 		Summary       string `json:"summary"`
 		DescriptionMD string `json:"description_md"`
+		DeliveryNote  string `json:"delivery_note"`
 		CoverTone     string `json:"cover_tone"`
 		CoverImage    string `json:"cover_image"`
 		Badge         string `json:"badge"`
@@ -301,6 +302,7 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		Slug:          req.Slug,
 		Summary:       strings.TrimSpace(req.Summary),
 		DescriptionMD: req.DescriptionMD,
+		DeliveryNote:  strings.TrimSpace(req.DeliveryNote),
 		CoverTone:     tone,
 		CoverImage:    req.CoverImage,
 		Badge:         strings.TrimSpace(req.Badge),
@@ -327,6 +329,7 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		Slug          string `json:"slug"`
 		Summary       string `json:"summary"`
 		DescriptionMD string `json:"description_md"`
+		DeliveryNote  string `json:"delivery_note"`
 		CoverTone     string `json:"cover_tone"`
 		CoverImage    string `json:"cover_image"`
 		Badge         string `json:"badge"`
@@ -349,6 +352,7 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		Slug:          strings.TrimSpace(req.Slug),
 		Summary:       strings.TrimSpace(req.Summary),
 		DescriptionMD: req.DescriptionMD,
+		DeliveryNote:  strings.TrimSpace(req.DeliveryNote),
 		CoverTone:     defaultStr(req.CoverTone, "oat"),
 		CoverImage:    req.CoverImage,
 		Badge:         strings.TrimSpace(req.Badge),

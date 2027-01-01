@@ -1,17 +1,63 @@
 import React, { useState } from 'react';
-import { Check, Copy, KeyRound } from 'lucide-react';
+import { BookOpen, Check, Copy, ExternalLink, KeyRound } from 'lucide-react';
 import { copyToClipboard } from '../../lib/api';
 import { useToast } from '../../components/ui/Toast';
 
 interface CardDeliveryBoxProps {
   cards: string[];
   orderNo?: string;
+  deliveryNote?: string;
 }
 
-export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo }) => {
+const URL_SPLIT_RE = /(https?:\/\/[^\s<>"'`\u3000-\u303F\uFF00-\uFFEF]+)/g;
+const TRAILING_PUNCT_RE = /[),.;:!?]+$/;
+
+function renderNoteWithLinks(text: string): React.ReactNode[] {
+  const parts = text.split(URL_SPLIT_RE);
+  return parts.map((part, idx) => {
+    if (/^https?:\/\//i.test(part)) {
+      const trailingMatch = part.match(TRAILING_PUNCT_RE);
+      const trailing = trailingMatch ? trailingMatch[0] : '';
+      const href = trailing ? part.slice(0, -trailing.length) : part;
+      return (
+        <React.Fragment key={idx}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-baseline gap-0.5 underline underline-offset-4 break-all font-medium transition-opacity hover:opacity-80"
+            style={{ color: 'var(--ui-accent-fg)' }}
+          >
+            <span>{href}</span>
+            <ExternalLink className="w-3 h-3 inline shrink-0 translate-y-[1px]" />
+          </a>
+          {trailing}
+        </React.Fragment>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo, deliveryNote }) => {
   const { showToast } = useToast();
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
+  const [copiedNote, setCopiedNote] = useState(false);
+
+  const trimmedNote = (deliveryNote || '').trim();
+
+  const handleCopyNote = async () => {
+    if (!trimmedNote) return;
+    const ok = await copyToClipboard(trimmedNote);
+    if (ok) {
+      setCopiedNote(true);
+      showToast('已复制交付使用说明', 'success');
+      window.setTimeout(() => setCopiedNote(false), 1800);
+    } else {
+      showToast('复制失败，请手动选中复制', 'error');
+    }
+  };
 
   const handleCopySingle = async (card: string, idx: number) => {
     const ok = await copyToClipboard(card);
@@ -130,6 +176,45 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo
           </div>
         ))}
       </div>
+
+      {trimmedNote && (
+        <div
+          className="mt-4 rounded-[14px] p-3.5 sm:p-4"
+          style={{
+            backgroundColor: 'var(--ui-surface)',
+            border: '1px solid var(--ui-border)',
+            borderLeft: '3px solid var(--ui-accent)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
+              <span className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                交付使用说明
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyNote}
+              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[8px] text-[12px] leading-none font-medium shrink-0 transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--ui-bg-subtle)',
+                color: copiedNote ? 'var(--ui-success)' : 'var(--ui-fg-secondary)',
+                border: '1px solid var(--ui-border)',
+              }}
+            >
+              {copiedNote ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+              <span>{copiedNote ? '已复制' : '复制说明'}</span>
+            </button>
+          </div>
+          <div
+            className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words"
+            style={{ color: 'var(--ui-fg-secondary)' }}
+          >
+            {renderNoteWithLinks(trimmedNote)}
+          </div>
+        </div>
+      )}
 
       <p className="mt-3 text-[12.5px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
         请妥善保存以上卡密。后续也可随时通过「订单查询」凭下单邮箱或订单号与查单密码再次查看。

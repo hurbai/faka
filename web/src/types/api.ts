@@ -63,6 +63,7 @@ export interface Product {
   slug: string;
   summary: string;
   description_md: string;
+  delivery_note?: string;
   cover_image?: string;
   cover_tone: string;
   badge: string;
@@ -119,6 +120,7 @@ export interface OrderStatusResponse {
   created_at?: string;
   delivery_token?: string;
   cards?: string[];
+  delivery_note?: string;
 }
 
 export interface AdminProfile {

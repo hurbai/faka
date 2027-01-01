@@ -216,7 +216,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 	}
 
 	query := `
-		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md,
+		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note,
 		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id`
@@ -236,9 +236,13 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 	for rows.Next() {
 		var p Product
 		var isActive int
-		if err := rows.Scan(&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD,
+		if err := rows.Scan(&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote,
 			&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, err
+		}
+		if activeOnly {
+			// Strictly hide post-payment delivery instructions from public catalog APIs & SSR
+			p.DeliveryNote = ""
 		}
 		p.IsActive = isActive == 1
 		p.SKUs = make([]SKU, 0)
@@ -286,7 +290,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 
 func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOnly bool) (*Product, error) {
 	query := `
-		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md,
+		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note,
 		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id
@@ -298,7 +302,7 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	var p Product
 	var isActive int
 	err := r.db.QueryRowContext(ctx, query, slug).Scan(
-		&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD,
+		&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote,
 		&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -306,6 +310,10 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	}
 	if err != nil {
 		return nil, err
+	}
+	if activeOnly {
+		// Strictly hide post-payment delivery instructions from public product detail API & SSR
+		p.DeliveryNote = ""
 	}
 	p.IsActive = isActive == 1
 	p.SKUs = make([]SKU, 0)
@@ -369,11 +377,23 @@ func (r *Repository) GetSKUWithProduct(ctx context.Context, skuID int64) (*SKU, 
 	return &s, &p, nil
 }
 
+func (r *Repository) GetProductDeliveryNote(ctx context.Context, productID int64) (string, error) {
+	var note string
+	err := r.db.QueryRowContext(ctx, `SELECT delivery_note FROM products WHERE id = ?`, productID).Scan(&note)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(note), nil
+}
+
 func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO products (category_id, name, slug, summary, description_md, cover_tone, cover_image, badge, sort_order, is_active)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
+		`INSERT INTO products (category_id, name, slug, summary, description_md, delivery_note, cover_tone, cover_image, badge, sort_order, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
 	)
 	if err != nil {
 		return err
@@ -384,10 +404,10 @@ func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
 
 func (r *Repository) UpdateProduct(ctx context.Context, p *Product) error {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE products SET category_id = ?, name = ?, slug = ?, summary = ?, description_md = ?,
+		`UPDATE products SET category_id = ?, name = ?, slug = ?, summary = ?, description_md = ?, delivery_note = ?,
 		 cover_tone = ?, cover_image = ?, badge = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
 		 WHERE id = ?`,
-		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
 	)
 	if err != nil {
 		return err

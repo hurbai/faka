@@ -608,7 +608,11 @@ export const QueryPage: React.FC = () => {
                 </div>
 
                 {item.status === 'delivered' && item.cards && item.cards.length > 0 && (
-                  <CardDeliveryBox cards={item.cards} orderNo={item.order_no} />
+                  <CardDeliveryBox
+                    cards={item.cards}
+                    orderNo={item.order_no}
+                    deliveryNote={item.delivery_note}
+                  />
                 )}
               </article>
             );
