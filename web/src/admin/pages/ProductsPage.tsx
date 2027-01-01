@@ -391,7 +391,9 @@ export const ProductsPage: React.FC = () => {
     const raw = prodForm.description_md || '';
     if (!raw.trim()) return '';
     const parsed = marked.parse(raw, { async: false });
-    return DOMPurify.sanitize(typeof parsed === 'string' ? parsed : '');
+    return DOMPurify.sanitize(typeof parsed === 'string' ? parsed : '', {
+      FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed'],
+    });
   }, [mdMode, prodForm.description_md]);
 
   const prodDirty = useMemo(

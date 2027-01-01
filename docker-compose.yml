@@ -21,5 +21,9 @@ services:
       FAKA_ENABLE_MOCK_PAY: "${FAKA_ENABLE_MOCK_PAY:-false}"
       # 反向代理场景可设为 auto / true
       FAKA_COOKIE_SECURE: "${FAKA_COOKIE_SECURE:-auto}"
+      # 订单未支付自动过期分钟数
+      FAKA_ORDER_EXPIRE_MINUTES: "${FAKA_ORDER_EXPIRE_MINUTES:-15}"
+      # 反向代理（1Panel / Nginx）部署时建议设为 127.0.0.1,172.16.0.0/12 以识别真实访客 IP
+      FAKA_TRUSTED_PROXIES: "${FAKA_TRUSTED_PROXIES:-}"
     volumes:
       - ./data:/data

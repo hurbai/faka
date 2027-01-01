@@ -117,7 +117,9 @@ docker compose up -d --build
 ```
 
 随后在 1Panel **网站 -> 创建网站 -> 反向代理**，将域名反代至 `http://127.0.0.1:18080`，并申请 Let's Encrypt HTTPS 证书（如需自定义宿主机端口，可在 `.env` 中设置 `FAKA_HOST_PORT`）。
-> **安全提醒**：切勿将 `/www/wwwroot/faka` 配置为静态网站根目录，避免公网访问到 `.env` 或 `data/`。
+> **安全与限流提醒**：
+> - 切勿将 `/www/wwwroot/faka` 配置为静态网站根目录，避免公网访问到 `.env` 或 `data/`。
+> - 接入 1Panel 反向代理后，建议在 `.env` 中追加 `FAKA_TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12` 并执行 `docker compose up -d`，确保限流与审计日志识别的是真实访客 IP（而非所有访客共用代理 IP 限流）。
 
 #### 2. 日常更新 / 重新部署（保留现有数据）
 

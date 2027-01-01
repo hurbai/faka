@@ -78,19 +78,42 @@ function formatCountdown(msLeft: number): string {
 
 export const OrderPage: React.FC = () => {
   const { orderNo = '' } = useParams<{ orderNo: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { siteConfig } = useStore();
   const { showToast } = useToast();
 
-  // Read token from URL (?token=...) or sessionStorage
-  const deliveryToken = useMemo(() => {
+  // Read token from URL (?token=...) or sessionStorage, preserve in memory, and scrub from URL bar
+  const [tokenState, setTokenState] = useState<{ orderNo: string; token: string }>(() => {
     const fromUrl = searchParams.get('token') || '';
     if (fromUrl && orderNo) {
       saveOrderDeliveryToken(orderNo, fromUrl);
-      return fromUrl;
+      return { orderNo, token: fromUrl };
     }
+    return { orderNo, token: getOrderDeliveryToken(orderNo) };
+  });
+
+  const deliveryToken = useMemo(() => {
+    const fromUrl = searchParams.get('token') || '';
+    if (fromUrl) return fromUrl;
+    if (tokenState.orderNo === orderNo && tokenState.token) return tokenState.token;
     return getOrderDeliveryToken(orderNo);
-  }, [orderNo, searchParams]);
+  }, [orderNo, searchParams, tokenState]);
+
+  useEffect(() => {
+    const fromUrl = searchParams.get('token') || '';
+    if (fromUrl && orderNo) {
+      saveOrderDeliveryToken(orderNo, fromUrl);
+      setTokenState({ orderNo, token: fromUrl });
+      const next = new URLSearchParams(searchParams);
+      next.delete('token');
+      setSearchParams(next, { replace: true });
+      return;
+    }
+    const stored = getOrderDeliveryToken(orderNo);
+    setTokenState((prev) =>
+      prev.orderNo === orderNo && prev.token ? prev : { orderNo, token: stored }
+    );
+  }, [orderNo, searchParams, setSearchParams]);
 
   const payMeta = useMemo(() => getOrderPayMeta(orderNo), [orderNo]);
 

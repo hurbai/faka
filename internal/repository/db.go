@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(buyer_email);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_provider_trade_no ON orders(pay_provider, trade_no);
 
 CREATE TABLE IF NOT EXISTS payment_configs (
     provider TEXT PRIMARY KEY,

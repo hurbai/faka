@@ -44,6 +44,7 @@ func NewRouter(
 	adminLoginLimiter := security.NewSlidingWindowLimiter(10, 5*time.Minute)
 
 	api := r.Group("/api/v1")
+	api.Use(maxBodyBytesMiddleware(2<<20, 10<<20))
 	{
 		api.GET("/health", pub.Health)
 		api.GET("/site/config", pub.GetSiteConfig)

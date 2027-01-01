@@ -30,6 +30,27 @@ func rateLimitMiddleware(limiter *security.SlidingWindowLimiter, errMsg string) 
 	}
 }
 
+// maxBodyBytesMiddleware caps HTTP request body sizes to defend against memory-exhaustion DoS.
+func maxBodyBytesMiddleware(defaultLimit, importCardsLimit int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.Body == nil {
+			c.Next()
+			return
+		}
+		switch c.Request.URL.Path {
+		case "/api/v1/admin/uploads/image":
+			// UploadImage enforces its own 6MB multipart cap.
+			c.Next()
+			return
+		case "/api/v1/admin/cards/import":
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, importCardsLimit)
+		default:
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, defaultLimit)
+		}
+		c.Next()
+	}
+}
+
 func adminAuthMiddleware(cfg *config.Config, repo *repository.Repository) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, err := c.Cookie(AdminSessionCookie)
