@@ -129,7 +129,7 @@ export const HomePage: React.FC = () => {
       {/* Editorial Announcement Callout */}
       {announcementHtml && (
         <aside
-          className="rounded-[10px] px-4 py-3.5"
+          className="rounded-[10px] px-4 pt-3.5 pb-3"
           style={{
             backgroundColor: 'var(--ui-bg-subtle)',
             border: '1px solid var(--ui-border)',

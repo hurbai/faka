@@ -186,3 +186,12 @@
   max-height: 240px;
   border-radius: 10px;
 }
+
+.store-markdown.store-markdown-compact > *:first-child {
+  margin-top: 0;
+}
+
+.store-markdown.store-markdown-compact > *:last-child,
+.store-markdown.store-markdown-compact li:last-child {
+  margin-bottom: 0;
+}

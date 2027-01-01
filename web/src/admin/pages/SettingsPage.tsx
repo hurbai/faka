@@ -547,7 +547,7 @@ export const SettingsPage: React.FC = () => {
                     />
                   ) : announcementPreviewHtml ? (
                     <div
-                      className="rounded-[10px] px-4 py-3.5"
+                      className="rounded-[10px] px-4 pt-3.5 pb-3"
                       style={{
                         backgroundColor: 'var(--ui-bg-subtle)',
                         border: '1px solid var(--ui-border)',
