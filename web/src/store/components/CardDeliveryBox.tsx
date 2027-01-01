@@ -16,7 +16,7 @@ export const PostPaymentNoteCard: React.FC<{
   title?: string;
   content: string;
   className?: string;
-}> = ({ title = '付款后说明', content, className = '' }) => {
+}> = ({ title = '使用说明', content, className = '' }) => {
   const { showToast } = useToast();
   const [copied, setCopied] = useState(false);
   const trimmed = content.trim();
@@ -307,7 +307,7 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({
 
       {trimmedManualPaidNote && (
         <PostPaymentNoteCard
-          title="付款后说明"
+          title="使用说明"
           content={trimmedManualPaidNote}
           className={cards.length > 0 || trimmedContent || deliveryType === 'manual' ? 'mt-4' : ''}
         />

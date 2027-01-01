@@ -1061,7 +1061,7 @@ export const OrderPage: React.FC = () => {
                   )}
                   {order.manual_paid_note && (
                     <div className="mt-3 max-w-[480px] mx-auto">
-                      <PostPaymentNoteCard title="付款后说明" content={order.manual_paid_note} />
+                      <PostPaymentNoteCard title="使用说明" content={order.manual_paid_note} />
                     </div>
                   )}
                 </>

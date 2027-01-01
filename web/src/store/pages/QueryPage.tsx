@@ -634,7 +634,7 @@ export const QueryPage: React.FC = () => {
                       已收到付款，商家正在为您手动处理发货，完成后可在本页查看交付内容。
                     </div>
                     {item.manual_paid_note && (
-                      <PostPaymentNoteCard title="付款后说明" content={item.manual_paid_note} />
+                      <PostPaymentNoteCard title="使用说明" content={item.manual_paid_note} />
                     )}
                   </div>
                 )}
