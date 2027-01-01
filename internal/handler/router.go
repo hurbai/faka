@@ -195,10 +195,14 @@ func serveFileFromFS(c *gin.Context, fsys fs.FS, name string) bool {
 		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 	} else if name == "index.html" {
 		c.Header("Cache-Control", "no-cache")
+	} else if name == "favicon.ico" || strings.HasPrefix(name, "favicon-") || name == "apple-touch-icon.png" {
+		c.Header("Cache-Control", "public, max-age=86400")
 	}
 
-	if ext := path.Ext(name); ext != "" {
-		if ct := mime.TypeByExtension(ext); ct != "" {
+	if ext := strings.ToLower(path.Ext(name)); ext != "" {
+		if ext == ".ico" {
+			c.Header("Content-Type", "image/x-icon")
+		} else if ct := mime.TypeByExtension(ext); ct != "" {
 			c.Header("Content-Type", ct)
 		}
 	}
