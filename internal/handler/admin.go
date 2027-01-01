@@ -817,21 +817,23 @@ func (h *AdminHandler) GetSettings(c *gin.Context) {
 		return
 	}
 	ok(c, gin.H{
-		"site_name":     settings["site_name"],
-		"site_subtitle": settings["site_subtitle"],
-		"announcement":  settings["announcement"],
-		"contact_info":  settings["contact_info"],
-		"seo_keywords":  settings["seo_keywords"],
+		"site_name":       settings["site_name"],
+		"site_subtitle":   settings["site_subtitle"],
+		"announcement":    settings["announcement"],
+		"contact_info":    settings["contact_info"],
+		"seo_keywords":    settings["seo_keywords"],
+		"seo_description": settings["seo_description"],
 	})
 }
 
 func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 	var req struct {
-		SiteName     string `json:"site_name"`
-		SiteSubtitle string `json:"site_subtitle"`
-		Announcement string `json:"announcement"`
-		ContactInfo  string `json:"contact_info"`
-		SEOKeywords  string `json:"seo_keywords"`
+		SiteName       string `json:"site_name"`
+		SiteSubtitle   string `json:"site_subtitle"`
+		Announcement   string `json:"announcement"`
+		ContactInfo    string `json:"contact_info"`
+		SEOKeywords    string `json:"seo_keywords"`
+		SEODescription string `json:"seo_description"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		fail(c, http.StatusBadRequest, "请求参数格式错误")
@@ -843,11 +845,12 @@ func (h *AdminHandler) UpdateSettings(c *gin.Context) {
 		return
 	}
 	if err := h.repo.SetSettings(c.Request.Context(), map[string]string{
-		"site_name":     req.SiteName,
-		"site_subtitle": strings.TrimSpace(req.SiteSubtitle),
-		"announcement":  strings.TrimSpace(req.Announcement),
-		"contact_info":  strings.TrimSpace(req.ContactInfo),
-		"seo_keywords":  strings.TrimSpace(req.SEOKeywords),
+		"site_name":       req.SiteName,
+		"site_subtitle":   strings.TrimSpace(req.SiteSubtitle),
+		"announcement":    strings.TrimSpace(req.Announcement),
+		"contact_info":    strings.TrimSpace(req.ContactInfo),
+		"seo_keywords":    strings.TrimSpace(req.SEOKeywords),
+		"seo_description": strings.TrimSpace(req.SEODescription),
 	}); err != nil {
 		fail(c, http.StatusInternalServerError, "保存站点设置失败")
 		return

@@ -60,6 +60,7 @@ func (h *PublicHandler) GetSiteConfig(c *gin.Context) {
 		"announcement":            settings["announcement"],
 		"contact_info":            settings["contact_info"],
 		"seo_keywords":            settings["seo_keywords"],
+		"seo_description":         settings["seo_description"],
 		"theme":                   theme,
 		"default_color_mode":      defaultColorMode,
 		"allow_buyer_dark_toggle": strings.EqualFold(defaultStr(settings["allow_buyer_dark_toggle"], "true"), "true"),

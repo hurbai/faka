@@ -285,6 +285,7 @@ export const ProductDetailPage: React.FC = () => {
         `${product.name} - ${siteName}`,
         product.seo_description ||
           product.summary ||
+          siteConfig?.seo_description ||
           siteConfig?.site_subtitle ||
           `${product.name}，${product.delivery_type === 'manual' ? '人工发货' : '自动发货'}数字商品。`,
         product.seo_keywords || siteConfig?.seo_keywords
@@ -301,6 +302,7 @@ export const ProductDetailPage: React.FC = () => {
     loading,
     siteConfig?.site_name,
     siteConfig?.site_subtitle,
+    siteConfig?.seo_description,
     siteConfig?.seo_keywords,
   ]);
 

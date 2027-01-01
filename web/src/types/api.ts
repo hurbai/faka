@@ -24,6 +24,7 @@ export interface SiteConfig {
   site_name: string;
   site_subtitle: string;
   seo_keywords?: string;
+  seo_description?: string;
   announcement: string;
   contact_info: string;
   theme: StoreThemeId;

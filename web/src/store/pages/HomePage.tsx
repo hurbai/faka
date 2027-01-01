@@ -101,12 +101,18 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     const siteName = siteConfig?.site_name || 'Faka';
     const siteSubtitle = siteConfig?.site_subtitle?.trim();
+    const seoDesc = siteConfig?.seo_description?.trim();
     setPageMeta(
       siteSubtitle ? `${siteName} - ${siteSubtitle}` : siteName,
-      siteSubtitle || `${siteName}，全天 24 小时自动发货数字商品平台。`,
+      seoDesc || siteSubtitle || `${siteName}，全天 24 小时自动发货数字商品平台。`,
       siteConfig?.seo_keywords
     );
-  }, [siteConfig?.site_name, siteConfig?.site_subtitle, siteConfig?.seo_keywords]);
+  }, [
+    siteConfig?.site_name,
+    siteConfig?.site_subtitle,
+    siteConfig?.seo_description,
+    siteConfig?.seo_keywords,
+  ]);
 
   const isMinimalTheme = themeId === 'faka-minimal';
   const announcement = (siteConfig?.announcement || '').trim();

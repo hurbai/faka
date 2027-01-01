@@ -14,6 +14,7 @@ interface SiteSettingsForm {
   announcement: string;
   contact_info: string;
   seo_keywords: string;
+  seo_description: string;
 }
 
 interface ThemeSettingsForm {
@@ -76,6 +77,7 @@ const EMPTY_SETTINGS: SiteSettingsForm = {
   announcement: '',
   contact_info: '',
   seo_keywords: '',
+  seo_description: '',
 };
 
 const EMPTY_THEME: ThemeSettingsForm = {
@@ -136,6 +138,7 @@ export const SettingsPage: React.FC = () => {
         announcement: typeof res?.announcement === 'string' ? res.announcement : '',
         contact_info: typeof res?.contact_info === 'string' ? res.contact_info : '',
         seo_keywords: typeof res?.seo_keywords === 'string' ? res.seo_keywords : '',
+        seo_description: typeof res?.seo_description === 'string' ? res.seo_description : '',
       };
       setSettings(next);
       setInitialSettings(next);
@@ -217,6 +220,7 @@ export const SettingsPage: React.FC = () => {
         announcement: settings.announcement.trim(),
         contact_info: settings.contact_info.trim(),
         seo_keywords: settings.seo_keywords.trim(),
+        seo_description: settings.seo_description.trim(),
       };
       await apiRequest('/api/v1/admin/settings', {
         method: 'PUT',
@@ -541,7 +545,7 @@ export const SettingsPage: React.FC = () => {
                     placeholder="support@example.com / Telegram @..."
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                    展示在页脚与「联系支持」弹窗中，方便买家联系售后。
+                    展示在页脚与「联系客服」弹窗中，方便买家联系售后。
                   </p>
                 </div>
               </div>
@@ -567,7 +571,33 @@ export const SettingsPage: React.FC = () => {
                     placeholder="例如：自动发卡,数字商品,激活码商城（用英文逗号分隔）"
                   />
                   <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
-                    用于首页与商品页 <code className="ui-mono text-[11.5px]">&lt;meta name=&quot;keywords&quot;&gt;</code> 搜索引擎优化。
+                    用于首页 <code className="ui-mono text-[11.5px]">&lt;meta name=&quot;keywords&quot;&gt;</code>；商品未单独填写关键词时默认沿用此项。
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-1 sm:grid-cols-[180px_minmax(0,520px)] gap-2 sm:gap-6 items-start px-5 py-4"
+                style={{ borderColor: 'var(--ui-border)' }}
+              >
+                <label
+                  htmlFor="setting-seo-description"
+                  className="text-[13px] font-medium sm:pt-2"
+                  style={{ color: 'var(--ui-fg)' }}
+                >
+                  SEO 描述
+                </label>
+                <div className="min-w-0">
+                  <textarea
+                    id="setting-seo-description"
+                    rows={3}
+                    value={settings.seo_description}
+                    onChange={(e) => setSettings({ ...settings, seo_description: e.target.value })}
+                    className="ui-input w-full !rounded-[10px] px-3 py-2 text-[13px] resize-y"
+                    placeholder="建议 50-160 字，概括站点主营商品与发货服务；留空时默认使用站点副标题"
+                  />
+                  <p className="text-[12px] mt-1.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    用于首页 <code className="ui-mono text-[11.5px]">&lt;meta name=&quot;description&quot;&gt;</code> 与社交分享卡片摘要。
                   </p>
                 </div>
               </div>

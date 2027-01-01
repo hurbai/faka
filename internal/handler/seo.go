@@ -146,6 +146,7 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	siteName := defaultStr(settings["site_name"], "Faka")
 	siteSubtitle := strings.TrimSpace(settings["site_subtitle"])
 	seoKeywords := strings.TrimSpace(settings["seo_keywords"])
+	seoDescription := strings.TrimSpace(settings["seo_description"])
 	themeID, colorMode := service.ResolveThemeSettings(settings)
 	crawler := isSearchCrawler(c.Request.UserAgent())
 
@@ -176,6 +177,9 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 				desc := strings.TrimSpace(prod.SEODescription)
 				if desc == "" {
 					desc = strings.TrimSpace(prod.Summary)
+				}
+				if desc == "" {
+					desc = seoDescription
 				}
 				if desc == "" {
 					desc = siteSubtitle
@@ -282,7 +286,10 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 	}
 
 	// 3. Home (/), Query (/query), and general storefront pages
-	desc := siteSubtitle
+	desc := seoDescription
+	if desc == "" {
+		desc = siteSubtitle
+	}
 	canonical := baseURL + "/"
 	var semanticHTML string
 	skeletonOpts := skeletonOptions{
@@ -364,6 +371,8 @@ func injectHeadSEO(rawHTML, title, metaTags, rootHTML, noscriptHTML string) stri
 type bootSiteConfig struct {
 	SiteName             string `json:"site_name"`
 	SiteSubtitle         string `json:"site_subtitle"`
+	SEOKeywords          string `json:"seo_keywords,omitempty"`
+	SEODescription       string `json:"seo_description,omitempty"`
 	Announcement         string `json:"announcement"`
 	ContactInfo          string `json:"contact_info"`
 	Theme                string `json:"theme"`
@@ -387,6 +396,8 @@ func buildBootPayload(settings map[string]string, themeID, colorMode string, pro
 		SiteConfig: &bootSiteConfig{
 			SiteName:             defaultStr(settings["site_name"], "Faka"),
 			SiteSubtitle:         strings.TrimSpace(settings["site_subtitle"]),
+			SEOKeywords:          strings.TrimSpace(settings["seo_keywords"]),
+			SEODescription:       strings.TrimSpace(settings["seo_description"]),
 			Announcement:         strings.TrimSpace(settings["announcement"]),
 			ContactInfo:          strings.TrimSpace(settings["contact_info"]),
 			Theme:                themeID,

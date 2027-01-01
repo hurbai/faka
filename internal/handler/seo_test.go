@@ -124,13 +124,14 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 		t.Fatalf("UpdateProduct: %v", err)
 	}
 
-	// Update seo_keywords via admin settings API
+	// Update seo_keywords & seo_description via admin settings API
 	updBody, _ := json.Marshal(map[string]string{
-		"site_name":     "Faka",
-		"site_subtitle": "轻量自动发卡",
-		"announcement":  "公告",
-		"contact_info":  "hi@example.com",
-		"seo_keywords":  "自动发卡,云端笔记,数字卡密",
+		"site_name":       "Faka",
+		"site_subtitle":   "轻量自动发卡",
+		"announcement":    "公告",
+		"contact_info":    "hi@example.com",
+		"seo_keywords":    "自动发卡,云端笔记,数字卡密",
+		"seo_description": "全站专属SEO描述：全天24小时自动发卡与数字商品交易平台。",
 	})
 	updReq := httptest.NewRequest(http.MethodPut, "/api/v1/admin/settings", bytes.NewReader(updBody))
 	updReq.Header.Set("Content-Type", "application/json")
@@ -157,6 +158,9 @@ func TestSEO_DynamicHTMLMetaOGJsonLDAndNoIndex(t *testing.T) {
 	}
 	hHTML := hRec.Body.String()
 	for _, want := range []string{
+		`name="description" content="全站专属SEO描述：全天24小时自动发卡与数字商品交易平台。"`,
+		`name="keywords" content="自动发卡,云端笔记,数字卡密"`,
+		`property="og:description" content="全站专属SEO描述：全天24小时自动发卡与数字商品交易平台。"`,
 		"<h1>Faka</h1>",
 		`<a href="/query">订单查询</a>`,
 		`<a href="/product/cloud-notes-pro">云端笔记专业版</a>`,
