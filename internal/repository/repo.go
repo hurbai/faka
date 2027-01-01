@@ -216,7 +216,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 	}
 
 	query := `
-		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note,
+		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note, p.stock_display_mode,
 		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id`
@@ -236,10 +236,11 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 	for rows.Next() {
 		var p Product
 		var isActive int
-		if err := rows.Scan(&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote,
+		if err := rows.Scan(&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote, &p.StockDisplayMode,
 			&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, err
 		}
+		p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 		if activeOnly {
 			// Strictly hide post-payment delivery instructions from public catalog APIs & SSR
 			p.DeliveryNote = ""
@@ -282,6 +283,9 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 		}
 		s.IsActive = isActive == 1
 		if idx, ok := prodIdx[s.ProductID]; ok {
+			if activeOnly && products[idx].StockDisplayMode != "exact" && s.Stock > 0 {
+				s.Stock = maskPublicSKUStock(s.MaxPerOrder)
+			}
 			products[idx].SKUs = append(products[idx].SKUs, s)
 		}
 	}
@@ -290,7 +294,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 
 func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOnly bool) (*Product, error) {
 	query := `
-		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note,
+		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note, p.stock_display_mode,
 		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id
@@ -302,7 +306,7 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	var p Product
 	var isActive int
 	err := r.db.QueryRowContext(ctx, query, slug).Scan(
-		&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote,
+		&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote, &p.StockDisplayMode,
 		&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -311,6 +315,7 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	if err != nil {
 		return nil, err
 	}
+	p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 	if activeOnly {
 		// Strictly hide post-payment delivery instructions from public product detail API & SSR
 		p.DeliveryNote = ""
@@ -344,9 +349,29 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 			return nil, err
 		}
 		s.IsActive = active == 1
+		if activeOnly && p.StockDisplayMode != "exact" && s.Stock > 0 {
+			s.Stock = maskPublicSKUStock(s.MaxPerOrder)
+		}
 		p.SKUs = append(p.SKUs, s)
 	}
 	return &p, rows.Err()
+}
+
+// NormalizeStockDisplayMode returns a valid stock display mode ("exact" | "status" | "hidden").
+func NormalizeStockDisplayMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "status", "hidden":
+		return strings.ToLower(strings.TrimSpace(mode))
+	default:
+		return "exact"
+	}
+}
+
+func maskPublicSKUStock(maxPerOrder int) int {
+	if maxPerOrder > 0 {
+		return maxPerOrder
+	}
+	return 10
 }
 
 func (r *Repository) GetSKUWithProduct(ctx context.Context, skuID int64) (*SKU, *Product, error) {
@@ -390,10 +415,11 @@ func (r *Repository) GetProductDeliveryNote(ctx context.Context, productID int64
 }
 
 func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
+	p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO products (category_id, name, slug, summary, description_md, delivery_note, cover_tone, cover_image, badge, sort_order, is_active)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
+		`INSERT INTO products (category_id, name, slug, summary, description_md, delivery_note, stock_display_mode, cover_tone, cover_image, badge, sort_order, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.StockDisplayMode, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
 	)
 	if err != nil {
 		return err
@@ -403,11 +429,12 @@ func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
 }
 
 func (r *Repository) UpdateProduct(ctx context.Context, p *Product) error {
+	p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE products SET category_id = ?, name = ?, slug = ?, summary = ?, description_md = ?, delivery_note = ?,
+		`UPDATE products SET category_id = ?, name = ?, slug = ?, summary = ?, description_md = ?, delivery_note = ?, stock_display_mode = ?,
 		 cover_tone = ?, cover_image = ?, badge = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
 		 WHERE id = ?`,
-		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.StockDisplayMode, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
 	)
 	if err != nil {
 		return err

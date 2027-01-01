@@ -464,14 +464,20 @@ export const HomePage: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <div
-                      className="mt-1 text-[12px] ui-tabular"
-                      style={{
-                        color: totalStock > 0 ? 'var(--ui-fg-muted)' : 'var(--ui-fg-faint)',
-                      }}
-                    >
-                      {totalStock > 0 ? `余 ${totalStock} 件` : '暂时缺货'}
-                    </div>
+                    {(totalStock <= 0 || product.stock_display_mode !== 'hidden') && (
+                      <div
+                        className="mt-1 text-[12px] ui-tabular"
+                        style={{
+                          color: totalStock > 0 ? 'var(--ui-fg-muted)' : 'var(--ui-fg-faint)',
+                        }}
+                      >
+                        {totalStock <= 0
+                          ? '暂时缺货'
+                          : product.stock_display_mode === 'status'
+                          ? '有货'
+                          : `余 ${totalStock} 件`}
+                      </div>
+                    )}
                   </div>
 
                   <Link
@@ -636,18 +642,24 @@ export const HomePage: React.FC = () => {
                       </div>
                     </div>
 
-                    <span
-                      className="text-[12px] px-2.5 py-1 rounded-full ui-tabular font-medium"
-                      style={{
-                        backgroundColor:
-                          totalStock > 0
-                            ? 'var(--ui-success-subtle)'
-                            : 'var(--ui-bg-subtle)',
-                        color: totalStock > 0 ? 'var(--ui-success)' : 'var(--ui-fg-faint)',
-                      }}
-                    >
-                      {totalStock > 0 ? `库存 ${totalStock}` : '已售罄'}
-                    </span>
+                    {(totalStock <= 0 || product.stock_display_mode !== 'hidden') && (
+                      <span
+                        className="text-[12px] px-2.5 py-1 rounded-full ui-tabular font-medium"
+                        style={{
+                          backgroundColor:
+                            totalStock > 0
+                              ? 'var(--ui-success-subtle)'
+                              : 'var(--ui-bg-subtle)',
+                          color: totalStock > 0 ? 'var(--ui-success)' : 'var(--ui-fg-faint)',
+                        }}
+                      >
+                        {totalStock <= 0
+                          ? '已售罄'
+                          : product.stock_display_mode === 'status'
+                          ? '有货'
+                          : `库存 ${totalStock}`}
+                      </span>
+                    )}
                   </div>
                 </div>
               </Link>

@@ -4,7 +4,7 @@ import { Plus, Layers, Pencil, Trash2, Upload, ImagePlus, Loader2, X } from 'luc
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { apiRequest, formatYuan } from '../../lib/api';
-import type { Category, Product, SKU } from '../../types/api';
+import type { Category, Product, SKU, StockDisplayMode } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmModal,
@@ -30,6 +30,7 @@ interface ProductForm {
   summary: string;
   description_md: string;
   delivery_note: string;
+  stock_display_mode: StockDisplayMode;
   cover_tone: string;
   cover_image: string;
   badge: string;
@@ -141,6 +142,7 @@ export const ProductsPage: React.FC = () => {
     summary: '',
     description_md: '',
     delivery_note: '',
+    stock_display_mode: 'exact',
     cover_tone: 'oat',
     cover_image: '',
     badge: '',
@@ -228,6 +230,7 @@ export const ProductsPage: React.FC = () => {
       summary: '',
       description_md: '',
       delivery_note: '',
+      stock_display_mode: 'exact',
       cover_tone: 'oat',
       cover_image: '',
       badge: '',
@@ -260,6 +263,10 @@ export const ProductsPage: React.FC = () => {
       summary: p.summary || '',
       description_md: p.description_md || '',
       delivery_note: p.delivery_note || '',
+      stock_display_mode:
+        p.stock_display_mode === 'status' || p.stock_display_mode === 'hidden'
+          ? p.stock_display_mode
+          : 'exact',
       cover_tone: existingTone,
       cover_image: p.cover_image || '',
       badge: existingBadge,
@@ -501,6 +508,7 @@ export const ProductsPage: React.FC = () => {
           summary: prod.summary || '',
           description_md: prod.description_md || '',
           delivery_note: prod.delivery_note || '',
+          stock_display_mode: prod.stock_display_mode || 'exact',
           cover_tone: prod.cover_tone || 'oat',
           cover_image: prod.cover_image || '',
           badge: prod.badge || '',
@@ -535,6 +543,7 @@ export const ProductsPage: React.FC = () => {
           summary: prod.summary || '',
           description_md: prod.description_md || '',
           delivery_note: prod.delivery_note || '',
+          stock_display_mode: prod.stock_display_mode || 'exact',
           cover_tone: prod.cover_tone || 'oat',
           cover_image: prod.cover_image || '',
           badge: prod.badge || '',
@@ -1398,6 +1407,32 @@ export const ProductsPage: React.FC = () => {
                 </p>
               </div>
             )}
+
+            <div
+              className="rounded-[12px] p-3.5 space-y-2.5"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div>
+                  <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                    前台库存显示
+                  </div>
+                  <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                    选择「仅显示有货」或「隐藏库存」时，公开接口也会隐藏真实库存数字
+                  </div>
+                </div>
+                <SegmentedTabs<StockDisplayMode>
+                  size="sm"
+                  value={prodForm.stock_display_mode}
+                  onChange={(v) => setProdForm({ ...prodForm, stock_display_mode: v })}
+                  options={[
+                    { value: 'exact', label: '真实库存' },
+                    { value: 'status', label: '仅显示有货' },
+                    { value: 'hidden', label: '隐藏库存' },
+                  ]}
+                />
+              </div>
+            </div>
 
             <div
               className="flex items-center justify-between py-3 px-3.5 rounded-[12px]"

@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS products (
     summary TEXT NOT NULL DEFAULT '',
     description_md TEXT NOT NULL DEFAULT '',
     delivery_note TEXT NOT NULL DEFAULT '',
+    stock_display_mode TEXT NOT NULL DEFAULT 'exact',
     cover_tone TEXT NOT NULL DEFAULT 'oat',
     cover_image TEXT NOT NULL DEFAULT '',
     badge TEXT NOT NULL DEFAULT '',
@@ -202,6 +203,11 @@ func OpenDB(dbPath string) (*sql.DB, error) {
 	if err := migrateAddColumnIfMissing(db, "products", "delivery_note", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate products.delivery_note: %w", err)
+	}
+
+	if err := migrateAddColumnIfMissing(db, "products", "stock_display_mode", "TEXT NOT NULL DEFAULT 'exact'"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate products.stock_display_mode: %w", err)
 	}
 
 	for _, col := range []string{"crypto_amount", "crypto_currency", "crypto_network", "crypto_address"} {

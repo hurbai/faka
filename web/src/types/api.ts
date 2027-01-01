@@ -55,6 +55,8 @@ export interface SKU {
   stock: number;
 }
 
+export type StockDisplayMode = 'exact' | 'status' | 'hidden';
+
 export interface Product {
   id: number;
   category_id: number;
@@ -64,6 +66,7 @@ export interface Product {
   summary: string;
   description_md: string;
   delivery_note?: string;
+  stock_display_mode?: StockDisplayMode;
   cover_image?: string;
   cover_tone: string;
   badge: string;

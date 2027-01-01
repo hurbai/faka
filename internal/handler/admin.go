@@ -267,10 +267,11 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		CategoryID    int64  `json:"category_id"`
 		Name          string `json:"name"`
 		Slug          string `json:"slug"`
-		Summary       string `json:"summary"`
-		DescriptionMD string `json:"description_md"`
-		DeliveryNote  string `json:"delivery_note"`
-		CoverTone     string `json:"cover_tone"`
+		Summary          string `json:"summary"`
+		DescriptionMD    string `json:"description_md"`
+		DeliveryNote     string `json:"delivery_note"`
+		StockDisplayMode string `json:"stock_display_mode"`
+		CoverTone        string `json:"cover_tone"`
 		CoverImage    string `json:"cover_image"`
 		Badge         string `json:"badge"`
 		SortOrder     int    `json:"sort_order"`
@@ -300,10 +301,11 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		CategoryID:    req.CategoryID,
 		Name:          req.Name,
 		Slug:          req.Slug,
-		Summary:       strings.TrimSpace(req.Summary),
-		DescriptionMD: req.DescriptionMD,
-		DeliveryNote:  strings.TrimSpace(req.DeliveryNote),
-		CoverTone:     tone,
+		Summary:          strings.TrimSpace(req.Summary),
+		DescriptionMD:    req.DescriptionMD,
+		DeliveryNote:     strings.TrimSpace(req.DeliveryNote),
+		StockDisplayMode: repository.NormalizeStockDisplayMode(req.StockDisplayMode),
+		CoverTone:        tone,
 		CoverImage:    req.CoverImage,
 		Badge:         strings.TrimSpace(req.Badge),
 		SortOrder:     req.SortOrder,
@@ -327,10 +329,11 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		CategoryID    int64  `json:"category_id"`
 		Name          string `json:"name"`
 		Slug          string `json:"slug"`
-		Summary       string `json:"summary"`
-		DescriptionMD string `json:"description_md"`
-		DeliveryNote  string `json:"delivery_note"`
-		CoverTone     string `json:"cover_tone"`
+		Summary          string `json:"summary"`
+		DescriptionMD    string `json:"description_md"`
+		DeliveryNote     string `json:"delivery_note"`
+		StockDisplayMode string `json:"stock_display_mode"`
+		CoverTone        string `json:"cover_tone"`
 		CoverImage    string `json:"cover_image"`
 		Badge         string `json:"badge"`
 		SortOrder     int    `json:"sort_order"`
@@ -350,10 +353,11 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		CategoryID:    req.CategoryID,
 		Name:          strings.TrimSpace(req.Name),
 		Slug:          strings.TrimSpace(req.Slug),
-		Summary:       strings.TrimSpace(req.Summary),
-		DescriptionMD: req.DescriptionMD,
-		DeliveryNote:  strings.TrimSpace(req.DeliveryNote),
-		CoverTone:     defaultStr(req.CoverTone, "oat"),
+		Summary:          strings.TrimSpace(req.Summary),
+		DescriptionMD:    req.DescriptionMD,
+		DeliveryNote:     strings.TrimSpace(req.DeliveryNote),
+		StockDisplayMode: repository.NormalizeStockDisplayMode(req.StockDisplayMode),
+		CoverTone:        defaultStr(req.CoverTone, "oat"),
 		CoverImage:    req.CoverImage,
 		Badge:         strings.TrimSpace(req.Badge),
 		SortOrder:     req.SortOrder,

@@ -1107,3 +1107,76 @@ func TestIntegration_DeliveryNotePostPaymentOnly(t *testing.T) {
 		t.Fatalf("expected delivery_note=%q on QueryOrders, got %+v", deliveryNote, qRes)
 	}
 }
+
+func TestIntegration_StockDisplayModeMasksPublicStock(t *testing.T) {
+	env := setupTestEnv(t, false)
+	ctx := context.Background()
+
+	cats, err := env.repo.ListCategories(ctx, false)
+	if err != nil || len(cats) == 0 {
+		t.Fatalf("list categories: %v", err)
+	}
+
+	prod := &repository.Product{
+		CategoryID:       cats[0].ID,
+		Name:             "隐藏库存测试商品",
+		Slug:             "masked-stock-prod",
+		Summary:          "仅显示有货",
+		StockDisplayMode: "status",
+		CoverTone:        "oat",
+		IsActive:         true,
+	}
+	if err := env.repo.CreateProduct(ctx, prod); err != nil {
+		t.Fatalf("CreateProduct: %v", err)
+	}
+	sku := &repository.SKU{
+		ProductID:         prod.ID,
+		Name:              "标准版",
+		PriceFen:          1000,
+		MaxPerOrder:       3,
+		LowStockThreshold: 2,
+		IsActive:          true,
+	}
+	if err := env.repo.CreateSKU(ctx, sku); err != nil {
+		t.Fatalf("CreateSKU: %v", err)
+	}
+	// Import 17 cards (distinct from max_per_order=3)
+	var keys []string
+	for i := 1; i <= 17; i++ {
+		keys = append(keys, fmt.Sprintf("MASKED-STOCK-KEY-%02d", i))
+	}
+	if _, err := env.adminSvc.ImportCards(ctx, sku.ID, strings.Join(keys, "\n"), "test", "admin", "127.0.0.1"); err != nil {
+		t.Fatalf("ImportCards: %v", err)
+	}
+
+	// 1. Public product detail masks stock to max_per_order (3), not real 17
+	wPub := env.doJSON(http.MethodGet, "/api/v1/products/masked-stock-prod", nil, "10.11.0.1")
+	if wPub.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/products/masked-stock-prod failed: %d", wPub.Code)
+	}
+	var pubEnv apiEnvelope
+	_ = json.Unmarshal(wPub.Body.Bytes(), &pubEnv)
+	var pubProd repository.Product
+	_ = json.Unmarshal(pubEnv.Data, &pubProd)
+	if pubProd.StockDisplayMode != "status" {
+		t.Fatalf("expected stock_display_mode=status, got %q", pubProd.StockDisplayMode)
+	}
+	if len(pubProd.SKUs) != 1 || pubProd.SKUs[0].Stock != 3 {
+		t.Fatalf("expected public SKU stock masked to max_per_order=3, got %+v", pubProd.SKUs)
+	}
+
+	// 2. Admin ListProducts still sees real exact stock (17)
+	adminProds, err := env.repo.ListProducts(ctx, false, 0, "")
+	if err != nil {
+		t.Fatalf("admin ListProducts: %v", err)
+	}
+	foundReal := false
+	for _, ap := range adminProds {
+		if ap.ID == prod.ID && len(ap.SKUs) == 1 && ap.SKUs[0].Stock == 17 {
+			foundReal = true
+		}
+	}
+	if !foundReal {
+		t.Fatalf("expected admin ListProducts to see real stock=17")
+	}
+}

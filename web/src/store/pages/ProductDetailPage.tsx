@@ -620,7 +620,7 @@ export const ProductDetailPage: React.FC = () => {
               )}
             </div>
 
-            {selectedSku && (
+            {selectedSku && (selectedSku.stock <= 0 || product.stock_display_mode !== 'hidden') && (
               <span
                 className="text-[12px] font-medium px-2.5 py-1 rounded-full ui-tabular"
                 style={{
@@ -631,7 +631,11 @@ export const ProductDetailPage: React.FC = () => {
                   color: selectedSku.stock > 0 ? 'var(--ui-success)' : 'var(--ui-danger)',
                 }}
               >
-                {selectedSku.stock > 0 ? `当前库存 ${selectedSku.stock} 件` : '该规格已售罄'}
+                {selectedSku.stock <= 0
+                  ? '该规格已售罄'
+                  : product.stock_display_mode === 'status'
+                  ? '有货'
+                  : `当前库存 ${selectedSku.stock} 件`}
               </span>
             )}
           </div>
@@ -690,13 +694,19 @@ export const ProductDetailPage: React.FC = () => {
                           <span style={{ color: 'var(--ui-fg-secondary)' }}>
                             {formatYuan(sku.price_fen)}
                           </span>
-                          <span
-                            style={{
-                              color: soldOut ? 'var(--ui-danger)' : 'var(--ui-fg-muted)',
-                            }}
-                          >
-                            {soldOut ? '已售罄' : `余 ${sku.stock}`}
-                          </span>
+                          {(soldOut || product.stock_display_mode !== 'hidden') && (
+                            <span
+                              style={{
+                                color: soldOut ? 'var(--ui-danger)' : 'var(--ui-fg-muted)',
+                              }}
+                            >
+                              {soldOut
+                                ? '已售罄'
+                                : product.stock_display_mode === 'status'
+                                ? '有货'
+                                : `余 ${sku.stock}`}
+                            </span>
+                          )}
                         </div>
                       </button>
                     );

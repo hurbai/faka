@@ -47,10 +47,11 @@ type Product struct {
 	CategoryActive bool      `json:"-"`
 	Name           string    `json:"name"`
 	Slug           string    `json:"slug"`
-	Summary        string    `json:"summary"`
-	DescriptionMD  string    `json:"description_md"`
-	DeliveryNote   string    `json:"delivery_note,omitempty"`
-	CoverTone      string    `json:"cover_tone"`
+	Summary          string    `json:"summary"`
+	DescriptionMD    string    `json:"description_md"`
+	DeliveryNote     string    `json:"delivery_note,omitempty"`
+	StockDisplayMode string    `json:"stock_display_mode"`
+	CoverTone        string    `json:"cover_tone"`
 	CoverImage     string    `json:"cover_image"`
 	Badge          string    `json:"badge"`
 	SortOrder      int       `json:"sort_order"`
