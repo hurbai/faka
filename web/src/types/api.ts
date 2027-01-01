@@ -70,6 +70,7 @@ export interface Product {
   delivery_note?: string;
   delivery_type?: DeliveryType;
   manual_note_prompt?: string;
+  manual_paid_note?: string;
   stock_display_mode?: StockDisplayMode;
   stock_level?: 'high' | 'low' | 'out';
   seo_keywords?: string;
@@ -134,6 +135,7 @@ export interface OrderStatusResponse {
   cards?: string[];
   delivery_content?: string;
   delivery_note?: string;
+  manual_paid_note?: string;
 }
 
 export interface AdminProfile {

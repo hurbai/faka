@@ -1198,6 +1198,7 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 		DeliveryNote:     "充值说明：请保持账号在线",
 		DeliveryType:     "manual",
 		ManualNotePrompt: "请填写需要开通会员的 Telegram @用户名",
+		ManualPaidNote:   "付款后请联系专属客服 https://t.me/secret_vip_bot 核对订单号",
 		SEOKeywords:      "代充,人工发货,VIP充值",
 		SEODescription: "专业人工代充服务，快速到账安全可靠。",
 		CoverTone:      "clay",
@@ -1229,6 +1230,9 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 	_ = json.Unmarshal(pubEnv.Data, &pubProd)
 	if pubProd.DeliveryType != "manual" || pubProd.SEOKeywords != prod.SEOKeywords || pubProd.SEODescription != prod.SEODescription {
 		t.Fatalf("unexpected public manual product metadata: %+v", pubProd)
+	}
+	if strings.Contains(wPub.Body.String(), "secret_vip_bot") {
+		t.Fatalf("public product detail leaked manual_paid_note before payment!")
 	}
 	if len(pubProd.SKUs) != 1 || pubProd.SKUs[0].Stock != 2 {
 		t.Fatalf("expected manual SKU public stock=2 (max_per_order), got %+v", pubProd.SKUs)
@@ -1289,8 +1293,12 @@ func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
 	_ = json.Unmarshal(wPay.Body.Bytes(), &payEnv)
 	var payRes service.OrderStatusResult
 	_ = json.Unmarshal(payEnv.Data, &payRes)
-	if payRes.Status != "paid" || payRes.DeliveryType != "manual" {
-		t.Fatalf("expected manual order after payment to be status=paid & delivery_type=manual, got %+v", payRes)
+	if payRes.Status != "paid" || payRes.DeliveryType != "manual" || payRes.ManualPaidNote != prod.ManualPaidNote {
+		t.Fatalf("expected manual order after payment to be status=paid & return manual_paid_note, got %+v", payRes)
+	}
+	wPaidNoTok := env.doJSON(http.MethodGet, "/api/v1/orders/"+created.OrderNo+"/status", nil, "10.12.0.2")
+	if strings.Contains(wPaidNoTok.Body.String(), "secret_vip_bot") {
+		t.Fatalf("unauthenticated paid order status leaked manual_paid_note!")
 	}
 
 	// 4. Admin fulfills manual order with delivery_content -> status="delivered", encrypted in DB

@@ -26,7 +26,7 @@ import {
   useStore,
 } from '../StoreContext';
 import { setPageMeta } from '../seo';
-import { CardDeliveryBox } from '../components/CardDeliveryBox';
+import { CardDeliveryBox, PostPaymentNoteCard } from '../components/CardDeliveryBox';
 
 const STATUS_META: Record<
   OrderStatusResponse['status'],
@@ -1042,7 +1042,7 @@ export const OrderPage: React.FC = () => {
                   </p>
                   {order.buyer_note && (
                     <div
-                      className="mt-3 max-w-[440px] mx-auto rounded-[12px] px-4 py-3 text-left"
+                      className="mt-3 max-w-[480px] mx-auto rounded-[12px] px-4 py-3 text-left"
                       style={{
                         backgroundColor: 'var(--ui-bg-subtle)',
                         border: '1px solid var(--ui-border)',
@@ -1057,6 +1057,11 @@ export const OrderPage: React.FC = () => {
                       >
                         {order.buyer_note}
                       </div>
+                    </div>
+                  )}
+                  {order.manual_paid_note && (
+                    <div className="mt-3 max-w-[480px] mx-auto">
+                      <PostPaymentNoteCard title="付款后说明" content={order.manual_paid_note} />
                     </div>
                   )}
                 </>
@@ -1110,6 +1115,7 @@ export const OrderPage: React.FC = () => {
                   deliveryType={order.delivery_type}
                   deliveryContent={order.delivery_content}
                   deliveryNote={order.delivery_note}
+                  manualPaidNote={order.manual_paid_note}
                 />
               ) : (
                 <div

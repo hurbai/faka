@@ -272,6 +272,7 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		DeliveryNote     string `json:"delivery_note"`
 		DeliveryType     string `json:"delivery_type"`
 		ManualNotePrompt string `json:"manual_note_prompt"`
+		ManualPaidNote   string `json:"manual_paid_note"`
 		StockDisplayMode string `json:"stock_display_mode"`
 		SEOKeywords      string `json:"seo_keywords"`
 		SEODescription   string `json:"seo_description"`
@@ -310,6 +311,7 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		DeliveryNote:     strings.TrimSpace(req.DeliveryNote),
 		DeliveryType:     repository.NormalizeDeliveryType(req.DeliveryType),
 		ManualNotePrompt: strings.TrimSpace(req.ManualNotePrompt),
+		ManualPaidNote:   strings.TrimSpace(req.ManualPaidNote),
 		StockDisplayMode: repository.NormalizeStockDisplayMode(req.StockDisplayMode),
 		SEOKeywords:      strings.TrimSpace(req.SEOKeywords),
 		SEODescription:   strings.TrimSpace(req.SEODescription),
@@ -342,6 +344,7 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		DeliveryNote     string `json:"delivery_note"`
 		DeliveryType     string `json:"delivery_type"`
 		ManualNotePrompt string `json:"manual_note_prompt"`
+		ManualPaidNote   string `json:"manual_paid_note"`
 		StockDisplayMode string `json:"stock_display_mode"`
 		SEOKeywords      string `json:"seo_keywords"`
 		SEODescription   string `json:"seo_description"`
@@ -370,6 +373,7 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		DeliveryNote:     strings.TrimSpace(req.DeliveryNote),
 		DeliveryType:     repository.NormalizeDeliveryType(req.DeliveryType),
 		ManualNotePrompt: strings.TrimSpace(req.ManualNotePrompt),
+		ManualPaidNote:   strings.TrimSpace(req.ManualPaidNote),
 		StockDisplayMode: repository.NormalizeStockDisplayMode(req.StockDisplayMode),
 		SEOKeywords:      strings.TrimSpace(req.SEOKeywords),
 		SEODescription:   strings.TrimSpace(req.SEODescription),

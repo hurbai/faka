@@ -26,7 +26,7 @@ import {
 } from '../StoreContext';
 import type { RecentOrderRecord } from '../StoreContext';
 import { setPageMeta } from '../seo';
-import { CardDeliveryBox } from '../components/CardDeliveryBox';
+import { CardDeliveryBox, PostPaymentNoteCard } from '../components/CardDeliveryBox';
 
 type QueryMode = 'order_no' | 'email';
 
@@ -623,14 +623,19 @@ export const QueryPage: React.FC = () => {
                 )}
 
                 {item.status === 'paid' && item.delivery_type === 'manual' && (
-                  <div
-                    className="rounded-[14px] px-4 py-3 text-[13px] leading-relaxed"
-                    style={{
-                      backgroundColor: 'var(--ui-warning-subtle)',
-                      color: 'var(--ui-warning)',
-                    }}
-                  >
-                    已收到付款，商家正在为您手动处理发货，完成后可在本页查看交付内容。
+                  <div className="space-y-3">
+                    <div
+                      className="rounded-[14px] px-4 py-3 text-[13px] leading-relaxed"
+                      style={{
+                        backgroundColor: 'var(--ui-warning-subtle)',
+                        color: 'var(--ui-warning)',
+                      }}
+                    >
+                      已收到付款，商家正在为您手动处理发货，完成后可在本页查看交付内容。
+                    </div>
+                    {item.manual_paid_note && (
+                      <PostPaymentNoteCard title="付款后说明" content={item.manual_paid_note} />
+                    )}
                   </div>
                 )}
 
@@ -638,13 +643,15 @@ export const QueryPage: React.FC = () => {
                   ((item.cards && item.cards.length > 0) ||
                     item.delivery_type === 'manual' ||
                     Boolean(item.delivery_content) ||
-                    Boolean(item.delivery_note)) && (
+                    Boolean(item.delivery_note) ||
+                    Boolean(item.manual_paid_note)) && (
                     <CardDeliveryBox
                       cards={item.cards || []}
                       orderNo={item.order_no}
                       deliveryType={item.delivery_type}
                       deliveryContent={item.delivery_content}
                       deliveryNote={item.delivery_note}
+                      manualPaidNote={item.manual_paid_note}
                     />
                   )}
               </article>

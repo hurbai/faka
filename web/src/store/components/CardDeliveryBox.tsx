@@ -9,7 +9,69 @@ interface CardDeliveryBoxProps {
   deliveryType?: 'auto' | 'manual';
   deliveryContent?: string;
   deliveryNote?: string;
+  manualPaidNote?: string;
 }
+
+export const PostPaymentNoteCard: React.FC<{
+  title?: string;
+  content: string;
+  className?: string;
+}> = ({ title = '付款后说明', content, className = '' }) => {
+  const { showToast } = useToast();
+  const [copied, setCopied] = useState(false);
+  const trimmed = content.trim();
+  if (!trimmed) return null;
+
+  const handleCopy = async () => {
+    const ok = await copyToClipboard(trimmed);
+    if (ok) {
+      setCopied(true);
+      showToast(`已复制${title}`, 'success');
+      window.setTimeout(() => setCopied(false), 1800);
+    } else {
+      showToast('复制失败，请手动选中复制', 'error');
+    }
+  };
+
+  return (
+    <div
+      className={`rounded-[14px] p-3.5 sm:p-4 text-left ${className}`}
+      style={{
+        backgroundColor: 'var(--ui-surface)',
+        border: '1px solid var(--ui-border)',
+        borderLeft: '3px solid var(--ui-accent)',
+      }}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center gap-1.5">
+          <BookOpen className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
+          <span className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+            {title}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[8px] text-[12px] leading-none font-medium shrink-0 transition-colors cursor-pointer"
+          style={{
+            backgroundColor: 'var(--ui-bg-subtle)',
+            color: copied ? 'var(--ui-success)' : 'var(--ui-fg-secondary)',
+            border: '1px solid var(--ui-border)',
+          }}
+        >
+          {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+          <span>{copied ? '已复制' : '复制说明'}</span>
+        </button>
+      </div>
+      <div
+        className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words"
+        style={{ color: 'var(--ui-fg-secondary)' }}
+      >
+        {renderNoteWithLinks(trimmed)}
+      </div>
+    </div>
+  );
+};
 
 const URL_SPLIT_RE = /(https?:\/\/[^\s<>"'`\u3000-\u303F\uFF00-\uFFEF]+)/g;
 const TRAILING_PUNCT_RE = /[),.;:!?]+$/;
@@ -47,15 +109,16 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({
   deliveryType = 'auto',
   deliveryContent,
   deliveryNote,
+  manualPaidNote,
 }) => {
   const { showToast } = useToast();
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
   const [copiedContent, setCopiedContent] = useState(false);
-  const [copiedNote, setCopiedNote] = useState(false);
 
   const trimmedContent = (deliveryContent || '').trim();
   const trimmedNote = (deliveryNote || '').trim();
+  const trimmedManualPaidNote = (manualPaidNote || '').trim();
 
   const handleCopyContent = async () => {
     if (!trimmedContent) return;
@@ -64,18 +127,6 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({
       setCopiedContent(true);
       showToast('已复制发货内容', 'success');
       window.setTimeout(() => setCopiedContent(false), 1800);
-    } else {
-      showToast('复制失败，请手动选中复制', 'error');
-    }
-  };
-
-  const handleCopyNote = async () => {
-    if (!trimmedNote) return;
-    const ok = await copyToClipboard(trimmedNote);
-    if (ok) {
-      setCopiedNote(true);
-      showToast('已复制使用说明', 'success');
-      window.setTimeout(() => setCopiedNote(false), 1800);
     } else {
       showToast('复制失败，请手动选中复制', 'error');
     }
@@ -254,43 +305,24 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({
         </div>
       )}
 
+      {trimmedManualPaidNote && (
+        <PostPaymentNoteCard
+          title="付款后说明"
+          content={trimmedManualPaidNote}
+          className={cards.length > 0 || trimmedContent || deliveryType === 'manual' ? 'mt-4' : ''}
+        />
+      )}
+
       {trimmedNote && (
-        <div
-          className={`${cards.length > 0 || trimmedContent || deliveryType === 'manual' ? 'mt-4' : ''} rounded-[14px] p-3.5 sm:p-4`}
-          style={{
-            backgroundColor: 'var(--ui-surface)',
-            border: '1px solid var(--ui-border)',
-            borderLeft: '3px solid var(--ui-accent)',
-          }}
-        >
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
-              <span className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-                使用说明
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={handleCopyNote}
-              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[8px] text-[12px] leading-none font-medium shrink-0 transition-colors cursor-pointer"
-              style={{
-                backgroundColor: 'var(--ui-bg-subtle)',
-                color: copiedNote ? 'var(--ui-success)' : 'var(--ui-fg-secondary)',
-                border: '1px solid var(--ui-border)',
-              }}
-            >
-              {copiedNote ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-              <span>{copiedNote ? '已复制' : '复制说明'}</span>
-            </button>
-          </div>
-          <div
-            className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words"
-            style={{ color: 'var(--ui-fg-secondary)' }}
-          >
-            {renderNoteWithLinks(trimmedNote)}
-          </div>
-        </div>
+        <PostPaymentNoteCard
+          title="使用说明"
+          content={trimmedNote}
+          className={
+            cards.length > 0 || trimmedContent || trimmedManualPaidNote || deliveryType === 'manual'
+              ? 'mt-4'
+              : ''
+          }
+        />
       )}
 
       <p className="mt-3 text-[12.5px] leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>

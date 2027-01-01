@@ -217,7 +217,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 
 	query := `
 		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note,
-		       p.delivery_type, p.manual_note_prompt, p.stock_display_mode, p.seo_keywords, p.seo_description,
+		       p.delivery_type, p.manual_note_prompt, p.manual_paid_note, p.stock_display_mode, p.seo_keywords, p.seo_description,
 		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id`
@@ -238,15 +238,16 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 		var p Product
 		var isActive int
 		if err := rows.Scan(&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote,
-			&p.DeliveryType, &p.ManualNotePrompt, &p.StockDisplayMode, &p.SEOKeywords, &p.SEODescription,
+			&p.DeliveryType, &p.ManualNotePrompt, &p.ManualPaidNote, &p.StockDisplayMode, &p.SEOKeywords, &p.SEODescription,
 			&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, err
 		}
 		p.DeliveryType = NormalizeDeliveryType(p.DeliveryType)
 		p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 		if activeOnly {
-			// Strictly hide post-payment delivery instructions from public catalog APIs & SSR
+			// Strictly hide post-payment instructions from public catalog APIs & SSR
 			p.DeliveryNote = ""
+			p.ManualPaidNote = ""
 		}
 		p.IsActive = isActive == 1
 		p.SKUs = make([]SKU, 0)
@@ -314,7 +315,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOnly bool) (*Product, error) {
 	query := `
 		SELECT p.id, p.category_id, c.name, p.name, p.slug, p.summary, p.description_md, p.delivery_note,
-		       p.delivery_type, p.manual_note_prompt, p.stock_display_mode, p.seo_keywords, p.seo_description,
+		       p.delivery_type, p.manual_note_prompt, p.manual_paid_note, p.stock_display_mode, p.seo_keywords, p.seo_description,
 		       p.cover_tone, p.cover_image, p.badge, p.sort_order, p.is_active, p.created_at, p.updated_at
 		FROM products p
 		JOIN categories c ON c.id = p.category_id
@@ -327,7 +328,7 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	var isActive int
 	err := r.db.QueryRowContext(ctx, query, slug).Scan(
 		&p.ID, &p.CategoryID, &p.CategoryName, &p.Name, &p.Slug, &p.Summary, &p.DescriptionMD, &p.DeliveryNote,
-		&p.DeliveryType, &p.ManualNotePrompt, &p.StockDisplayMode, &p.SEOKeywords, &p.SEODescription,
+		&p.DeliveryType, &p.ManualNotePrompt, &p.ManualPaidNote, &p.StockDisplayMode, &p.SEOKeywords, &p.SEODescription,
 		&p.CoverTone, &p.CoverImage, &p.Badge, &p.SortOrder, &isActive, &p.CreatedAt, &p.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -339,8 +340,9 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	p.DeliveryType = NormalizeDeliveryType(p.DeliveryType)
 	p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 	if activeOnly {
-		// Strictly hide post-payment delivery instructions from public product detail API & SSR
+		// Strictly hide post-payment instructions from public product detail API & SSR
 		p.DeliveryNote = ""
+		p.ManualPaidNote = ""
 	}
 	p.IsActive = isActive == 1
 	p.SKUs = make([]SKU, 0)
@@ -469,13 +471,25 @@ func (r *Repository) GetProductDeliveryNote(ctx context.Context, productID int64
 	return strings.TrimSpace(note), nil
 }
 
+func (r *Repository) GetProductManualPaidNote(ctx context.Context, productID int64) (string, error) {
+	var note string
+	err := r.db.QueryRowContext(ctx, `SELECT manual_paid_note FROM products WHERE id = ?`, productID).Scan(&note)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(note), nil
+}
+
 func (r *Repository) CreateProduct(ctx context.Context, p *Product) error {
 	p.DeliveryType = NormalizeDeliveryType(p.DeliveryType)
 	p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO products (category_id, name, slug, summary, description_md, delivery_note, delivery_type, manual_note_prompt, stock_display_mode, seo_keywords, seo_description, cover_tone, cover_image, badge, sort_order, is_active)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.DeliveryType, p.ManualNotePrompt, p.StockDisplayMode, p.SEOKeywords, p.SEODescription, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
+		`INSERT INTO products (category_id, name, slug, summary, description_md, delivery_note, delivery_type, manual_note_prompt, manual_paid_note, stock_display_mode, seo_keywords, seo_description, cover_tone, cover_image, badge, sort_order, is_active)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote, p.DeliveryType, p.ManualNotePrompt, p.ManualPaidNote, p.StockDisplayMode, p.SEOKeywords, p.SEODescription, p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive),
 	)
 	if err != nil {
 		return err
@@ -489,11 +503,11 @@ func (r *Repository) UpdateProduct(ctx context.Context, p *Product) error {
 	p.StockDisplayMode = NormalizeStockDisplayMode(p.StockDisplayMode)
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE products SET category_id = ?, name = ?, slug = ?, summary = ?, description_md = ?, delivery_note = ?,
-		 delivery_type = ?, manual_note_prompt = ?, stock_display_mode = ?, seo_keywords = ?, seo_description = ?,
+		 delivery_type = ?, manual_note_prompt = ?, manual_paid_note = ?, stock_display_mode = ?, seo_keywords = ?, seo_description = ?,
 		 cover_tone = ?, cover_image = ?, badge = ?, sort_order = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
 		 WHERE id = ?`,
 		p.CategoryID, p.Name, p.Slug, p.Summary, p.DescriptionMD, p.DeliveryNote,
-		p.DeliveryType, p.ManualNotePrompt, p.StockDisplayMode, p.SEOKeywords, p.SEODescription,
+		p.DeliveryType, p.ManualNotePrompt, p.ManualPaidNote, p.StockDisplayMode, p.SEOKeywords, p.SEODescription,
 		p.CoverTone, p.CoverImage, p.Badge, p.SortOrder, boolToInt(p.IsActive), p.ID,
 	)
 	if err != nil {

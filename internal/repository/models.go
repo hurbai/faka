@@ -53,6 +53,7 @@ type Product struct {
 	DeliveryNote     string    `json:"delivery_note,omitempty"`
 	DeliveryType     string    `json:"delivery_type"`
 	ManualNotePrompt string    `json:"manual_note_prompt,omitempty"`
+	ManualPaidNote   string    `json:"manual_paid_note,omitempty"`
 	StockDisplayMode string    `json:"stock_display_mode"`
 	StockLevel       string    `json:"stock_level,omitempty"`
 	SEOKeywords      string    `json:"seo_keywords,omitempty"`

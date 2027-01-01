@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS products (
     delivery_note TEXT NOT NULL DEFAULT '',
     delivery_type TEXT NOT NULL DEFAULT 'auto',
     manual_note_prompt TEXT NOT NULL DEFAULT '',
+    manual_paid_note TEXT NOT NULL DEFAULT '',
     stock_display_mode TEXT NOT NULL DEFAULT 'exact',
     seo_keywords TEXT NOT NULL DEFAULT '',
     seo_description TEXT NOT NULL DEFAULT '',
@@ -225,6 +226,11 @@ func OpenDB(dbPath string) (*sql.DB, error) {
 	if err := migrateAddColumnIfMissing(db, "products", "manual_note_prompt", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate products.manual_note_prompt: %w", err)
+	}
+
+	if err := migrateAddColumnIfMissing(db, "products", "manual_paid_note", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate products.manual_paid_note: %w", err)
 	}
 
 	for _, col := range []string{"seo_keywords", "seo_description"} {

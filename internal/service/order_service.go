@@ -76,6 +76,7 @@ type OrderStatusResult struct {
 	Cards           []string   `json:"cards,omitempty"`
 	DeliveryContent string     `json:"delivery_content,omitempty"`
 	DeliveryNote    string     `json:"delivery_note,omitempty"`
+	ManualPaidNote  string     `json:"manual_paid_note,omitempty"`
 	DeliveryToken   string     `json:"delivery_token,omitempty"`
 }
 
@@ -461,6 +462,11 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 			res.BuyerNote = plain
 		}
 	}
+	if hasValidToken && order.DeliveryType == "manual" && (order.Status == "paid" || order.Status == "delivered") {
+		if note, err := s.repo.GetProductManualPaidNote(ctx, order.ProductID); err == nil && note != "" {
+			res.ManualPaidNote = note
+		}
+	}
 
 	// Strictly require valid delivery token bound to order_no before exposing cards, manual delivery content, or delivery_note
 	if order.Status == "delivered" && hasValidToken {
@@ -538,6 +544,11 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 		if strings.TrimSpace(o.BuyerNoteCiphertext) != "" {
 			if plain, decErr := s.cipher.Decrypt(o.BuyerNoteCiphertext); decErr == nil {
 				item.BuyerNote = plain
+			}
+		}
+		if o.DeliveryType == "manual" && (o.Status == "paid" || o.Status == "delivered") {
+			if note, err := s.repo.GetProductManualPaidNote(ctx, o.ProductID); err == nil && note != "" {
+				item.ManualPaidNote = note
 			}
 		}
 		if o.Status == "delivered" {
