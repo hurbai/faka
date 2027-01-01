@@ -1325,7 +1325,7 @@ export const ProductsPage: React.FC = () => {
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <label className="block text-[13px] font-medium" style={{ color: 'var(--ui-fg-secondary)' }}>
-                  交付使用说明（选填）
+                  使用说明（选填）
                 </label>
                 <span
                   className="inline-flex items-center px-2 py-0.5 rounded-[6px] text-[11.5px] font-medium"

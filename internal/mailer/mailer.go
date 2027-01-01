@@ -203,7 +203,7 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
 
 	deliveryNoteBlock := ""
 	if note := strings.TrimSpace(data.DeliveryNote); note != "" {
-		deliveryNoteBlock = fmt.Sprintf(`<div style="margin-top:16px;padding:12px 14px;background:#FAF9F5;border:1px solid #E8E5DD;border-left:3px solid #D97757;border-radius:8px;"><div style="font-size:13px;font-weight:600;color:#141413;margin-bottom:6px;">交付使用说明</div><div style="font-size:13px;color:#4A4843;line-height:1.65;white-space:pre-wrap;word-break:break-word;">%s</div></div>`, html.EscapeString(note))
+		deliveryNoteBlock = fmt.Sprintf(`<div style="margin-top:16px;padding:12px 14px;background:#FAF9F5;border:1px solid #E8E5DD;border-left:3px solid #D97757;border-radius:8px;"><div style="font-size:13px;font-weight:600;color:#141413;margin-bottom:6px;">使用说明</div><div style="font-size:13px;color:#4A4843;line-height:1.65;white-space:pre-wrap;word-break:break-word;">%s</div></div>`, html.EscapeString(note))
 	}
 
 	footerContact := ""

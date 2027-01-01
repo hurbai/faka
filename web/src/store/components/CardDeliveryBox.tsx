@@ -52,7 +52,7 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo
     const ok = await copyToClipboard(trimmedNote);
     if (ok) {
       setCopiedNote(true);
-      showToast('已复制交付使用说明', 'success');
+      showToast('已复制使用说明', 'success');
       window.setTimeout(() => setCopiedNote(false), 1800);
     } else {
       showToast('复制失败，请手动选中复制', 'error');
@@ -190,7 +190,7 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo
             <div className="flex items-center gap-1.5">
               <BookOpen className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
               <span className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-                交付使用说明
+                使用说明
               </span>
             </div>
             <button
