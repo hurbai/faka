@@ -1028,19 +1028,33 @@ export const OrderPage: React.FC = () => {
             </div>
           )}
 
-          {/* PAID STATE (Delivering) */}
+          {/* PAID STATE (Delivering / Awaiting Manual Fulfillment) */}
           {order.status === 'paid' && (
             <div className="py-6 text-center space-y-3">
-              <Loader2
-                className="w-7 h-7 animate-spin mx-auto"
-                style={{ color: 'var(--ui-info)' }}
-              />
-              <h2 className="ui-serif text-[20px]" style={{ color: 'var(--ui-fg)' }}>
-                已收到付款，正在分配卡密…
-              </h2>
-              <p className="text-[13.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                请稍候片刻，页面将在几秒内自动展示您的卡密。
-              </p>
+              {order.delivery_type === 'manual' ? (
+                <>
+                  <Clock className="w-7 h-7 mx-auto" style={{ color: 'var(--ui-warning)' }} />
+                  <h2 className="ui-serif text-[20px]" style={{ color: 'var(--ui-fg)' }}>
+                    已收到付款，等待商家手动发货
+                  </h2>
+                  <p className="text-[13.5px] max-w-[440px] mx-auto leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+                    本商品为人工发货商品，商家处理完成后将自动更新在本页面并发送至您的邮箱。您也可随时凭订单号与查单密码在「订单查询」查看进度。
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Loader2
+                    className="w-7 h-7 animate-spin mx-auto"
+                    style={{ color: 'var(--ui-info)' }}
+                  />
+                  <h2 className="ui-serif text-[20px]" style={{ color: 'var(--ui-fg)' }}>
+                    已收到付款，正在分配卡密…
+                  </h2>
+                  <p className="text-[13.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                    请稍候片刻，页面将在几秒内自动展示您的卡密。
+                  </p>
+                </>
+              )}
             </div>
           )}
 
@@ -1057,20 +1071,25 @@ export const OrderPage: React.FC = () => {
                     className="ui-serif text-[20px] font-semibold"
                     style={{ color: 'var(--ui-fg)' }}
                   >
-                    支付成功，已完成自动发卡
+                    {order.delivery_type === 'manual'
+                      ? '支付成功，商家已完成发货'
+                      : '支付成功，已完成自动发卡'}
                   </h2>
                   {order.delivered_at && (
                     <p className="text-[12.5px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
-                      发卡时间：{formatDateTime(order.delivered_at)}
+                      发货时间：{formatDateTime(order.delivered_at)}
                     </p>
                   )}
                 </div>
               </div>
 
-              {order.cards && order.cards.length > 0 ? (
+              {(order.cards && order.cards.length > 0) ||
+              (order.delivery_type === 'manual' && Boolean(deliveryToken)) ? (
                 <CardDeliveryBox
-                  cards={order.cards}
+                  cards={order.cards || []}
                   orderNo={order.order_no}
+                  deliveryType={order.delivery_type}
+                  deliveryContent={order.delivery_content}
                   deliveryNote={order.delivery_note}
                 />
               ) : (

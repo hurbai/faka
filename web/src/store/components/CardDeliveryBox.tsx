@@ -6,6 +6,8 @@ import { useToast } from '../../components/ui/Toast';
 interface CardDeliveryBoxProps {
   cards: string[];
   orderNo?: string;
+  deliveryType?: 'auto' | 'manual';
+  deliveryContent?: string;
   deliveryNote?: string;
 }
 
@@ -39,13 +41,33 @@ function renderNoteWithLinks(text: string): React.ReactNode[] {
   });
 }
 
-export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo, deliveryNote }) => {
+export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({
+  cards,
+  orderNo,
+  deliveryType = 'auto',
+  deliveryContent,
+  deliveryNote,
+}) => {
   const { showToast } = useToast();
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
+  const [copiedContent, setCopiedContent] = useState(false);
   const [copiedNote, setCopiedNote] = useState(false);
 
+  const trimmedContent = (deliveryContent || '').trim();
   const trimmedNote = (deliveryNote || '').trim();
+
+  const handleCopyContent = async () => {
+    if (!trimmedContent) return;
+    const ok = await copyToClipboard(trimmedContent);
+    if (ok) {
+      setCopiedContent(true);
+      showToast('已复制发货内容', 'success');
+      window.setTimeout(() => setCopiedContent(false), 1800);
+    } else {
+      showToast('复制失败，请手动选中复制', 'error');
+    }
+  };
 
   const handleCopyNote = async () => {
     if (!trimmedNote) return;
@@ -89,97 +111,152 @@ export const CardDeliveryBox: React.FC<CardDeliveryBoxProps> = ({ cards, orderNo
         border: '1px solid var(--ui-border-strong)',
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
-        <div className="flex items-center gap-2">
-          <KeyRound className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
-          <span className="text-[14px] font-medium" style={{ color: 'var(--ui-fg)' }}>
-            已发放卡密
-          </span>
-          <span
-            className="text-[12px] px-2 py-0.5 rounded-full ui-tabular"
-            style={{
-              backgroundColor: 'var(--ui-accent-wash)',
-              color: 'var(--ui-accent-fg)',
-            }}
-          >
-            共 {cards.length} 条
-          </span>
-        </div>
-
-        {cards.length > 1 && (
-          <button
-            type="button"
-            onClick={handleCopyAll}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12.5px] font-medium transition-colors cursor-pointer"
-            style={{
-              backgroundColor: 'var(--ui-primary)',
-              color: 'var(--ui-fg-on-primary)',
-            }}
-          >
-            {copiedAll ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copiedAll ? '已全部复制' : '复制全部'}</span>
-          </button>
-        )}
-      </div>
-
-      <div className="space-y-2">
-        {cards.map((card, idx) => (
-          <div
-            key={`${orderNo || 'card'}-${idx}`}
-            className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-[12px]"
-            style={{
-              backgroundColor: 'var(--ui-surface)',
-              border: '1px solid var(--ui-border)',
-            }}
-          >
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      {cards.length > 0 && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
+              <span className="text-[14px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                已发放卡密
+              </span>
               <span
-                className="text-[11.5px] ui-mono ui-tabular shrink-0 px-1.5 py-0.5 rounded-[6px]"
+                className="text-[12px] px-2 py-0.5 rounded-full ui-tabular"
                 style={{
-                  backgroundColor: 'var(--ui-bg-subtle)',
-                  color: 'var(--ui-fg-muted)',
+                  backgroundColor: 'var(--ui-accent-wash)',
+                  color: 'var(--ui-accent-fg)',
                 }}
               >
-                {String(idx + 1).padStart(2, '0')}
+                共 {cards.length} 条
               </span>
-              <code
-                className="ui-mono text-[13px] sm:text-[13.5px] break-all select-all"
-                style={{ color: 'var(--ui-fg)' }}
-              >
-                {card}
-              </code>
             </div>
 
+            {cards.length > 1 && (
+              <button
+                type="button"
+                onClick={handleCopyAll}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[10px] text-[12.5px] font-medium transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--ui-primary)',
+                  color: 'var(--ui-fg-on-primary)',
+                }}
+              >
+                {copiedAll ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedAll ? '已全部复制' : '复制全部'}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            {cards.map((card, idx) => (
+              <div
+                key={`${orderNo || 'card'}-${idx}`}
+                className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-[12px]"
+                style={{
+                  backgroundColor: 'var(--ui-surface)',
+                  border: '1px solid var(--ui-border)',
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span
+                    className="text-[11.5px] ui-mono ui-tabular shrink-0 px-1.5 py-0.5 rounded-[6px]"
+                    style={{
+                      backgroundColor: 'var(--ui-bg-subtle)',
+                      color: 'var(--ui-fg-muted)',
+                    }}
+                  >
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <code
+                    className="ui-mono text-[13px] sm:text-[13.5px] break-all select-all"
+                    style={{ color: 'var(--ui-fg)' }}
+                  >
+                    {card}
+                  </code>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleCopySingle(card, idx)}
+                  className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[8px] text-[12px] font-medium shrink-0 transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--ui-bg-subtle)',
+                    color: copiedIndex === idx ? 'var(--ui-success)' : 'var(--ui-fg-secondary)',
+                    border: '1px solid var(--ui-border)',
+                  }}
+                  aria-label={`复制第 ${idx + 1} 条卡密`}
+                >
+                  {copiedIndex === idx ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>已复制</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>复制</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {trimmedContent && (
+        <div
+          className={`${cards.length > 0 ? 'mt-4' : ''} rounded-[14px] p-3.5 sm:p-4`}
+          style={{
+            backgroundColor: 'var(--ui-surface)',
+            border: '1px solid var(--ui-border)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-1.5">
+              <KeyRound className="w-4 h-4 shrink-0" style={{ color: 'var(--ui-accent-fg)' }} />
+              <span className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                发货内容
+              </span>
+            </div>
             <button
               type="button"
-              onClick={() => handleCopySingle(card, idx)}
-              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[8px] text-[12px] font-medium shrink-0 transition-colors cursor-pointer"
+              onClick={handleCopyContent}
+              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[8px] text-[12px] leading-none font-medium shrink-0 transition-colors cursor-pointer"
               style={{
                 backgroundColor: 'var(--ui-bg-subtle)',
-                color: copiedIndex === idx ? 'var(--ui-success)' : 'var(--ui-fg-secondary)',
+                color: copiedContent ? 'var(--ui-success)' : 'var(--ui-fg-secondary)',
                 border: '1px solid var(--ui-border)',
               }}
-              aria-label={`复制第 ${idx + 1} 条卡密`}
             >
-              {copiedIndex === idx ? (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  <span>已复制</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>复制</span>
-                </>
-              )}
+              {copiedContent ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+              <span>{copiedContent ? '已复制' : '复制内容'}</span>
             </button>
           </div>
-        ))}
-      </div>
+          <div
+            className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words"
+            style={{ color: 'var(--ui-fg)' }}
+          >
+            {renderNoteWithLinks(trimmedContent)}
+          </div>
+        </div>
+      )}
+
+      {cards.length === 0 && !trimmedContent && deliveryType === 'manual' && (
+        <div
+          className="rounded-[14px] p-3.5 sm:p-4 text-[13.5px] leading-relaxed"
+          style={{
+            backgroundColor: 'var(--ui-surface)',
+            border: '1px solid var(--ui-border)',
+            color: 'var(--ui-fg-secondary)',
+          }}
+        >
+          商家已完成手动发货处理，请查收对应权益；如有疑问可随时联系客服。
+        </div>
+      )}
 
       {trimmedNote && (
         <div
-          className="mt-4 rounded-[14px] p-3.5 sm:p-4"
+          className={`${cards.length > 0 || trimmedContent || deliveryType === 'manual' ? 'mt-4' : ''} rounded-[14px] p-3.5 sm:p-4`}
           style={{
             backgroundColor: 'var(--ui-surface)',
             border: '1px solid var(--ui-border)',

@@ -113,17 +113,37 @@ const ProductDetailContent = React.memo<ProductDetailContentProps>(({ product })
             ) : (
               <span />
             )}
-            {product.badge && (
+            <div className="flex items-center gap-2">
               <span
-                className="text-[12px] font-medium px-3 py-1 rounded-full"
-                style={{
-                  backgroundColor: 'var(--ui-accent-wash)',
-                  color: 'var(--ui-accent-fg)',
-                }}
+                className="text-[12px] font-medium px-3 py-1 rounded-full backdrop-blur-xs"
+                style={
+                  product.delivery_type === 'manual'
+                    ? {
+                        backgroundColor: 'var(--ui-surface-overlay)',
+                        color: 'var(--ui-warning)',
+                        border: '1px solid var(--ui-border)',
+                      }
+                    : {
+                        backgroundColor: 'var(--ui-surface-overlay)',
+                        color: 'var(--ui-success)',
+                        border: '1px solid var(--ui-border)',
+                      }
+                }
               >
-                {product.badge}
+                {product.delivery_type === 'manual' ? '手动发货' : '自动发货'}
               </span>
-            )}
+              {product.badge && (
+                <span
+                  className="text-[12px] font-medium px-3 py-1 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--ui-accent-wash)',
+                    color: 'var(--ui-accent-fg)',
+                  }}
+                >
+                  {product.badge}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -151,12 +171,18 @@ const ProductDetailContent = React.memo<ProductDetailContentProps>(({ product })
             }}
           >
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4" style={{ color: 'var(--ui-olive)' }} />
-              付款完成自动发卡
+              <ShieldCheck
+                className="w-4 h-4"
+                style={{
+                  color:
+                    product.delivery_type === 'manual' ? 'var(--ui-warning)' : 'var(--ui-olive)',
+                }}
+              />
+              {product.delivery_type === 'manual' ? '付款后商家手动发货' : '付款完成自动发卡'}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Check className="w-4 h-4" style={{ color: 'var(--ui-olive)' }} />
-              独立卡密一单一码
+              {product.delivery_type === 'manual' ? '人工核验一对一交付' : '独立卡密一单一码'}
             </span>
           </div>
         </div>
@@ -256,12 +282,26 @@ export const ProductDetailPage: React.FC = () => {
     if (product?.name) {
       setPageMeta(
         `${product.name} - ${siteName}`,
-        product.summary || siteConfig?.site_subtitle || `${product.name}，自动发货数字商品。`
+        product.seo_description ||
+          product.summary ||
+          siteConfig?.site_subtitle ||
+          `${product.name}，${product.delivery_type === 'manual' ? '人工发货' : '自动发货'}数字商品。`,
+        product.seo_keywords || siteConfig?.seo_keywords
       );
     } else if (!loading) {
       setPageMeta(`商品详情 - ${siteName}`);
     }
-  }, [product?.name, product?.summary, loading, siteConfig?.site_name, siteConfig?.site_subtitle]);
+  }, [
+    product?.name,
+    product?.summary,
+    product?.seo_description,
+    product?.seo_keywords,
+    product?.delivery_type,
+    loading,
+    siteConfig?.site_name,
+    siteConfig?.site_subtitle,
+    siteConfig?.seo_keywords,
+  ]);
 
   const selectedSku: SKU | null = useMemo(() => {
     if (!product?.skus?.length) return null;
@@ -633,7 +673,7 @@ export const ProductDetailPage: React.FC = () => {
               >
                 {selectedSku.stock <= 0
                   ? '该规格已售罄'
-                  : product.stock_display_mode === 'status'
+                  : product.delivery_type === 'manual' || product.stock_display_mode === 'status'
                   ? '有货'
                   : `当前库存 ${selectedSku.stock} 件`}
               </span>
@@ -702,7 +742,7 @@ export const ProductDetailPage: React.FC = () => {
                             >
                               {soldOut
                                 ? '已售罄'
-                                : product.stock_display_mode === 'status'
+                                : product.delivery_type === 'manual' || product.stock_display_mode === 'status'
                                 ? '有货'
                                 : `余 ${sku.stock}`}
                             </span>

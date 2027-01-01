@@ -56,6 +56,7 @@ export interface SKU {
 }
 
 export type StockDisplayMode = 'exact' | 'status' | 'hidden';
+export type DeliveryType = 'auto' | 'manual';
 
 export interface Product {
   id: number;
@@ -66,7 +67,10 @@ export interface Product {
   summary: string;
   description_md: string;
   delivery_note?: string;
+  delivery_type?: DeliveryType;
   stock_display_mode?: StockDisplayMode;
+  seo_keywords?: string;
+  seo_description?: string;
   cover_image?: string;
   cover_tone: string;
   badge: string;
@@ -121,8 +125,10 @@ export interface OrderStatusResponse {
   delivered_at?: string;
   expires_at: string;
   created_at?: string;
+  delivery_type?: DeliveryType;
   delivery_token?: string;
   cards?: string[];
+  delivery_content?: string;
   delivery_note?: string;
 }
 
@@ -164,6 +170,7 @@ export interface AdminOrder {
   query_password?: string;
   pay_channel: string;
   pay_provider: string;
+  delivery_type?: DeliveryType;
   trade_no: string;
   status: 'pending' | 'paid' | 'delivered' | 'expired' | 'closed' | 'refunded';
   client_ip: string;

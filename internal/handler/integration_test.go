@@ -1180,3 +1180,128 @@ func TestIntegration_StockDisplayModeMasksPublicStock(t *testing.T) {
 		t.Fatalf("expected admin ListProducts to see real stock=17")
 	}
 }
+
+func TestIntegration_ManualDeliveryAndProductSEO(t *testing.T) {
+	env := setupTestEnv(t, true)
+	ctx := context.Background()
+
+	cats, err := env.repo.ListCategories(ctx, false)
+	if err != nil || len(cats) == 0 {
+		t.Fatalf("list categories: %v", err)
+	}
+
+	prod := &repository.Product{
+		CategoryID:     cats[0].ID,
+		Name:           "代充服务 Pro",
+		Slug:           "manual-topup-pro",
+		Summary:        "官方人工代充",
+		DeliveryNote:   "充值说明：请保持账号在线",
+		DeliveryType:   "manual",
+		SEOKeywords:    "代充,人工发货,VIP充值",
+		SEODescription: "专业人工代充服务，快速到账安全可靠。",
+		CoverTone:      "clay",
+		IsActive:       true,
+	}
+	if err := env.repo.CreateProduct(ctx, prod); err != nil {
+		t.Fatalf("CreateProduct: %v", err)
+	}
+	sku := &repository.SKU{
+		ProductID:         prod.ID,
+		Name:              "月度代充",
+		PriceFen:          2990,
+		MaxPerOrder:       2,
+		LowStockThreshold: 1,
+		IsActive:          true,
+	}
+	if err := env.repo.CreateSKU(ctx, sku); err != nil {
+		t.Fatalf("CreateSKU: %v", err)
+	}
+
+	// 1. Public product detail returns delivery_type="manual", SEO fields, and available stock even with 0 card_keys
+	wPub := env.doJSON(http.MethodGet, "/api/v1/products/manual-topup-pro", nil, "10.12.0.1")
+	if wPub.Code != http.StatusOK {
+		t.Fatalf("GET public manual product failed: %d %s", wPub.Code, wPub.Body.String())
+	}
+	var pubEnv apiEnvelope
+	_ = json.Unmarshal(wPub.Body.Bytes(), &pubEnv)
+	var pubProd repository.Product
+	_ = json.Unmarshal(pubEnv.Data, &pubProd)
+	if pubProd.DeliveryType != "manual" || pubProd.SEOKeywords != prod.SEOKeywords || pubProd.SEODescription != prod.SEODescription {
+		t.Fatalf("unexpected public manual product metadata: %+v", pubProd)
+	}
+	if len(pubProd.SKUs) != 1 || pubProd.SKUs[0].Stock != 2 {
+		t.Fatalf("expected manual SKU public stock=2 (max_per_order), got %+v", pubProd.SKUs)
+	}
+
+	// 2. Buyer creates order with 0 card_keys in DB -> succeeds
+	wCreate := env.doJSON(http.MethodPost, "/api/v1/orders", map[string]any{
+		"sku_id":         sku.ID,
+		"quantity":       1,
+		"buyer_email":    "manualbuyer@example.com",
+		"query_password": "manual-pwd-123",
+		"pay_channel":    "mock",
+	}, "10.12.0.1")
+	if wCreate.Code != http.StatusOK {
+		t.Fatalf("create manual order failed: %d %s", wCreate.Code, wCreate.Body.String())
+	}
+	var createEnv apiEnvelope
+	_ = json.Unmarshal(wCreate.Body.Bytes(), &createEnv)
+	var created service.CreateOrderResult
+	_ = json.Unmarshal(createEnv.Data, &created)
+
+	// 3. Buyer pays -> order stays status="paid" awaiting manual fulfillment
+	wPay := env.doJSON(http.MethodPost, "/api/v1/payments/mock/pay", map[string]any{
+		"order_no": created.OrderNo,
+		"token":    created.DeliveryToken,
+	}, "10.12.0.1")
+	if wPay.Code != http.StatusOK {
+		t.Fatalf("mock pay on manual order failed: %d %s", wPay.Code, wPay.Body.String())
+	}
+	var payEnv apiEnvelope
+	_ = json.Unmarshal(wPay.Body.Bytes(), &payEnv)
+	var payRes service.OrderStatusResult
+	_ = json.Unmarshal(payEnv.Data, &payRes)
+	if payRes.Status != "paid" || payRes.DeliveryType != "manual" {
+		t.Fatalf("expected manual order after payment to be status=paid & delivery_type=manual, got %+v", payRes)
+	}
+
+	// 4. Admin fulfills manual order with delivery_content -> status="delivered", encrypted in DB
+	manualMsg := "您的账号已完成月度 Pro 充值，请重新登录查看。"
+	fRes, err := env.orderSvc.AdminManualDeliver(ctx, created.OrderNo, "admin", "127.0.0.1", manualMsg)
+	if err != nil {
+		t.Fatalf("AdminManualDeliver on manual order failed: %v", err)
+	}
+	if fRes.Order.Status != "delivered" {
+		t.Fatalf("expected delivered status, got %q", fRes.Order.Status)
+	}
+	// Verify delivery_content is encrypted at rest in SQLite
+	var rawCT string
+	if err := env.db.QueryRow(`SELECT delivery_content_ciphertext FROM orders WHERE order_no = ?`, created.OrderNo).Scan(&rawCT); err != nil {
+		t.Fatalf("query raw delivery_content_ciphertext: %v", err)
+	}
+	if rawCT == "" || strings.Contains(rawCT, manualMsg) {
+		t.Fatalf("delivery_content must be encrypted at rest in DB, got %q", rawCT)
+	}
+
+	// 5. Buyer status with valid token & QueryOrders both receive decrypted delivery_content + delivery_note
+	wStatus := env.doJSON(http.MethodGet, "/api/v1/orders/"+created.OrderNo+"/status?token="+created.DeliveryToken, nil, "10.12.0.1")
+	var stEnv apiEnvelope
+	_ = json.Unmarshal(wStatus.Body.Bytes(), &stEnv)
+	var stRes service.OrderStatusResult
+	_ = json.Unmarshal(stEnv.Data, &stRes)
+	if stRes.Status != "delivered" || stRes.DeliveryContent != manualMsg || stRes.DeliveryNote != prod.DeliveryNote {
+		t.Fatalf("unexpected delivered manual status result: %+v", stRes)
+	}
+
+	wQuery := env.doJSON(http.MethodPost, "/api/v1/orders/query", map[string]any{
+		"order_no":       created.OrderNo,
+		"query_password": "manual-pwd-123",
+	}, "10.12.0.1")
+	var qEnv apiEnvelope
+	_ = json.Unmarshal(wQuery.Body.Bytes(), &qEnv)
+	var qRes []service.OrderStatusResult
+	_ = json.Unmarshal(qEnv.Data, &qRes)
+	if len(qRes) != 1 || qRes[0].DeliveryContent != manualMsg || qRes[0].DeliveryNote != prod.DeliveryNote {
+		t.Fatalf("unexpected QueryOrders result for manual order: %+v", qRes)
+	}
+}

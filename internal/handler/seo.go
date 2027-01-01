@@ -173,16 +173,23 @@ func (h *PublicHandler) RenderIndexHTML(c *gin.Context, rawHTML string) string {
 			}
 			if prod, err := h.repo.GetProductBySlug(ctx, slug, true); err == nil && prod != nil {
 				title = prod.Name + " - " + siteName
-				desc := strings.TrimSpace(prod.Summary)
+				desc := strings.TrimSpace(prod.SEODescription)
+				if desc == "" {
+					desc = strings.TrimSpace(prod.Summary)
+				}
 				if desc == "" {
 					desc = siteSubtitle
+				}
+				prodKeywords := strings.TrimSpace(prod.SEOKeywords)
+				if prodKeywords == "" {
+					prodKeywords = seoKeywords
 				}
 				canonical := baseURL + "/product/" + url.PathEscape(prod.Slug)
 				imgURL := resolveAbsoluteURL(baseURL, prod.CoverImage)
 
 				writeMeta(&tags, "description", desc)
-				if seoKeywords != "" {
-					writeMeta(&tags, "keywords", seoKeywords)
+				if prodKeywords != "" {
+					writeMeta(&tags, "keywords", prodKeywords)
 				}
 				tags.WriteString(fmt.Sprintf(`<link rel="canonical" href="%s" />`+"\n", html.EscapeString(canonical)))
 

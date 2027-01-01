@@ -607,13 +607,31 @@ export const QueryPage: React.FC = () => {
                   </div>
                 </div>
 
-                {item.status === 'delivered' && item.cards && item.cards.length > 0 && (
-                  <CardDeliveryBox
-                    cards={item.cards}
-                    orderNo={item.order_no}
-                    deliveryNote={item.delivery_note}
-                  />
+                {item.status === 'paid' && item.delivery_type === 'manual' && (
+                  <div
+                    className="rounded-[14px] px-4 py-3 text-[13px] leading-relaxed"
+                    style={{
+                      backgroundColor: 'var(--ui-warning-subtle)',
+                      color: 'var(--ui-warning)',
+                    }}
+                  >
+                    已收到付款，商家正在为您手动处理发货，完成后可在本页查看交付内容。
+                  </div>
                 )}
+
+                {item.status === 'delivered' &&
+                  ((item.cards && item.cards.length > 0) ||
+                    item.delivery_type === 'manual' ||
+                    Boolean(item.delivery_content) ||
+                    Boolean(item.delivery_note)) && (
+                    <CardDeliveryBox
+                      cards={item.cards || []}
+                      orderNo={item.order_no}
+                      deliveryType={item.delivery_type}
+                      deliveryContent={item.delivery_content}
+                      deliveryNote={item.delivery_note}
+                    />
+                  )}
               </article>
             );
           })}

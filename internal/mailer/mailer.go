@@ -34,9 +34,11 @@ type CardDeliveryEmailData struct {
 	SKUName     string
 	Quantity    int
 	AmountYuan  string
-	ContactInfo  string
-	Cards        []string
-	DeliveryNote string
+	ContactInfo     string
+	Cards           []string
+	DeliveryType    string
+	DeliveryContent string
+	DeliveryNote    string
 }
 
 // IsValidEmail strictly validates an email address and blocks header/CRLF injection.
@@ -194,11 +196,27 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
 	amount := html.EscapeString(data.AmountYuan)
 	contact := html.EscapeString(strings.TrimSpace(data.ContactInfo))
 
-	var cardsBuf bytes.Buffer
-	for _, card := range data.Cards {
-		cardsBuf.WriteString(`<div style="padding:10px 14px;margin-bottom:8px;background:#F3F1EB;border:1px solid #E5E1D8;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;color:#141413;word-break:break-all;">`)
-		cardsBuf.WriteString(html.EscapeString(card))
-		cardsBuf.WriteString(`</div>`)
+	headerSubtitle := "您的订单已自动发货，请查收以下卡密"
+	if data.DeliveryType == "manual" {
+		headerSubtitle = "您的订单已完成发货，请查收以下交付内容"
+	}
+
+	var deliveryBodyBuf bytes.Buffer
+	if len(data.Cards) > 0 {
+		deliveryBodyBuf.WriteString(`<div style="font-size:13px;font-weight:600;color:#141413;margin-bottom:10px;">卡密内容</div>`)
+		for _, card := range data.Cards {
+			deliveryBodyBuf.WriteString(`<div style="padding:10px 14px;margin-bottom:8px;background:#F3F1EB;border:1px solid #E5E1D8;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:14px;color:#141413;word-break:break-all;">`)
+			deliveryBodyBuf.WriteString(html.EscapeString(card))
+			deliveryBodyBuf.WriteString(`</div>`)
+		}
+	}
+	if content := strings.TrimSpace(data.DeliveryContent); content != "" {
+		deliveryBodyBuf.WriteString(`<div style="font-size:13px;font-weight:600;color:#141413;margin-bottom:10px;">发货内容</div>`)
+		deliveryBodyBuf.WriteString(`<div style="padding:12px 14px;margin-bottom:8px;background:#F3F1EB;border:1px solid #E5E1D8;border-radius:8px;font-size:13.5px;color:#141413;line-height:1.65;white-space:pre-wrap;word-break:break-word;">`)
+		deliveryBodyBuf.WriteString(html.EscapeString(content))
+		deliveryBodyBuf.WriteString(`</div>`)
+	} else if len(data.Cards) == 0 && data.DeliveryType == "manual" {
+		deliveryBodyBuf.WriteString(`<div style="padding:12px 14px;margin-bottom:8px;background:#F3F1EB;border:1px solid #E5E1D8;border-radius:8px;font-size:13.5px;color:#4A4843;line-height:1.65;">商家已完成您的手动发货处理，请查收并核对权益。</div>`)
 	}
 
 	deliveryNoteBlock := ""
@@ -220,7 +238,7 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
       <div style="font-size:18px;font-weight:600;color:#141413;letter-spacing:-0.01em;">
         <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#D97757;margin-right:8px;vertical-align:middle;"></span>%s
       </div>
-      <div style="margin-top:4px;font-size:13px;color:#6B6860;">您的订单已自动发货，请查收以下卡密</div>
+      <div style="margin-top:4px;font-size:13px;color:#6B6860;">%s</div>
     </div>
     <div style="padding:22px 24px;">
       <table style="width:100%%;border-collapse:collapse;font-size:13px;margin-bottom:18px;">
@@ -241,10 +259,9 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
           <td style="padding:6px 0;color:#141413;font-weight:600;">¥%s</td>
         </tr>
       </table>
-      <div style="font-size:13px;font-weight:600;color:#141413;margin-bottom:10px;">卡密内容</div>
       %s
       %s
-      <p style="margin:14px 0 0;font-size:12px;color:#6B6860;line-height:1.6;">请妥善保管您的卡密，切勿泄露给他人。您也可随时使用订单号与查单密码在网站自助查单。</p>
+      <p style="margin:14px 0 0;font-size:12px;color:#6B6860;line-height:1.6;">请妥善保管您的交付信息，切勿泄露给他人。您也可随时使用订单号与查单密码在网站自助查单。</p>
     </div>
     <div style="padding:14px 24px;background:#FAF9F5;border-top:1px solid #EFECE5;font-size:12px;color:#8A867E;">
       <p style="margin:0;">此邮件由系统自动发送，请勿直接回复。</p>
@@ -252,7 +269,7 @@ func RenderCardDeliveryHTML(data CardDeliveryEmailData) string {
     </div>
   </div>
 </body>
-</html>`, siteName, orderNo, prodTitle, data.Quantity, amount, cardsBuf.String(), deliveryNoteBlock, footerContact)
+</html>`, siteName, headerSubtitle, orderNo, prodTitle, data.Quantity, amount, deliveryBodyBuf.String(), deliveryNoteBlock, footerContact)
 }
 
 // RenderTestEmailHTML renders a Faka UI warm parchment test email.

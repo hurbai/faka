@@ -50,7 +50,10 @@ type Product struct {
 	Summary          string    `json:"summary"`
 	DescriptionMD    string    `json:"description_md"`
 	DeliveryNote     string    `json:"delivery_note,omitempty"`
+	DeliveryType     string    `json:"delivery_type"`
 	StockDisplayMode string    `json:"stock_display_mode"`
+	SEOKeywords      string    `json:"seo_keywords,omitempty"`
+	SEODescription   string    `json:"seo_description,omitempty"`
 	CoverTone        string    `json:"cover_tone"`
 	CoverImage     string    `json:"cover_image"`
 	Badge          string    `json:"badge"`
@@ -99,8 +102,10 @@ type Order struct {
 	CryptoAmount   string     `json:"crypto_amount,omitempty"`
 	CryptoCurrency string     `json:"crypto_currency,omitempty"`
 	CryptoNetwork  string     `json:"crypto_network,omitempty"`
-	CryptoAddress  string     `json:"crypto_address,omitempty"`
-	Status         string     `json:"status"`
+	CryptoAddress             string     `json:"crypto_address,omitempty"`
+	DeliveryType              string     `json:"delivery_type"`
+	DeliveryContentCiphertext string     `json:"-"`
+	Status                    string     `json:"status"`
 	ClientIP       string     `json:"client_ip,omitempty"`
 	ExpiresAt      time.Time  `json:"expires_at"`
 	PaidAt         *time.Time `json:"paid_at,omitempty"`

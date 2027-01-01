@@ -416,6 +416,22 @@ export const HomePage: React.FC = () => {
                       >
                         {product.name}
                       </Link>
+                      <span
+                        className="text-[11px] leading-none font-medium px-2 py-1 rounded-full shrink-0"
+                        style={
+                          product.delivery_type === 'manual'
+                            ? {
+                                backgroundColor: 'var(--ui-warning-subtle)',
+                                color: 'var(--ui-warning)',
+                              }
+                            : {
+                                backgroundColor: 'var(--ui-success-subtle)',
+                                color: 'var(--ui-success)',
+                              }
+                        }
+                      >
+                        {product.delivery_type === 'manual' ? '手动发货' : '自动发货'}
+                      </span>
                       {product.badge && (
                         <span
                           className="text-[11px] leading-none font-medium px-2 py-1 rounded-full shrink-0"
@@ -473,7 +489,7 @@ export const HomePage: React.FC = () => {
                       >
                         {totalStock <= 0
                           ? '暂时缺货'
-                          : product.stock_display_mode === 'status'
+                          : product.delivery_type === 'manual' || product.stock_display_mode === 'status'
                           ? '有货'
                           : `余 ${totalStock} 件`}
                       </div>
@@ -548,17 +564,37 @@ export const HomePage: React.FC = () => {
                     ) : (
                       <span />
                     )}
-                    {product.badge && (
+                    <div className="flex items-center gap-1.5">
                       <span
-                        className="text-[11.5px] font-medium px-2.5 py-1 rounded-full"
-                        style={{
-                          backgroundColor: 'var(--ui-accent-wash)',
-                          color: 'var(--ui-accent-fg)',
-                        }}
+                        className="text-[11px] font-medium px-2 py-0.5 rounded-full backdrop-blur-xs"
+                        style={
+                          product.delivery_type === 'manual'
+                            ? {
+                                backgroundColor: 'var(--ui-surface-overlay)',
+                                color: 'var(--ui-warning)',
+                                border: '1px solid var(--ui-border)',
+                              }
+                            : {
+                                backgroundColor: 'var(--ui-surface-overlay)',
+                                color: 'var(--ui-success)',
+                                border: '1px solid var(--ui-border)',
+                              }
+                        }
                       >
-                        {product.badge}
+                        {product.delivery_type === 'manual' ? '手动发货' : '自动发货'}
                       </span>
-                    )}
+                      {product.badge && (
+                        <span
+                          className="text-[11.5px] font-medium px-2.5 py-1 rounded-full"
+                          style={{
+                            backgroundColor: 'var(--ui-accent-wash)',
+                            color: 'var(--ui-accent-fg)',
+                          }}
+                        >
+                          {product.badge}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -655,7 +691,7 @@ export const HomePage: React.FC = () => {
                       >
                         {totalStock <= 0
                           ? '已售罄'
-                          : product.stock_display_mode === 'status'
+                          : product.delivery_type === 'manual' || product.stock_display_mode === 'status'
                           ? '有货'
                           : `库存 ${totalStock}`}
                       </span>

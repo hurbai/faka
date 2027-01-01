@@ -45,6 +45,7 @@ export const OrdersPage: React.FC = () => {
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [deliveringNo, setDeliveringNo] = useState<string | null>(null);
   const [deliverTarget, setDeliverTarget] = useState<AdminOrder | null>(null);
+  const [manualDeliveryContent, setManualDeliveryContent] = useState('');
   const [closeTarget, setCloseTarget] = useState<AdminOrder | null>(null);
 
   const load = useCallback(async () => {
@@ -76,17 +77,21 @@ export const OrdersPage: React.FC = () => {
     setQuery(searchInput.trim());
   };
 
-  const handleManualDeliver = async (orderNo: string) => {
+  const handleManualDeliver = async (orderNo: string, deliveryContent?: string) => {
     setDeliveringNo(orderNo);
     try {
+      const trimmed = (deliveryContent || '').trim();
       await apiRequest(`/api/v1/admin/orders/${encodeURIComponent(orderNo)}/deliver`, {
         method: 'POST',
+        ...(trimmed ? { body: JSON.stringify({ delivery_content: trimmed }) } : {}),
       });
-      showToast(`订单 ${orderNo} 已手动补单发货`, 'success');
+      showToast(`订单 ${orderNo} 已完成发货`, 'success');
+      setDeliverTarget(null);
+      setManualDeliveryContent('');
       setSelectedOrder(null);
       await load();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : '手动补单失败', 'error');
+      showToast(err instanceof Error ? err.message : '手动发货失败', 'error');
     } finally {
       setDeliveringNo(null);
     }
@@ -232,8 +237,19 @@ export const OrdersPage: React.FC = () => {
                           <CopyMonoText value={order.order_no} />
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-medium" style={{ color: 'var(--ui-fg)' }}>
-                            {order.product_name}
+                          <div className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--ui-fg)' }}>
+                            <span>{order.product_name}</span>
+                            {order.delivery_type === 'manual' && (
+                              <span
+                                className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[10.5px] leading-none font-medium shrink-0"
+                                style={{
+                                  backgroundColor: 'var(--ui-warning-subtle)',
+                                  color: 'var(--ui-warning)',
+                                }}
+                              >
+                                手动
+                              </span>
+                            )}
                           </div>
                           <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
                             {order.sku_name ? `${order.sku_name} × ${order.quantity}` : `× ${order.quantity}`}
@@ -263,7 +279,10 @@ export const OrdersPage: React.FC = () => {
                               <button
                                 type="button"
                                 disabled={deliveringNo === order.order_no}
-                                onClick={() => setDeliverTarget(order)}
+                                onClick={() => {
+                                  setManualDeliveryContent('');
+                                  setDeliverTarget(order);
+                                }}
                                 className="inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
                                 style={{
                                   backgroundColor: 'var(--ui-primary)',
@@ -271,7 +290,11 @@ export const OrdersPage: React.FC = () => {
                                 }}
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
-                                {deliveringNo === order.order_no ? '补单中…' : '手动补单'}
+                                {deliveringNo === order.order_no
+                                  ? '发货中…'
+                                  : order.delivery_type === 'manual'
+                                  ? '手动发货'
+                                  : '手动补单'}
                               </button>
                             )}
                             {canClose && (
@@ -323,7 +346,7 @@ export const OrdersPage: React.FC = () => {
       </div>
 
       <ConfirmModal
-        open={Boolean(deliverTarget)}
+        open={Boolean(deliverTarget && deliverTarget.delivery_type !== 'manual')}
         onClose={() => setDeliverTarget(null)}
         title={deliverTarget ? `手动补单 · ${deliverTarget.order_no}` : '手动补单'}
         description={
@@ -337,6 +360,78 @@ export const OrdersPage: React.FC = () => {
           if (deliverTarget) await handleManualDeliver(deliverTarget.order_no);
         }}
       />
+
+      <Modal
+        open={Boolean(deliverTarget && deliverTarget.delivery_type === 'manual')}
+        onClose={() => {
+          setDeliverTarget(null);
+          setManualDeliveryContent('');
+        }}
+        title={deliverTarget ? `手动发货 · ${deliverTarget.order_no}` : '手动发货'}
+        subtitle={
+          deliverTarget
+            ? `${deliverTarget.product_name}${deliverTarget.sku_name ? ` · ${deliverTarget.sku_name}` : ''} × ${deliverTarget.quantity}（买家：${deliverTarget.buyer_email}）`
+            : undefined
+        }
+        width={520}
+        footer={
+          <>
+            <span />
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeliverTarget(null);
+                  setManualDeliveryContent('');
+                }}
+                className="inline-flex items-center justify-center h-[36px] px-3.5 rounded-[10px] text-[13px] font-medium cursor-pointer hover:bg-[var(--ui-surface-hover)]"
+                style={{
+                  border: '1px solid var(--ui-border-strong)',
+                  backgroundColor: 'var(--ui-surface)',
+                  color: 'var(--ui-fg)',
+                }}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={!deliverTarget || deliveringNo === deliverTarget.order_no}
+                onClick={() => {
+                  if (deliverTarget) {
+                    void handleManualDeliver(deliverTarget.order_no, manualDeliveryContent);
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--ui-primary)',
+                  color: 'var(--ui-fg-on-primary)',
+                }}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{deliverTarget && deliveringNo === deliverTarget.order_no ? '提交中…' : '确认发货'}</span>
+              </button>
+            </div>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+              发货内容 / 交付说明（选填）
+            </label>
+            <textarea
+              rows={4}
+              value={manualDeliveryContent}
+              onChange={(e) => setManualDeliveryContent(e.target.value)}
+              className="ui-input w-full px-3 py-2.5 text-[13px] leading-relaxed resize-y"
+              placeholder={'可填写发给买家的账号信息、充值确认说明或兑换链接等；\n若已通过客服直接交付，也可留空直接标记「已完成发货」。'}
+            />
+            <p className="text-[12px] mt-1.5 leading-relaxed" style={{ color: 'var(--ui-fg-muted)' }}>
+              发货内容将加密存储并展示在买家订单页与查单结果中，同时自动通过邮件通知买家（若已启用 SMTP）。
+            </p>
+          </div>
+        </div>
+      </Modal>
 
       <ConfirmModal
         open={Boolean(closeTarget)}
@@ -383,19 +478,39 @@ export const OrdersPage: React.FC = () => {
                 >
                   关闭
                 </button>
-                {(selectedOrder.status === 'pending' || selectedOrder.status === 'paid') && (
-                  <ConfirmTextButton
-                    label="手动补单发货"
-                    confirmLabel="确认补单发货"
-                    title={`手动补单 · ${selectedOrder.order_no}`}
-                    description={`确认为订单 ${selectedOrder.order_no}（${selectedOrder.product_name}${selectedOrder.sku_name ? ` · ${selectedOrder.sku_name}` : ''} × ${selectedOrder.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`}
-                    danger={false}
-                    variant="primary"
-                    size="md"
-                    disabled={deliveringNo === selectedOrder.order_no}
-                    onConfirm={() => handleManualDeliver(selectedOrder.order_no)}
-                  />
-                )}
+                {(selectedOrder.status === 'pending' || selectedOrder.status === 'paid') &&
+                  (selectedOrder.delivery_type === 'manual' ? (
+                    <button
+                      type="button"
+                      disabled={deliveringNo === selectedOrder.order_no}
+                      onClick={() => {
+                        const target = selectedOrder;
+                        setSelectedOrder(null);
+                        setManualDeliveryContent('');
+                        setDeliverTarget(target);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 h-[36px] px-4 rounded-[10px] text-[13px] font-medium cursor-pointer disabled:opacity-50"
+                      style={{
+                        backgroundColor: 'var(--ui-primary)',
+                        color: 'var(--ui-fg-on-primary)',
+                      }}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>手动发货</span>
+                    </button>
+                  ) : (
+                    <ConfirmTextButton
+                      label="手动补单发货"
+                      confirmLabel="确认补单发货"
+                      title={`手动补单 · ${selectedOrder.order_no}`}
+                      description={`确认为订单 ${selectedOrder.order_no}（${selectedOrder.product_name}${selectedOrder.sku_name ? ` · ${selectedOrder.sku_name}` : ''} × ${selectedOrder.quantity}）手动扣减库存并完成发货？该操作将记入审计日志。`}
+                      danger={false}
+                      variant="primary"
+                      size="md"
+                      disabled={deliveringNo === selectedOrder.order_no}
+                      onConfirm={() => handleManualDeliver(selectedOrder.order_no)}
+                    />
+                  ))}
               </div>
             </>
           )
@@ -413,6 +528,15 @@ export const OrdersPage: React.FC = () => {
                 })(),
               },
               { k: '商品名称', v: selectedOrder.product_name },
+              {
+                k: '发货方式',
+                v:
+                  selectedOrder.delivery_type === 'manual' ? (
+                    <StatusBadge tone="warning" label="手动发货" />
+                  ) : (
+                    <StatusBadge tone="success" label="自动发货" />
+                  ),
+              },
               {
                 k: '购买规格',
                 v: selectedOrder.sku_name

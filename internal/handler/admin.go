@@ -270,7 +270,10 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		Summary          string `json:"summary"`
 		DescriptionMD    string `json:"description_md"`
 		DeliveryNote     string `json:"delivery_note"`
+		DeliveryType     string `json:"delivery_type"`
 		StockDisplayMode string `json:"stock_display_mode"`
+		SEOKeywords      string `json:"seo_keywords"`
+		SEODescription   string `json:"seo_description"`
 		CoverTone        string `json:"cover_tone"`
 		CoverImage    string `json:"cover_image"`
 		Badge         string `json:"badge"`
@@ -304,7 +307,10 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 		Summary:          strings.TrimSpace(req.Summary),
 		DescriptionMD:    req.DescriptionMD,
 		DeliveryNote:     strings.TrimSpace(req.DeliveryNote),
+		DeliveryType:     repository.NormalizeDeliveryType(req.DeliveryType),
 		StockDisplayMode: repository.NormalizeStockDisplayMode(req.StockDisplayMode),
+		SEOKeywords:      strings.TrimSpace(req.SEOKeywords),
+		SEODescription:   strings.TrimSpace(req.SEODescription),
 		CoverTone:        tone,
 		CoverImage:    req.CoverImage,
 		Badge:         strings.TrimSpace(req.Badge),
@@ -332,7 +338,10 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		Summary          string `json:"summary"`
 		DescriptionMD    string `json:"description_md"`
 		DeliveryNote     string `json:"delivery_note"`
+		DeliveryType     string `json:"delivery_type"`
 		StockDisplayMode string `json:"stock_display_mode"`
+		SEOKeywords      string `json:"seo_keywords"`
+		SEODescription   string `json:"seo_description"`
 		CoverTone        string `json:"cover_tone"`
 		CoverImage    string `json:"cover_image"`
 		Badge         string `json:"badge"`
@@ -356,7 +365,10 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 		Summary:          strings.TrimSpace(req.Summary),
 		DescriptionMD:    req.DescriptionMD,
 		DeliveryNote:     strings.TrimSpace(req.DeliveryNote),
+		DeliveryType:     repository.NormalizeDeliveryType(req.DeliveryType),
 		StockDisplayMode: repository.NormalizeStockDisplayMode(req.StockDisplayMode),
+		SEOKeywords:      strings.TrimSpace(req.SEOKeywords),
+		SEODescription:   strings.TrimSpace(req.SEODescription),
 		CoverTone:        defaultStr(req.CoverTone, "oat"),
 		CoverImage:    req.CoverImage,
 		Badge:         strings.TrimSpace(req.Badge),
@@ -645,7 +657,16 @@ func (h *AdminHandler) ListOrders(c *gin.Context) {
 
 func (h *AdminHandler) DeliverOrder(c *gin.Context) {
 	orderNo := strings.TrimSpace(c.Param("order_no"))
-	res, err := h.orderSvc.AdminManualDeliver(c.Request.Context(), orderNo, currentAdmin(c), c.ClientIP())
+	var req struct {
+		DeliveryContent string `json:"delivery_content"`
+	}
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+			fail(c, http.StatusBadRequest, "请求参数格式错误")
+			return
+		}
+	}
+	res, err := h.orderSvc.AdminManualDeliver(c.Request.Context(), orderNo, currentAdmin(c), c.ClientIP(), req.DeliveryContent)
 	if err != nil {
 		fail(c, http.StatusBadRequest, err.Error())
 		return

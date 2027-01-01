@@ -41,7 +41,10 @@ CREATE TABLE IF NOT EXISTS products (
     summary TEXT NOT NULL DEFAULT '',
     description_md TEXT NOT NULL DEFAULT '',
     delivery_note TEXT NOT NULL DEFAULT '',
+    delivery_type TEXT NOT NULL DEFAULT 'auto',
     stock_display_mode TEXT NOT NULL DEFAULT 'exact',
+    seo_keywords TEXT NOT NULL DEFAULT '',
+    seo_description TEXT NOT NULL DEFAULT '',
     cover_tone TEXT NOT NULL DEFAULT 'oat',
     cover_image TEXT NOT NULL DEFAULT '',
     badge TEXT NOT NULL DEFAULT '',
@@ -107,6 +110,8 @@ CREATE TABLE IF NOT EXISTS orders (
     crypto_currency TEXT NOT NULL DEFAULT '',
     crypto_network TEXT NOT NULL DEFAULT '',
     crypto_address TEXT NOT NULL DEFAULT '',
+    delivery_type TEXT NOT NULL DEFAULT 'auto',
+    delivery_content_ciphertext TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'delivered', 'expired', 'closed', 'refunded')),
     client_ip TEXT NOT NULL DEFAULT '',
     expires_at DATETIME NOT NULL,
@@ -208,6 +213,28 @@ func OpenDB(dbPath string) (*sql.DB, error) {
 	if err := migrateAddColumnIfMissing(db, "products", "stock_display_mode", "TEXT NOT NULL DEFAULT 'exact'"); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate products.stock_display_mode: %w", err)
+	}
+
+	if err := migrateAddColumnIfMissing(db, "products", "delivery_type", "TEXT NOT NULL DEFAULT 'auto'"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate products.delivery_type: %w", err)
+	}
+
+	for _, col := range []string{"seo_keywords", "seo_description"} {
+		if err := migrateAddColumnIfMissing(db, "products", col, "TEXT NOT NULL DEFAULT ''"); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("migrate products.%s: %w", col, err)
+		}
+	}
+
+	if err := migrateAddColumnIfMissing(db, "orders", "delivery_type", "TEXT NOT NULL DEFAULT 'auto'"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate orders.delivery_type: %w", err)
+	}
+
+	if err := migrateAddColumnIfMissing(db, "orders", "delivery_content_ciphertext", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate orders.delivery_content_ciphertext: %w", err)
 	}
 
 	for _, col := range []string{"crypto_amount", "crypto_currency", "crypto_network", "crypto_address"} {

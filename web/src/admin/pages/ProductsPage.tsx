@@ -4,7 +4,7 @@ import { Plus, Layers, Pencil, Trash2, Upload, ImagePlus, Loader2, X } from 'luc
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { apiRequest, formatYuan } from '../../lib/api';
-import type { Category, Product, SKU, StockDisplayMode } from '../../types/api';
+import type { Category, DeliveryType, Product, SKU, StockDisplayMode } from '../../types/api';
 import { useToast } from '../../components/ui/Toast';
 import {
   ConfirmModal,
@@ -30,7 +30,10 @@ interface ProductForm {
   summary: string;
   description_md: string;
   delivery_note: string;
+  delivery_type: DeliveryType;
   stock_display_mode: StockDisplayMode;
+  seo_keywords: string;
+  seo_description: string;
   cover_tone: string;
   cover_image: string;
   badge: string;
@@ -142,7 +145,10 @@ export const ProductsPage: React.FC = () => {
     summary: '',
     description_md: '',
     delivery_note: '',
+    delivery_type: 'auto',
     stock_display_mode: 'exact',
+    seo_keywords: '',
+    seo_description: '',
     cover_tone: 'oat',
     cover_image: '',
     badge: '',
@@ -230,7 +236,10 @@ export const ProductsPage: React.FC = () => {
       summary: '',
       description_md: '',
       delivery_note: '',
+      delivery_type: 'auto',
       stock_display_mode: 'exact',
+      seo_keywords: '',
+      seo_description: '',
       cover_tone: 'oat',
       cover_image: '',
       badge: '',
@@ -263,10 +272,13 @@ export const ProductsPage: React.FC = () => {
       summary: p.summary || '',
       description_md: p.description_md || '',
       delivery_note: p.delivery_note || '',
+      delivery_type: p.delivery_type === 'manual' ? 'manual' : 'auto',
       stock_display_mode:
         p.stock_display_mode === 'status' || p.stock_display_mode === 'hidden'
           ? p.stock_display_mode
           : 'exact',
+      seo_keywords: p.seo_keywords || '',
+      seo_description: p.seo_description || '',
       cover_tone: existingTone,
       cover_image: p.cover_image || '',
       badge: existingBadge,
@@ -429,6 +441,8 @@ export const ProductsPage: React.FC = () => {
         slug: prodForm.slug.trim(),
         summary: prodForm.summary.trim(),
         delivery_note: prodForm.delivery_note.trim(),
+        seo_keywords: prodForm.seo_keywords.trim(),
+        seo_description: prodForm.seo_description.trim(),
         cover_image: prodForm.cover_image.trim(),
         badge: prodForm.badge.trim(),
         category_id: Number(prodForm.category_id),
@@ -508,7 +522,10 @@ export const ProductsPage: React.FC = () => {
           summary: prod.summary || '',
           description_md: prod.description_md || '',
           delivery_note: prod.delivery_note || '',
+          delivery_type: prod.delivery_type === 'manual' ? 'manual' : 'auto',
           stock_display_mode: prod.stock_display_mode || 'exact',
+          seo_keywords: prod.seo_keywords || '',
+          seo_description: prod.seo_description || '',
           cover_tone: prod.cover_tone || 'oat',
           cover_image: prod.cover_image || '',
           badge: prod.badge || '',
@@ -543,7 +560,10 @@ export const ProductsPage: React.FC = () => {
           summary: prod.summary || '',
           description_md: prod.description_md || '',
           delivery_note: prod.delivery_note || '',
+          delivery_type: prod.delivery_type === 'manual' ? 'manual' : 'auto',
           stock_display_mode: prod.stock_display_mode || 'exact',
+          seo_keywords: prod.seo_keywords || '',
+          seo_description: prod.seo_description || '',
           cover_tone: prod.cover_tone || 'oat',
           cover_image: prod.cover_image || '',
           badge: prod.badge || '',
@@ -816,6 +836,8 @@ export const ProductsPage: React.FC = () => {
                           <div className="inline-flex items-center gap-1.5">
                             {skuCount === 0 ? (
                               <StatusBadge tone="neutral" label="未设规格" />
+                            ) : prod.delivery_type === 'manual' ? (
+                              <StatusBadge tone="warning" label="手动发货" />
                             ) : stockInfo.totalStock === 0 ? (
                               <StatusBadge tone="danger" label="缺货 0" />
                             ) : (
@@ -1415,6 +1437,33 @@ export const ProductsPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div>
                   <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                    发货方式
+                  </div>
+                  <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                    {prodForm.delivery_type === 'manual'
+                      ? '买家付款后进入待发货，由管理员在订单流水手动处理并填写发货内容'
+                      : '买家付款后系统自动从卡密库存提取并即时交付'}
+                  </div>
+                </div>
+                <SegmentedTabs<DeliveryType>
+                  size="sm"
+                  value={prodForm.delivery_type}
+                  onChange={(v) => setProdForm({ ...prodForm, delivery_type: v })}
+                  options={[
+                    { value: 'auto', label: '自动发货' },
+                    { value: 'manual', label: '手动发货' },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div
+              className="rounded-[12px] p-3.5 space-y-2.5"
+              style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div>
+                  <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
                     前台库存显示
                   </div>
                   <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
@@ -1430,6 +1479,47 @@ export const ProductsPage: React.FC = () => {
                     { value: 'status', label: '仅显示有货' },
                     { value: 'hidden', label: '隐藏库存' },
                   ]}
+                />
+              </div>
+            </div>
+
+            <div
+              className="rounded-[12px] p-4 space-y-3.5"
+              style={{
+                backgroundColor: 'var(--ui-bg-subtle)',
+                border: '1px solid var(--ui-border)',
+              }}
+            >
+              <div>
+                <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
+                  商品 SEO 设置（选填）
+                </div>
+                <div className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                  用于搜索引擎收录与社交分享卡片；留空时自动沿用商品简介与全站 SEO 关键词。
+                </div>
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  SEO 关键词
+                </label>
+                <input
+                  type="text"
+                  value={prodForm.seo_keywords}
+                  onChange={(e) => setProdForm({ ...prodForm, seo_keywords: e.target.value })}
+                  className="ui-input w-full h-[36px] px-3 text-[13px]"
+                  placeholder="多个关键词请用英文逗号分隔，如：云端笔记,激活码,正版授权"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ui-fg-secondary)' }}>
+                  SEO 描述
+                </label>
+                <textarea
+                  rows={2}
+                  value={prodForm.seo_description}
+                  onChange={(e) => setProdForm({ ...prodForm, seo_description: e.target.value })}
+                  className="ui-input w-full px-3 py-2 text-[13px] leading-relaxed resize-y"
+                  placeholder="建议 50-160 字，概括商品核心卖点与发货方式"
                 />
               </div>
             </div>

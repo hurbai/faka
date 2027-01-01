@@ -203,10 +203,10 @@ func (s *EmailService) SendTestEmail(ctx context.Context, to, actor, ip string) 
 	return nil
 }
 
-// SendOrderDeliveryAsync sends the delivered card keys to the buyer's email in a background goroutine
-// when the buyer provided a valid email address and SMTP delivery is enabled.
-func (s *EmailService) SendOrderDeliveryAsync(order *repository.Order, cards []string, deliveryNote ...string) {
-	if order == nil || len(cards) == 0 || !mailer.IsValidEmail(order.BuyerEmail) {
+// SendOrderDeliveryAsync sends the delivered card keys (or manual delivery content) to the buyer's email
+// in a background goroutine when the buyer provided a valid email address and SMTP delivery is enabled.
+func (s *EmailService) SendOrderDeliveryAsync(order *repository.Order, cards []string, extras ...string) {
+	if order == nil || !mailer.IsValidEmail(order.BuyerEmail) {
 		return
 	}
 
@@ -214,8 +214,15 @@ func (s *EmailService) SendOrderDeliveryAsync(order *repository.Order, cards []s
 	orderCopy := *order
 	cardsCopy := append([]string(nil), cards...)
 	noteCopy := ""
-	if len(deliveryNote) > 0 {
-		noteCopy = strings.TrimSpace(deliveryNote[0])
+	if len(extras) > 0 {
+		noteCopy = strings.TrimSpace(extras[0])
+	}
+	contentCopy := ""
+	if len(extras) > 1 {
+		contentCopy = strings.TrimSpace(extras[1])
+	}
+	if len(cardsCopy) == 0 && contentCopy == "" && orderCopy.DeliveryType != "manual" {
+		return
 	}
 
 	go func() {
@@ -228,16 +235,21 @@ func (s *EmailService) SendOrderDeliveryAsync(order *repository.Order, cards []s
 		}
 
 		subject := fmt.Sprintf("[%s] 订单 %s 卡密已发货", siteName, orderCopy.OrderNo)
+		if orderCopy.DeliveryType == "manual" {
+			subject = fmt.Sprintf("[%s] 订单 %s 已完成发货", siteName, orderCopy.OrderNo)
+		}
 		htmlBody := mailer.RenderCardDeliveryHTML(mailer.CardDeliveryEmailData{
-			SiteName:    siteName,
-			OrderNo:     orderCopy.OrderNo,
-			ProductName: orderCopy.ProductName,
-			SKUName:     orderCopy.SKUName,
-			Quantity:    orderCopy.Quantity,
-			AmountYuan:  payment.FenToYuan(orderCopy.TotalAmountFen),
-			ContactInfo:  contactInfo,
-			Cards:        cardsCopy,
-			DeliveryNote: noteCopy,
+			SiteName:        siteName,
+			OrderNo:         orderCopy.OrderNo,
+			ProductName:     orderCopy.ProductName,
+			SKUName:         orderCopy.SKUName,
+			Quantity:        orderCopy.Quantity,
+			AmountYuan:      payment.FenToYuan(orderCopy.TotalAmountFen),
+			ContactInfo:     contactInfo,
+			Cards:           cardsCopy,
+			DeliveryType:    orderCopy.DeliveryType,
+			DeliveryContent: contentCopy,
+			DeliveryNote:    noteCopy,
 		})
 
 		if err := mailer.SendHTML(ctx, cfg, orderCopy.BuyerEmail, subject, htmlBody); err != nil {

@@ -66,13 +66,15 @@ type OrderStatusResult struct {
 	CryptoAddress  string     `json:"crypto_address,omitempty"`
 	BinanceUID     string     `json:"binance_uid,omitempty"`
 	BinanceQRImage string     `json:"binance_qr_image,omitempty"`
-	PaidAt         *time.Time `json:"paid_at,omitempty"`
-	DeliveredAt    *time.Time `json:"delivered_at,omitempty"`
-	ExpiresAt      time.Time  `json:"expires_at"`
-	CreatedAt      time.Time  `json:"created_at"`
-	Cards          []string   `json:"cards,omitempty"`
-	DeliveryNote   string     `json:"delivery_note,omitempty"`
-	DeliveryToken  string     `json:"delivery_token,omitempty"`
+	PaidAt          *time.Time `json:"paid_at,omitempty"`
+	DeliveredAt     *time.Time `json:"delivered_at,omitempty"`
+	ExpiresAt       time.Time  `json:"expires_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	DeliveryType    string     `json:"delivery_type"`
+	Cards           []string   `json:"cards,omitempty"`
+	DeliveryContent string     `json:"delivery_content,omitempty"`
+	DeliveryNote    string     `json:"delivery_note,omitempty"`
+	DeliveryToken   string     `json:"delivery_token,omitempty"`
 }
 
 type QueryOrdersInput struct {
@@ -208,7 +210,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 	if input.Quantity > sku.MaxPerOrder {
 		return nil, fmt.Errorf("单笔订单最多购买 %d 件", sku.MaxPerOrder)
 	}
-	if sku.Stock < input.Quantity {
+	if prod.DeliveryType != "manual" && sku.Stock < input.Quantity {
 		return nil, errors.New("库存不足，请减少购买数量或稍后再试")
 	}
 
@@ -284,6 +286,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, input CreateOrderInput, 
 		CryptoCurrency:     cryptoCurrency,
 		CryptoNetwork:      cryptoNetwork,
 		CryptoAddress:      cryptoAddress,
+		DeliveryType:       prod.DeliveryType,
 		Status:             "pending",
 		ClientIP:           clientIP,
 		ExpiresAt:          expiresAt,
@@ -430,15 +433,21 @@ func (s *OrderService) GetOrderStatus(ctx context.Context, orderNo, token string
 		DeliveredAt:    order.DeliveredAt,
 		ExpiresAt:      order.ExpiresAt,
 		CreatedAt:      order.CreatedAt,
+		DeliveryType:   repository.NormalizeDeliveryType(order.DeliveryType),
 	}
 
-	// Strictly require valid delivery token bound to order_no before exposing cards or delivery_note
+	// Strictly require valid delivery token bound to order_no before exposing cards, manual delivery content, or delivery_note
 	if order.Status == "delivered" && security.VerifyDeliveryToken(s.cfg.SessionSecret, order.OrderNo, token) {
 		cards, err := s.decryptOrderCards(ctx, order.OrderNo)
 		if err != nil {
 			return nil, err
 		}
 		res.Cards = cards
+		if strings.TrimSpace(order.DeliveryContentCiphertext) != "" {
+			if plain, decErr := s.cipher.Decrypt(order.DeliveryContentCiphertext); decErr == nil {
+				res.DeliveryContent = plain
+			}
+		}
 		if note, err := s.repo.GetProductDeliveryNote(ctx, order.ProductID); err == nil && note != "" {
 			res.DeliveryNote = note
 		}
@@ -497,6 +506,7 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 			DeliveredAt:    o.DeliveredAt,
 			ExpiresAt:      o.ExpiresAt,
 			CreatedAt:      o.CreatedAt,
+			DeliveryType:   repository.NormalizeDeliveryType(o.DeliveryType),
 			DeliveryToken:  security.SignDeliveryToken(s.cfg.SessionSecret, o.OrderNo, s.cfg.DeliveryTokenTTL),
 		}
 		if o.Status == "delivered" {
@@ -505,6 +515,11 @@ func (s *OrderService) QueryOrders(ctx context.Context, input QueryOrdersInput) 
 				return nil, err
 			}
 			item.Cards = cards
+			if strings.TrimSpace(o.DeliveryContentCiphertext) != "" {
+				if plain, decErr := s.cipher.Decrypt(o.DeliveryContentCiphertext); decErr == nil {
+					item.DeliveryContent = plain
+				}
+			}
 			if note, err := s.repo.GetProductDeliveryNote(ctx, o.ProductID); err == nil && note != "" {
 				item.DeliveryNote = note
 			}
@@ -573,7 +588,60 @@ func (s *OrderService) SignOrderDeliveryToken(orderNo string) string {
 }
 
 // AdminManualDeliver manually fulfills an order and logs the audit trail.
-func (s *OrderService) AdminManualDeliver(ctx context.Context, orderNo, actor, ip string) (*repository.FulfillResult, error) {
+// For manual-delivery orders, it marks the order delivered with optional encrypted delivery content without touching card_keys.
+func (s *OrderService) AdminManualDeliver(ctx context.Context, orderNo, actor, ip string, deliveryContent ...string) (*repository.FulfillResult, error) {
+	order, err := s.repo.GetOrderByNo(ctx, orderNo)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, errors.New("订单不存在")
+		}
+		return nil, err
+	}
+
+	if order.DeliveryType == "manual" {
+		plainContent := ""
+		if len(deliveryContent) > 0 {
+			plainContent = strings.TrimSpace(deliveryContent[0])
+		}
+		var contentCT string
+		if plainContent != "" {
+			ct, err := s.cipher.Encrypt(plainContent)
+			if err != nil {
+				return nil, fmt.Errorf("加密发货内容失败: %w", err)
+			}
+			contentCT = ct
+		}
+		fRes, err := s.repo.DeliverManualOrderAtomic(ctx, orderNo, contentCT)
+		if err != nil {
+			if errors.Is(err, repository.ErrOrderNotPayable) {
+				return nil, errors.New("当前订单状态不支持手动发货")
+			}
+			return nil, err
+		}
+		if !fRes.AlreadyDelivered {
+			o := fRes.Order
+			deliveredAt := time.Now()
+			if o.DeliveredAt != nil {
+				deliveredAt = *o.DeliveredAt
+			}
+			s.notifier.OnCardDelivered(ctx, events.CardDeliveredEvent{
+				OrderNo:     o.OrderNo,
+				ProductName: o.ProductName,
+				SKUName:     o.SKUName,
+				Quantity:    o.Quantity,
+				BuyerEmail:  o.BuyerEmail,
+				DeliveredAt: deliveredAt,
+			})
+			if s.emailSvc != nil {
+				deliveryNote, _ := s.repo.GetProductDeliveryNote(ctx, o.ProductID)
+				s.emailSvc.SendOrderDeliveryAsync(o, nil, deliveryNote, plainContent)
+			}
+		}
+		_ = s.repo.InsertAuditLog(ctx, actor, "order_manual_deliver", orderNo,
+			fmt.Sprintf("delivery_type=manual status=%s qty=%d has_content=%v", fRes.Order.Status, fRes.Order.Quantity, plainContent != ""), ip)
+		return fRes, nil
+	}
+
 	fRes, err := s.fulfillAndNotify(ctx, orderNo, "", 0, true)
 	if err != nil {
 		if errors.Is(err, repository.ErrInsufficientStock) {
@@ -643,7 +711,7 @@ func (s *OrderService) fulfillAndNotify(ctx context.Context, orderNo, tradeNo st
 		}
 	}
 
-	if res.InsufficientStock || res.RemainingStock <= res.LowStockThreshold {
+	if o.DeliveryType != "manual" && (res.InsufficientStock || res.RemainingStock <= res.LowStockThreshold) {
 		s.notifier.OnLowStock(ctx, events.LowStockEvent{
 			SKUID:       o.SKUID,
 			ProductName: o.ProductName,
