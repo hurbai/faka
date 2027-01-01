@@ -53,6 +53,7 @@ export interface SKU {
   sort_order: number;
   is_active: boolean;
   stock: number;
+  stock_level?: 'high' | 'low' | 'out';
 }
 
 export type StockDisplayMode = 'exact' | 'status' | 'hidden';
@@ -69,6 +70,7 @@ export interface Product {
   delivery_note?: string;
   delivery_type?: DeliveryType;
   stock_display_mode?: StockDisplayMode;
+  stock_level?: 'high' | 'low' | 'out';
   seo_keywords?: string;
   seo_description?: string;
   cover_image?: string;

@@ -1158,11 +1158,11 @@ func TestIntegration_StockDisplayModeMasksPublicStock(t *testing.T) {
 	_ = json.Unmarshal(wPub.Body.Bytes(), &pubEnv)
 	var pubProd repository.Product
 	_ = json.Unmarshal(pubEnv.Data, &pubProd)
-	if pubProd.StockDisplayMode != "status" {
-		t.Fatalf("expected stock_display_mode=status, got %q", pubProd.StockDisplayMode)
+	if pubProd.StockDisplayMode != "status" || pubProd.StockLevel != "high" {
+		t.Fatalf("expected stock_display_mode=status and stock_level=high (17 > 10), got mode=%q level=%q", pubProd.StockDisplayMode, pubProd.StockLevel)
 	}
-	if len(pubProd.SKUs) != 1 || pubProd.SKUs[0].Stock != 3 {
-		t.Fatalf("expected public SKU stock masked to max_per_order=3, got %+v", pubProd.SKUs)
+	if len(pubProd.SKUs) != 1 || pubProd.SKUs[0].Stock != 3 || pubProd.SKUs[0].StockLevel != "high" {
+		t.Fatalf("expected public SKU stock masked to max_per_order=3 with stock_level=high, got %+v", pubProd.SKUs)
 	}
 
 	// 2. Admin ListProducts still sees real exact stock (17)

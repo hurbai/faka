@@ -663,18 +663,33 @@ export const ProductDetailPage: React.FC = () => {
             {selectedSku && (selectedSku.stock <= 0 || product.stock_display_mode !== 'hidden') && (
               <span
                 className="text-[12px] font-medium px-2.5 py-1 rounded-full ui-tabular"
-                style={{
-                  backgroundColor:
-                    selectedSku.stock > 0
-                      ? 'var(--ui-success-subtle)'
-                      : 'var(--ui-danger-subtle)',
-                  color: selectedSku.stock > 0 ? 'var(--ui-success)' : 'var(--ui-danger)',
-                }}
+                style={
+                  selectedSku.stock <= 0
+                    ? {
+                        backgroundColor: 'var(--ui-danger-subtle)',
+                        color: 'var(--ui-danger)',
+                      }
+                    : product.stock_display_mode === 'status' &&
+                      product.delivery_type !== 'manual' &&
+                      selectedSku.stock_level === 'low'
+                    ? {
+                        backgroundColor: 'var(--ui-warning-subtle)',
+                        color: 'var(--ui-warning)',
+                      }
+                    : {
+                        backgroundColor: 'var(--ui-success-subtle)',
+                        color: 'var(--ui-success)',
+                      }
+                }
               >
                 {selectedSku.stock <= 0
                   ? '该规格已售罄'
-                  : product.delivery_type === 'manual' || product.stock_display_mode === 'status'
+                  : product.delivery_type === 'manual'
                   ? '有货'
+                  : product.stock_display_mode === 'status'
+                  ? selectedSku.stock_level === 'high'
+                    ? '库存大量'
+                    : '库存少量'
                   : `当前库存 ${selectedSku.stock} 件`}
               </span>
             )}
@@ -737,13 +752,23 @@ export const ProductDetailPage: React.FC = () => {
                           {(soldOut || product.stock_display_mode !== 'hidden') && (
                             <span
                               style={{
-                                color: soldOut ? 'var(--ui-danger)' : 'var(--ui-fg-muted)',
+                                color: soldOut
+                                  ? 'var(--ui-danger)'
+                                  : product.stock_display_mode === 'status' &&
+                                    product.delivery_type !== 'manual' &&
+                                    sku.stock_level === 'low'
+                                  ? 'var(--ui-warning)'
+                                  : 'var(--ui-fg-muted)',
                               }}
                             >
                               {soldOut
                                 ? '已售罄'
-                                : product.delivery_type === 'manual' || product.stock_display_mode === 'status'
+                                : product.delivery_type === 'manual'
                                 ? '有货'
+                                : product.stock_display_mode === 'status'
+                                ? sku.stock_level === 'high'
+                                  ? '大量'
+                                  : '少量'
                                 : `余 ${sku.stock}`}
                             </span>
                           )}

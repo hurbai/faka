@@ -1458,28 +1458,35 @@ export const ProductsPage: React.FC = () => {
             </div>
 
             <div
-              className="rounded-[12px] p-3.5 space-y-2.5"
+              className="rounded-[12px] p-3.5"
               style={{ backgroundColor: 'var(--ui-bg-subtle)' }}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
                   <div className="text-[13.5px] font-medium" style={{ color: 'var(--ui-fg)' }}>
                     前台库存显示
                   </div>
-                  <div className="text-[12px]" style={{ color: 'var(--ui-fg-muted)' }}>
-                    选择「仅显示有货」或「隐藏库存」时，公开接口也会隐藏真实库存数字
+                  <div className="text-[12px] mt-0.5" style={{ color: 'var(--ui-fg-muted)' }}>
+                    「仅显示状态」超过 10 件显示大量、10 件及以下显示少量，且公开接口隐藏真实库存数字
                   </div>
                 </div>
-                <SegmentedTabs<StockDisplayMode>
-                  size="sm"
-                  value={prodForm.stock_display_mode}
-                  onChange={(v) => setProdForm({ ...prodForm, stock_display_mode: v })}
-                  options={[
-                    { value: 'exact', label: '真实库存' },
-                    { value: 'status', label: '仅显示有货' },
-                    { value: 'hidden', label: '隐藏库存' },
-                  ]}
-                />
+                <div className="w-full sm:w-[210px] shrink-0">
+                  <Select
+                    value={prodForm.stock_display_mode}
+                    onChange={(v) =>
+                      setProdForm({
+                        ...prodForm,
+                        stock_display_mode:
+                          v === 'status' || v === 'hidden' ? v : 'exact',
+                      })
+                    }
+                    options={[
+                      { value: 'exact', label: '显示真实库存' },
+                      { value: 'status', label: '仅显示状态（大量 / 少量）' },
+                      { value: 'hidden', label: '隐藏库存显示' },
+                    ]}
+                  />
+                </div>
               </div>
             </div>
 

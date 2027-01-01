@@ -277,6 +277,7 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 	}
 	defer sRows.Close()
 
+	prodRealTotalStock := make(map[int64]int)
 	for sRows.Next() {
 		var s SKU
 		var isActive int
@@ -287,14 +288,25 @@ func (r *Repository) ListProducts(ctx context.Context, activeOnly bool, category
 		s.IsActive = isActive == 1
 		if idx, ok := prodIdx[s.ProductID]; ok {
 			if products[idx].DeliveryType == "manual" && s.IsActive {
+				s.StockLevel = "high"
+				prodRealTotalStock[s.ProductID] += 100
 				if activeOnly {
 					s.Stock = maskPublicSKUStock(s.MaxPerOrder)
 				}
-			} else if activeOnly && products[idx].StockDisplayMode != "exact" && s.Stock > 0 {
-				s.Stock = maskPublicSKUStock(s.MaxPerOrder)
+			} else {
+				s.StockLevel = computeStockLevel(s.Stock)
+				if s.Stock > 0 {
+					prodRealTotalStock[s.ProductID] += s.Stock
+				}
+				if activeOnly && products[idx].StockDisplayMode != "exact" && s.Stock > 0 {
+					s.Stock = maskPublicSKUStock(s.MaxPerOrder)
+				}
 			}
 			products[idx].SKUs = append(products[idx].SKUs, s)
 		}
+	}
+	for i := range products {
+		products[i].StockLevel = computeStockLevel(prodRealTotalStock[products[i].ID])
 	}
 	return products, sRows.Err()
 }
@@ -351,6 +363,7 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 	}
 	defer rows.Close()
 
+	realTotalStock := 0
 	for rows.Next() {
 		var s SKU
 		var active int
@@ -360,15 +373,34 @@ func (r *Repository) GetProductBySlug(ctx context.Context, slug string, activeOn
 		}
 		s.IsActive = active == 1
 		if p.DeliveryType == "manual" && s.IsActive {
+			s.StockLevel = "high"
+			realTotalStock += 100
 			if activeOnly {
 				s.Stock = maskPublicSKUStock(s.MaxPerOrder)
 			}
-		} else if activeOnly && p.StockDisplayMode != "exact" && s.Stock > 0 {
-			s.Stock = maskPublicSKUStock(s.MaxPerOrder)
+		} else {
+			s.StockLevel = computeStockLevel(s.Stock)
+			if s.Stock > 0 {
+				realTotalStock += s.Stock
+			}
+			if activeOnly && p.StockDisplayMode != "exact" && s.Stock > 0 {
+				s.Stock = maskPublicSKUStock(s.MaxPerOrder)
+			}
 		}
 		p.SKUs = append(p.SKUs, s)
 	}
+	p.StockLevel = computeStockLevel(realTotalStock)
 	return &p, rows.Err()
+}
+
+func computeStockLevel(stock int) string {
+	if stock <= 0 {
+		return "out"
+	}
+	if stock > 10 {
+		return "high"
+	}
+	return "low"
 }
 
 // NormalizeDeliveryType returns a valid product/order delivery type ("auto" | "manual").

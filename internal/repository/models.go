@@ -36,6 +36,7 @@ type SKU struct {
 	SortOrder         int       `json:"sort_order"`
 	IsActive          bool      `json:"is_active"`
 	Stock             int       `json:"stock"`
+	StockLevel        string    `json:"stock_level,omitempty"`
 	CreatedAt         time.Time `json:"created_at,omitempty"`
 	UpdatedAt         time.Time `json:"updated_at,omitempty"`
 }
@@ -52,6 +53,7 @@ type Product struct {
 	DeliveryNote     string    `json:"delivery_note,omitempty"`
 	DeliveryType     string    `json:"delivery_type"`
 	StockDisplayMode string    `json:"stock_display_mode"`
+	StockLevel       string    `json:"stock_level,omitempty"`
 	SEOKeywords      string    `json:"seo_keywords,omitempty"`
 	SEODescription   string    `json:"seo_description,omitempty"`
 	CoverTone        string    `json:"cover_tone"`
