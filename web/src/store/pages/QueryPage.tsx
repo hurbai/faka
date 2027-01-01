@@ -86,6 +86,13 @@ export const QueryPage: React.FC = () => {
   const [recentOrders, setRecentOrders] = useState<RecentOrderRecord[]>(() => getRecentOrders());
   const [loadingOrderNo, setLoadingOrderNo] = useState<string | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  const scrollToResults = () => {
+    window.requestAnimationFrame(() => {
+      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   const handleFillRecent = (rec: RecentOrderRecord) => {
     setMode('order_no');
@@ -130,6 +137,7 @@ export const QueryPage: React.FC = () => {
       setRecentOrders(getRecentOrders());
       setResults([data]);
       setHasSearched(true);
+      scrollToResults();
     } catch (err) {
       showToast(
         err instanceof Error ? `${err.message}，请使用查单密码查询` : '免密凭证已失效，请输入查单密码查询',
@@ -217,6 +225,7 @@ export const QueryPage: React.FC = () => {
       });
       setRecentOrders(getRecentOrders());
       setHasSearched(true);
+      scrollToResults();
     } catch (err) {
       const msg = err instanceof Error ? err.message : '查询失败，请核对信息后重试';
       setErrorMsg(msg);
@@ -387,6 +396,197 @@ export const QueryPage: React.FC = () => {
         </form>
       </section>
 
+      {/* Results & Error Section (always above Recent Orders so detail is immediately visible) */}
+      {(errorMsg || (hasSearched && !errorMsg) || results.length > 0) && (
+        <div ref={resultsRef} className="scroll-mt-24 space-y-4">
+          {/* Error Message */}
+          {errorMsg && (
+            <div
+              className="rounded-[16px] px-4 py-3.5 text-[13.5px]"
+              style={{
+                backgroundColor: 'var(--ui-danger-subtle)',
+                border: '1px solid var(--ui-danger-border)',
+                color: 'var(--ui-danger)',
+              }}
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          {/* Empty Result */}
+          {hasSearched && !errorMsg && results.length === 0 && (
+            <div
+              className="rounded-[20px] p-10 text-center space-y-2"
+              style={{
+                backgroundColor: 'var(--ui-surface)',
+                border: '1px solid var(--ui-border)',
+              }}
+            >
+              <p className="ui-serif text-[18px]" style={{ color: 'var(--ui-fg)' }}>
+                未查询到匹配的订单
+              </p>
+              <p className="text-[13.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
+                请确认订单号/邮箱及查单密码填写正确。
+              </p>
+            </div>
+          )}
+
+          {/* Results List */}
+          {results.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[13px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
+                  共找到 {results.length} 笔匹配订单
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResults([]);
+                    setHasSearched(false);
+                  }}
+                  className="text-[12.5px] px-2.5 py-1 rounded-[8px] transition-colors cursor-pointer hover:text-[var(--ui-fg)]"
+                  style={{ color: 'var(--ui-fg-muted)' }}
+                >
+                  收起
+                </button>
+              </div>
+
+              {results.map((item) => {
+                const badge = STATUS_BADGE[item.status] || STATUS_BADGE.pending;
+                return (
+                  <article
+                    key={item.order_no}
+                    className="rounded-[22px] p-5 sm:p-6 space-y-4"
+                    style={{
+                      backgroundColor: 'var(--ui-surface)',
+                      border: '1px solid var(--ui-border-strong)',
+                    }}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="text-[12px] font-medium px-2.5 py-0.5 rounded-full"
+                            style={{ backgroundColor: badge.bg, color: badge.fg }}
+                          >
+                            {item.delivery_type === 'manual' && item.status === 'delivered'
+                              ? '已发货'
+                              : item.delivery_type === 'manual' && item.status === 'paid'
+                              ? '待发货'
+                              : badge.label}
+                          </span>
+                          <span
+                            className="ui-mono text-[13.5px] font-medium break-all"
+                            style={{ color: 'var(--ui-fg)' }}
+                          >
+                            {item.order_no}
+                          </span>
+                        </div>
+
+                        <h2
+                          className="ui-serif text-[19px] font-semibold mt-2"
+                          style={{ color: 'var(--ui-fg)' }}
+                        >
+                          {item.product_name}{' '}
+                          <span
+                            className="text-[14px] font-normal"
+                            style={{ color: 'var(--ui-fg-secondary)' }}
+                          >
+                            {item.sku_name?.trim()
+                              ? `· ${item.sku_name.trim()} × ${item.quantity}`
+                              : `× ${item.quantity}`}
+                          </span>
+                        </h2>
+
+                        <div
+                          className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] ui-tabular"
+                          style={{ color: 'var(--ui-fg-muted)' }}
+                        >
+                          {item.created_at && <span>下单：{formatDateTime(item.created_at)}</span>}
+                          {item.delivered_at && (
+                            <span>
+                              {item.delivery_type === 'manual' ? '发货' : '发卡'}：
+                              {formatDateTime(item.delivered_at)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="sm:text-right shrink-0">
+                        <div
+                          className="ui-serif ui-tabular text-[24px] font-semibold"
+                          style={{ color: 'var(--ui-fg)' }}
+                        >
+                          {formatYuan(item.total_amount_fen)}
+                        </div>
+                        {item.status === 'pending' && (
+                          <Link
+                            to={`/order/${encodeURIComponent(item.order_no)}`}
+                            className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] font-medium hover:underline underline-offset-4"
+                            style={{ color: 'var(--ui-accent-fg)' }}
+                          >
+                            <span>前往订单页</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+
+                    {item.buyer_note && (
+                      <div
+                        className="rounded-[12px] px-3.5 py-2.5 text-[13px]"
+                        style={{
+                          backgroundColor: 'var(--ui-bg-subtle)',
+                          border: '1px solid var(--ui-border)',
+                        }}
+                      >
+                        <span style={{ color: 'var(--ui-fg-muted)' }}>预留信息：</span>
+                        <span className="whitespace-pre-wrap break-words" style={{ color: 'var(--ui-fg)' }}>
+                          {item.buyer_note}
+                        </span>
+                      </div>
+                    )}
+
+                    {item.status === 'paid' && item.delivery_type === 'manual' && (
+                      <div className="space-y-3">
+                        <div
+                          className="rounded-[14px] px-4 py-3 text-[13px] leading-relaxed"
+                          style={{
+                            backgroundColor: 'var(--ui-warning-subtle)',
+                            color: 'var(--ui-warning)',
+                          }}
+                        >
+                          已收到付款，商家正在为您手动处理发货，完成后可在本页查看交付内容。
+                        </div>
+                        {item.manual_paid_note && (
+                          <PostPaymentNoteCard title="使用说明" content={item.manual_paid_note} />
+                        )}
+                      </div>
+                    )}
+
+                    {item.status === 'delivered' &&
+                      ((item.cards && item.cards.length > 0) ||
+                        item.delivery_type === 'manual' ||
+                        Boolean(item.delivery_content) ||
+                        Boolean(item.delivery_note) ||
+                        Boolean(item.manual_paid_note)) && (
+                        <CardDeliveryBox
+                          cards={item.cards || []}
+                          orderNo={item.order_no}
+                          deliveryType={item.delivery_type}
+                          deliveryContent={item.delivery_content}
+                          deliveryNote={item.delivery_note}
+                          manualPaidNote={item.manual_paid_note}
+                        />
+                      )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Recent Orders (browser-local only) */}
       {recentOrders.length > 0 && (
         <section
@@ -427,255 +627,87 @@ export const QueryPage: React.FC = () => {
           </div>
 
           <ul className="divide-y divide-[var(--ui-border)]">
-            {recentOrders.map((rec) => (
-              <li
-                key={rec.order_no}
-                className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4"
-              >
-                <div className="min-w-0 flex-1">
-                  <div
-                    className="ui-mono text-[13px] break-all"
-                    style={{ color: 'var(--ui-fg)' }}
-                  >
-                    {rec.order_no}
-                  </div>
-                  <div
-                    className="mt-0.5 text-[12.5px] truncate"
-                    style={{ color: 'var(--ui-fg-muted)' }}
-                  >
-                    {rec.product_name}
-                    {rec.sku_name?.trim() ? ` · ${rec.sku_name.trim()}` : ''}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                  <span
-                    className="ui-serif ui-tabular text-[16px] font-semibold"
-                    style={{ color: 'var(--ui-fg)' }}
-                  >
-                    {formatYuan(rec.total_amount_fen)}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {rec.delivery_token ? (
-                      <button
-                        type="button"
-                        disabled={loadingOrderNo === rec.order_no}
-                        onClick={() => void handleQuickView(rec)}
-                        className="h-8 px-3 rounded-[8px] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                        style={{
-                          backgroundColor: 'var(--ui-primary)',
-                          color: 'var(--ui-fg-on-primary)',
-                        }}
-                      >
-                        {loadingOrderNo === rec.order_no && (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        )}
-                        <span>{loadingOrderNo === rec.order_no ? '加载中…' : '查看详情'}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleFillRecent(rec)}
-                        className="h-8 px-3 rounded-[8px] text-[12.5px] font-medium cursor-pointer"
-                        style={{
-                          backgroundColor: 'var(--ui-primary)',
-                          color: 'var(--ui-fg-on-primary)',
-                        }}
-                      >
-                        填入查询
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveRecent(rec.order_no)}
-                      className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer"
-                      style={{
-                        color: 'var(--ui-fg-muted)',
-                        backgroundColor: 'var(--ui-bg-subtle)',
-                        border: '1px solid var(--ui-border)',
-                      }}
-                      aria-label={`删除记录 ${rec.order_no}`}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Error Message */}
-      {errorMsg && (
-        <div
-          className="rounded-[16px] px-4 py-3.5 text-[13.5px]"
-          style={{
-            backgroundColor: 'var(--ui-danger-subtle)',
-            border: '1px solid var(--ui-danger-border)',
-            color: 'var(--ui-danger)',
-          }}
-        >
-          {errorMsg}
-        </div>
-      )}
-
-      {/* Results List */}
-      {hasSearched && !errorMsg && results.length === 0 && (
-        <div
-          className="rounded-[20px] p-10 text-center space-y-2"
-          style={{
-            backgroundColor: 'var(--ui-surface)',
-            border: '1px solid var(--ui-border)',
-          }}
-        >
-          <p className="ui-serif text-[18px]" style={{ color: 'var(--ui-fg)' }}>
-            未查询到匹配的订单
-          </p>
-          <p className="text-[13.5px]" style={{ color: 'var(--ui-fg-muted)' }}>
-            请确认订单号/邮箱及查单密码填写正确。
-          </p>
-        </div>
-      )}
-
-      {results.length > 0 && (
-        <div className="space-y-4">
-          <div className="text-[13px] ui-tabular" style={{ color: 'var(--ui-fg-muted)' }}>
-            共找到 {results.length} 笔匹配订单
-          </div>
-
-          {results.map((item) => {
-            const badge = STATUS_BADGE[item.status] || STATUS_BADGE.pending;
-            return (
-              <article
-                key={item.order_no}
-                className="rounded-[22px] p-5 sm:p-6 space-y-4"
-                style={{
-                  backgroundColor: 'var(--ui-surface)',
-                  border: '1px solid var(--ui-border-strong)',
-                }}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="text-[12px] font-medium px-2.5 py-0.5 rounded-full"
-                        style={{ backgroundColor: badge.bg, color: badge.fg }}
-                      >
-                        {item.delivery_type === 'manual' && item.status === 'delivered'
-                          ? '已发货'
-                          : item.delivery_type === 'manual' && item.status === 'paid'
-                          ? '待发货'
-                          : badge.label}
-                      </span>
-                      <span
-                        className="ui-mono text-[13.5px] font-medium break-all"
-                        style={{ color: 'var(--ui-fg)' }}
-                      >
-                        {item.order_no}
-                      </span>
-                    </div>
-
-                    <h2
-                      className="ui-serif text-[19px] font-semibold mt-2"
+            {recentOrders.map((rec) => {
+              const isViewing = results.some((r) => r.order_no === rec.order_no);
+              return (
+                <li
+                  key={rec.order_no}
+                  className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 transition-colors"
+                  style={isViewing ? { backgroundColor: 'var(--ui-bg-subtle)' } : undefined}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className="ui-mono text-[13px] break-all"
                       style={{ color: 'var(--ui-fg)' }}
                     >
-                      {item.product_name}{' '}
-                      <span
-                        className="text-[14px] font-normal"
-                        style={{ color: 'var(--ui-fg-secondary)' }}
-                      >
-                        {item.sku_name?.trim()
-                          ? `· ${item.sku_name.trim()} × ${item.quantity}`
-                          : `× ${item.quantity}`}
-                      </span>
-                    </h2>
-
+                      {rec.order_no}
+                    </div>
                     <div
-                      className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] ui-tabular"
+                      className="mt-0.5 text-[12.5px] truncate"
                       style={{ color: 'var(--ui-fg-muted)' }}
                     >
-                      {item.created_at && <span>下单：{formatDateTime(item.created_at)}</span>}
-                      {item.delivered_at && (
-                        <span>
-                          {item.delivery_type === 'manual' ? '发货' : '发卡'}：
-                          {formatDateTime(item.delivered_at)}
-                        </span>
-                      )}
+                      {rec.product_name}
+                      {rec.sku_name?.trim() ? ` · ${rec.sku_name.trim()}` : ''}
                     </div>
                   </div>
 
-                  <div className="sm:text-right shrink-0">
-                    <div
-                      className="ui-serif ui-tabular text-[24px] font-semibold"
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <span
+                      className="ui-serif ui-tabular text-[16px] font-semibold"
                       style={{ color: 'var(--ui-fg)' }}
                     >
-                      {formatYuan(item.total_amount_fen)}
-                    </div>
-                    {item.status === 'pending' && (
-                      <Link
-                        to={`/order/${encodeURIComponent(item.order_no)}`}
-                        className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] font-medium hover:underline underline-offset-4"
-                        style={{ color: 'var(--ui-accent-fg)' }}
-                      >
-                        <span>前往订单页</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    )}
-                  </div>
-                </div>
-
-                {item.buyer_note && (
-                  <div
-                    className="rounded-[12px] px-3.5 py-2.5 text-[13px]"
-                    style={{
-                      backgroundColor: 'var(--ui-bg-subtle)',
-                      border: '1px solid var(--ui-border)',
-                    }}
-                  >
-                    <span style={{ color: 'var(--ui-fg-muted)' }}>预留信息：</span>
-                    <span className="whitespace-pre-wrap break-words" style={{ color: 'var(--ui-fg)' }}>
-                      {item.buyer_note}
+                      {formatYuan(rec.total_amount_fen)}
                     </span>
-                  </div>
-                )}
-
-                {item.status === 'paid' && item.delivery_type === 'manual' && (
-                  <div className="space-y-3">
-                    <div
-                      className="rounded-[14px] px-4 py-3 text-[13px] leading-relaxed"
-                      style={{
-                        backgroundColor: 'var(--ui-warning-subtle)',
-                        color: 'var(--ui-warning)',
-                      }}
-                    >
-                      已收到付款，商家正在为您手动处理发货，完成后可在本页查看交付内容。
+                    <div className="flex items-center gap-1.5">
+                      {rec.delivery_token ? (
+                        <button
+                          type="button"
+                          disabled={loadingOrderNo === rec.order_no}
+                          onClick={() => void handleQuickView(rec)}
+                          className="h-8 px-3 rounded-[8px] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                          style={{
+                            backgroundColor: 'var(--ui-primary)',
+                            color: 'var(--ui-fg-on-primary)',
+                          }}
+                        >
+                          {loadingOrderNo === rec.order_no && (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          )}
+                          <span>{loadingOrderNo === rec.order_no ? '加载中…' : '查看详情'}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleFillRecent(rec)}
+                          className="h-8 px-3 rounded-[8px] text-[12.5px] font-medium cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--ui-primary)',
+                            color: 'var(--ui-fg-on-primary)',
+                          }}
+                        >
+                          填入查询
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRecent(rec.order_no)}
+                        className="w-8 h-8 rounded-[8px] inline-flex items-center justify-center cursor-pointer"
+                        style={{
+                          color: 'var(--ui-fg-muted)',
+                          backgroundColor: 'var(--ui-bg-subtle)',
+                          border: '1px solid var(--ui-border)',
+                        }}
+                        aria-label={`删除记录 ${rec.order_no}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                    {item.manual_paid_note && (
-                      <PostPaymentNoteCard title="使用说明" content={item.manual_paid_note} />
-                    )}
                   </div>
-                )}
-
-                {item.status === 'delivered' &&
-                  ((item.cards && item.cards.length > 0) ||
-                    item.delivery_type === 'manual' ||
-                    Boolean(item.delivery_content) ||
-                    Boolean(item.delivery_note) ||
-                    Boolean(item.manual_paid_note)) && (
-                    <CardDeliveryBox
-                      cards={item.cards || []}
-                      orderNo={item.order_no}
-                      deliveryType={item.delivery_type}
-                      deliveryContent={item.delivery_content}
-                      deliveryNote={item.delivery_note}
-                      manualPaidNote={item.manual_paid_note}
-                    />
-                  )}
-              </article>
-            );
-          })}
-        </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
     </div>
   );
